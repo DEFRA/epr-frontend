@@ -13,6 +13,8 @@ import { testWasteOrganisationsServiceContract } from './port.contract.js'
  */
 
 const it = base.extend({
+  // eslint-disable-next-line no-empty-pattern
+  registrationYear: async ({}, use) => use(toYear(2026)),
   wasteOrganisationsService: async (
     // eslint-disable-next-line no-empty-pattern
     {},

@@ -51,6 +51,8 @@ const apiUrl = 'http://waste-orgs-test.api'
 
 const it = base.extend({
   // eslint-disable-next-line no-empty-pattern
+  registrationYear: async ({}, use) => use(toYear(2026)),
+  // eslint-disable-next-line no-empty-pattern
   wasteOrganisationsService: async ({}, use) => {
     const service = createApiWasteOrganisationsService(mockLogger)
     await use(service)
