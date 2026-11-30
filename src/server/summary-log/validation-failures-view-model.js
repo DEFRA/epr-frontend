@@ -364,9 +364,8 @@ export const CELL_PROBLEMS = Object.freeze({
     previousYearRowFinishedProblem,
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_VALUE_DIFFERS]:
     previousYearRowValueDiffersProblem,
-  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_STOPPED_OR_REFUSED]:
-    previousYearRowFinishedProblem,
-  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_STOPPED_OR_REFUSED_CLOSED]:
+  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_REFUSED]: previousYearRowFinishedProblem,
+  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_REFUSED_CLOSED]:
     previousYearRowFinishedProblem
 })
 

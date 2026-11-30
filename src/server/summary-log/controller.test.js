@@ -1596,9 +1596,9 @@ describe('#summaryLogUploadProgressController', () => {
           ]
         },
         {
-          name: 'a received date on a link to a 2026 row stopped or refused, while 2026 can be corrected',
+          name: 'a received date on a link to a refused 2026 row, while 2026 can be corrected',
           failure: {
-            errorCode: 'PREVIOUS_YEAR_ROW_STOPPED_OR_REFUSED',
+            errorCode: 'PREVIOUS_YEAR_ROW_REFUSED',
             actual: '2027-01-06',
             previousYearRowId: '1000',
             header: 'DATE_RECEIVED_BY_OSR'
@@ -1610,9 +1610,9 @@ describe('#summaryLogUploadProgressController', () => {
           ]
         },
         {
-          name: 'a received date on a link to a 2026 row stopped or refused, once 2026 is closed',
+          name: 'a received date on a link to a refused 2026 row, once 2026 is closed',
           failure: {
-            errorCode: 'PREVIOUS_YEAR_ROW_STOPPED_OR_REFUSED_CLOSED',
+            errorCode: 'PREVIOUS_YEAR_ROW_REFUSED_CLOSED',
             actual: '2027-01-06',
             previousYearRowId: '1000',
             header: 'DATE_RECEIVED_BY_OSR'
