@@ -23,7 +23,7 @@ import {
 } from '@testing-library/dom'
 import Boom from '@hapi/boom'
 import { JSDOM } from 'jsdom'
-import { describe, expect, vi } from 'vitest'
+import { afterEach, describe, expect, vi } from 'vitest'
 
 /**
  * @import { WasteBalance } from '#server/common/helpers/waste-balance/types.js'
@@ -281,18 +281,29 @@ describe('#createPrnController', () => {
         expect(recipients.length).toBeGreaterThan(0)
       })
 
-      it('lists recipients registered for the accreditation year in the route', async ({
-        server
-      }) => {
-        await server.inject({
-          method: 'GET',
-          url: reprocessorUrl,
-          auth: mockAuth
+      describe('in January of the following year', () => {
+        beforeEach(() => {
+          vi.useFakeTimers({ toFake: ['Date'] })
+          vi.setSystemTime(new Date('2027-01-05T10:00:00Z'))
         })
 
-        expect(requestedRegistrationYears).toHaveBeenCalledExactlyOnceWith(
-          toYear(2026)
-        )
+        afterEach(() => {
+          vi.useRealTimers()
+        })
+
+        it('lists recipients registered for the accreditation year in the route', async ({
+          server
+        }) => {
+          await server.inject({
+            method: 'GET',
+            url: reprocessorUrl,
+            auth: mockAuth
+          })
+
+          expect(requestedRegistrationYears).toHaveBeenCalledExactlyOnceWith(
+            toYear(2026)
+          )
+        })
       })
 
       it('should render help text details component with bullet list', async ({

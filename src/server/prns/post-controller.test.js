@@ -15,7 +15,7 @@ import { beforeEach, it } from '#vite/fixtures/server.js'
 import Boom from '@hapi/boom'
 import { getByRole, getByText } from '@testing-library/dom'
 import { JSDOM } from 'jsdom'
-import { describe, expect, vi } from 'vitest'
+import { afterEach, describe, expect, vi } from 'vitest'
 
 /**
  * @import { ServerInjectOptions } from '@hapi/hapi'
@@ -201,30 +201,41 @@ describe('#postCreatePrnController', () => {
         )
       })
 
-      it('looks up the recipient among organisations registered for the accreditation year in the route', async ({
-        server
-      }) => {
-        vi.mocked(createPrn).mockResolvedValue(
-          /** @type {PackagingRecyclingNote} */ (
-            /** @type {unknown} */ ({ id: 'prn-789', isDecemberWaste: false })
+      describe('in January of the following year', () => {
+        beforeEach(() => {
+          vi.useFakeTimers({ toFake: ['Date'] })
+          vi.setSystemTime(new Date('2027-01-05T10:00:00Z'))
+        })
+
+        afterEach(() => {
+          vi.useRealTimers()
+        })
+
+        it('looks up the recipient among organisations registered for the accreditation year in the route', async ({
+          server
+        }) => {
+          vi.mocked(createPrn).mockResolvedValue(
+            /** @type {PackagingRecyclingNote} */ (
+              /** @type {unknown} */ ({ id: 'prn-789', isDecemberWaste: false })
+            )
           )
-        )
-        const { cookie, crumb } = await getCsrfToken(server, url, {
-          auth: mockAuth
-        })
-        requestedRegistrationYears.mockClear()
+          const { cookie, crumb } = await getCsrfToken(server, url, {
+            auth: mockAuth
+          })
+          requestedRegistrationYears.mockClear()
 
-        await server.inject({
-          method: 'POST',
-          url,
-          auth: mockAuth,
-          headers: { cookie },
-          payload: { ...validPayload, crumb }
-        })
+          await server.inject({
+            method: 'POST',
+            url,
+            auth: mockAuth,
+            headers: { cookie },
+            payload: { ...validPayload, crumb }
+          })
 
-        expect(requestedRegistrationYears).toHaveBeenCalledExactlyOnceWith(
-          toYear(2026)
-        )
+          expect(requestedRegistrationYears).toHaveBeenCalledExactlyOnceWith(
+            toYear(2026)
+          )
+        })
       })
 
       it('omits notes when notes is empty', async ({ server }) => {
@@ -324,25 +335,36 @@ describe('#postCreatePrnController', () => {
     })
 
     describe('with invalid payload', () => {
-      it('lists recipients registered for the accreditation year in the route when the form is re-shown', async ({
-        server
-      }) => {
-        const { cookie, crumb } = await getCsrfToken(server, url, {
-          auth: mockAuth
-        })
-        requestedRegistrationYears.mockClear()
-
-        await server.inject({
-          method: 'POST',
-          url,
-          auth: mockAuth,
-          headers: { cookie },
-          payload: { ...validPayload, tonnage: '', crumb }
+      describe('in January of the following year', () => {
+        beforeEach(() => {
+          vi.useFakeTimers({ toFake: ['Date'] })
+          vi.setSystemTime(new Date('2027-01-05T10:00:00Z'))
         })
 
-        expect(requestedRegistrationYears).toHaveBeenCalledExactlyOnceWith(
-          toYear(2026)
-        )
+        afterEach(() => {
+          vi.useRealTimers()
+        })
+
+        it('lists recipients registered for the accreditation year in the route when the form is re-shown', async ({
+          server
+        }) => {
+          const { cookie, crumb } = await getCsrfToken(server, url, {
+            auth: mockAuth
+          })
+          requestedRegistrationYears.mockClear()
+
+          await server.inject({
+            method: 'POST',
+            url,
+            auth: mockAuth,
+            headers: { cookie },
+            payload: { ...validPayload, tonnage: '', crumb }
+          })
+
+          expect(requestedRegistrationYears).toHaveBeenCalledExactlyOnceWith(
+            toYear(2026)
+          )
+        })
       })
 
       it('shows "Enter PRN tonnage as a whole number" when tonnage is empty', async ({
