@@ -5629,6 +5629,12 @@ describe('summary log check view', () => {
       expectedBullet: 'Row ID: 5. A PERN was already issued for this load'
     },
     {
+      code: 'PRN_ISSUED_ON_PREVIOUS_YEAR_ROW',
+      processingType: 'EXPORTER',
+      wasteRecordType: 'exported',
+      expectedBullet: 'Row ID: 5. PERNs were already issued on this waste.'
+    },
+    {
       code: 'WASTE_REFUSED',
       processingType: 'EXPORTER',
       wasteRecordType: 'exported',
