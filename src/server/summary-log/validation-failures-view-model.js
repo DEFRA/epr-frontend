@@ -302,7 +302,7 @@ const asRowId = (value) => {
  * @param {string} errorCode
  * @param {LedgerKind} kind
  */
-const finishedProblemKey = (errorCode, kind) =>
+const previousYearRowProblemKey = (errorCode, kind) =>
   errorCode === VALIDATION_CODE.PREVIOUS_YEAR_ROW_REPATRIATED &&
   kind === LEDGER_KINDS.REGISTERED_ONLY
     ? `${errorCode}_REGISTERED_ONLY`
@@ -323,7 +323,7 @@ const previousYearRowNotFoundProblem = (
 }
 
 /** @type {CellProblem} */
-const previousYearRowFinishedProblem = (
+const previousYearRowProblem = (
   { errorCode, expected, previousYearRowId },
   localise,
   { year, kind }
@@ -331,7 +331,7 @@ const previousYearRowFinishedProblem = (
   const rowId = asRowId(previousYearRowId)
   return typeof expected === 'number' && rowId
     ? localise(
-        `summary-log:cellReason.${finishedProblemKey(errorCode, kind)}`,
+        `summary-log:cellReason.${previousYearRowProblemKey(errorCode, kind)}`,
         { previousYearRowId: rowId, previousYear: expected, year }
       )
     : undefined
@@ -358,15 +358,12 @@ export const CELL_PROBLEMS = Object.freeze({
   [VALIDATION_CODE.DATE_AFTER_SUMMARY_LOG_YEAR]: laterYearProblem,
   [VALIDATION_CODE.DATE_BEFORE_SUMMARY_LOG_YEAR]: earlierYearProblem,
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_NOT_FOUND]: previousYearRowNotFoundProblem,
-  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_RECEIVED_BY_OSR]:
-    previousYearRowFinishedProblem,
-  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_REPATRIATED]:
-    previousYearRowFinishedProblem,
+  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_RECEIVED_BY_OSR]: previousYearRowProblem,
+  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_REPATRIATED]: previousYearRowProblem,
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_VALUE_DIFFERS]:
     previousYearRowValueDiffersProblem,
-  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_REFUSED]: previousYearRowFinishedProblem,
-  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_REFUSED_CLOSED]:
-    previousYearRowFinishedProblem
+  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_REFUSED]: previousYearRowProblem,
+  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_REFUSED_CLOSED]: previousYearRowProblem
 })
 
 /**
