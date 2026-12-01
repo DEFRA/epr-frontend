@@ -187,7 +187,13 @@ describe('#createApiWasteOrganisationsService', () => {
                 id: 'org-reprocessor',
                 name: 'Reprocessor Only',
                 address: {},
-                registrations: [{ type: 'REPROCESSOR', registrationYear: 2026 }]
+                registrations: [
+                  {
+                    type: 'REPROCESSOR',
+                    registrationYear: 2026,
+                    status: 'REGISTERED'
+                  }
+                ]
               }
             ]
           })
@@ -212,8 +218,16 @@ describe('#createApiWasteOrganisationsService', () => {
                 name: 'Dual Type',
                 address: {},
                 registrations: [
-                  { type: 'LARGE_PRODUCER', registrationYear: 2026 },
-                  { type: 'COMPLIANCE_SCHEME', registrationYear: 2026 }
+                  {
+                    type: 'LARGE_PRODUCER',
+                    registrationYear: 2026,
+                    status: 'REGISTERED'
+                  },
+                  {
+                    type: 'COMPLIANCE_SCHEME',
+                    registrationYear: 2026,
+                    status: 'REGISTERED'
+                  }
                 ]
               }
             ]
@@ -288,8 +302,16 @@ describe('#createApiWasteOrganisationsService', () => {
                 name: 'Switched Ltd',
                 address: {},
                 registrations: [
-                  { type: 'LARGE_PRODUCER', registrationYear: 2026 },
-                  { type: 'COMPLIANCE_SCHEME', registrationYear: 2027 }
+                  {
+                    type: 'LARGE_PRODUCER',
+                    registrationYear: 2026,
+                    status: 'REGISTERED'
+                  },
+                  {
+                    type: 'COMPLIANCE_SCHEME',
+                    registrationYear: 2027,
+                    status: 'REGISTERED'
+                  }
                 ]
               }
             ]
@@ -316,7 +338,11 @@ describe('#createApiWasteOrganisationsService', () => {
                 name: 'Next Year Ltd',
                 address: {},
                 registrations: [
-                  { type: 'LARGE_PRODUCER', registrationYear: 2027 }
+                  {
+                    type: 'LARGE_PRODUCER',
+                    registrationYear: 2027,
+                    status: 'REGISTERED'
+                  }
                 ]
               }
             ]
@@ -336,6 +362,84 @@ describe('#createApiWasteOrganisationsService', () => {
           action: 'extract_registration_types',
           reason:
             'organisationId=org-next-year organisationName=Next Year Ltd registrationYear=2026'
+        }
+      })
+    })
+  })
+
+  describe('registration status', () => {
+    it('takes the registration type from the registered registration when another type for the year is cancelled', async ({
+      msw
+    }) => {
+      msw.use(
+        http.get(apiUrl, () =>
+          HttpResponse.json({
+            organisations: [
+              {
+                id: 'org-cancelled-scheme',
+                name: 'Cancelled Scheme Ltd',
+                address: {},
+                registrations: [
+                  {
+                    type: 'COMPLIANCE_SCHEME',
+                    registrationYear: 2026,
+                    status: 'CANCELLED'
+                  },
+                  {
+                    type: 'LARGE_PRODUCER',
+                    registrationYear: 2026,
+                    status: 'REGISTERED'
+                  }
+                ]
+              }
+            ]
+          })
+        )
+      )
+
+      const service = createApiWasteOrganisationsService(mockLogger)
+      const { organisations } = await service.getOrganisations(toYear(2026))
+
+      expect(organisations[0].registrationType).toBe('LARGE_PRODUCER')
+      expect(mockLogger.warn).not.toHaveBeenCalled()
+    })
+
+    it('leaves the registration type unset when the only producer registration for the year is cancelled', async ({
+      msw
+    }) => {
+      msw.use(
+        http.get(apiUrl, () =>
+          HttpResponse.json({
+            organisations: [
+              {
+                id: 'org-cancelled',
+                name: 'Cancelled Ltd',
+                address: {},
+                registrations: [
+                  {
+                    type: 'LARGE_PRODUCER',
+                    registrationYear: 2026,
+                    status: 'CANCELLED'
+                  }
+                ]
+              }
+            ]
+          })
+        )
+      )
+
+      const service = createApiWasteOrganisationsService(mockLogger)
+      const { organisations } = await service.getOrganisations(toYear(2026))
+
+      expect(organisations[0]).not.toHaveProperty('registrationType')
+      expect(mockLogger.warn).toHaveBeenCalledWith({
+        message: expect.stringContaining(
+          'no producer registration for the registration year'
+        ),
+        event: {
+          action: 'extract_registration_types',
+          reason:
+            'organisationId=org-cancelled organisationName=Cancelled Ltd registrationYear=2026'
         }
       })
     })

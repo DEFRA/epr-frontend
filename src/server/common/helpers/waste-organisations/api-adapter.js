@@ -6,18 +6,21 @@ import { fetchJson } from '../fetch-json.js'
  * @import {TypedLogger} from '#server/common/helpers/logging/logger.js'
  * @import {WasteOrganisationsService} from './port.js'
  * @import {Year} from '#server/common/helpers/year.js'
- * @import {WasteOrganisation, WasteOrganisationType} from './types.js'
+ * @import {WasteOrganisation, WasteOrganisationStatus, WasteOrganisationType} from './types.js'
  */
 
 /**
  * Raw upstream shape before registrationType extraction — has the wider
  * registrations array that we collapse into a single registrationType.
  * @typedef {Omit<WasteOrganisation, 'registrationType'> & {
- *   registrations?: Array<{ type: WasteOrganisationType, registrationYear: number | string }>
+ *   registrations?: Array<{ type: WasteOrganisationType, registrationYear: number | string, status: WasteOrganisationStatus }>
  * }} RawWasteOrganisation
  */
 
 const PRODUCER_TYPES = new Set(['LARGE_PRODUCER', 'COMPLIANCE_SCHEME'])
+
+/** @type {WasteOrganisationStatus} */
+const REGISTERED = 'REGISTERED'
 
 /**
  * Extracts registrationType from the raw registrations array and warns
@@ -34,7 +37,8 @@ function extractRegistrationTypes(organisations, registrationYear, logger) {
     const producerRegs = registrations?.filter(
       (r) =>
         PRODUCER_TYPES.has(r.type) &&
-        Number(r.registrationYear) === registrationYear
+        Number(r.registrationYear) === registrationYear &&
+        r.status === REGISTERED
     )
 
     if (!producerRegs?.length) {
@@ -81,7 +85,7 @@ export function createApiWasteOrganisationsService(logger) {
       const params = new URLSearchParams({
         registrations: ['LARGE_PRODUCER', 'COMPLIANCE_SCHEME'].join(','),
         registrationYears: String(registrationYear),
-        statuses: 'REGISTERED'
+        statuses: REGISTERED
       })
 
       const auth = Buffer.from(`${username}:${password}`).toString('base64')

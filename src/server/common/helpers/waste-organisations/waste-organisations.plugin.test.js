@@ -125,7 +125,13 @@ describe('#createWasteOrganisationsPlugin', () => {
       {
         id: 'api-org',
         name: 'API Org',
-        registrations: [{ type: 'LARGE_PRODUCER', registrationYear: 2026 }]
+        registrations: [
+          {
+            type: 'LARGE_PRODUCER',
+            registrationYear: 2026,
+            status: 'REGISTERED'
+          }
+        ]
       }
     ]
 
