@@ -1606,7 +1606,7 @@ describe('#summaryLogUploadProgressController', () => {
           expected: [
             'Date received by OSR',
             '06/01/2027',
-            'Row 1000 in your 2026 summary log shows waste as stopped, refused or repatriated. This is not possible if it’s been received. Correct the incorrect data and upload again.'
+            'Row 1000 in your 2026 summary log shows a refused load. This is not possible if it’s been received. Correct the data and upload again.'
           ]
         },
         {
@@ -1620,7 +1620,7 @@ describe('#summaryLogUploadProgressController', () => {
           expected: [
             'Date received by OSR',
             '06/01/2027',
-            'Row 1000 in your 2026 summary log shows a load as stopped, refused or repatriated. This is not possible if it’s been received. As your 2026 log is now closed, if the waste was received, change your ‘stopped’ and ‘refused’ answers in this row to ‘no’ and upload again.'
+            'Row 1000 in your 2026 summary log shows a refused load. This is not possible if it’s been received. As your 2026 log is now closed, if the waste was received, change your ‘refused’ answer in this row to ‘no’ and upload again.'
           ]
         },
         {
