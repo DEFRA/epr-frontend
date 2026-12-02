@@ -1738,6 +1738,7 @@ describe('#summaryLogUploadProgressController', () => {
             alreadyLinkedRowId: '1001',
             header: 'PREVIOUS_YEAR_ROW_ID'
           },
+          location: { row: 13, rowId: '1002' },
           expected: [
             'Previous year Row ID',
             '1500',
