@@ -18,7 +18,8 @@ const validationFailureSchema = Joi.object({
   location: Joi.object({
     rowId: rowIdSchema
   }).unknown(true),
-  previousYearRowId: rowIdSchema
+  previousYearRowId: rowIdSchema,
+  alreadyLinkedRowId: rowIdSchema
 }).unknown(true)
 
 export const loadValiditySchema = Joi.object({

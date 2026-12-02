@@ -1730,6 +1730,31 @@ describe('#summaryLogUploadProgressController', () => {
           expected: ['Container number', 'CONT-2027', 'Check this value']
         })),
         {
+          name: 'a previous year row already linked to another row in this log',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_ALREADY_LINKED',
+            actual: 1500,
+            previousYearRowId: '1500',
+            alreadyLinkedRowId: '1001',
+            header: 'PREVIOUS_YEAR_ROW_ID'
+          },
+          expected: [
+            'Previous year Row ID',
+            '1500',
+            'Row 1500 in your 2026 summary log is already linked to row 1001 in this log. A row from 2026 can only link to one row in your 2027 log.'
+          ]
+        },
+        {
+          name: 'a previous year row already linked, without the row it is linked to',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_ALREADY_LINKED',
+            actual: 1500,
+            previousYearRowId: '1500',
+            header: 'PREVIOUS_YEAR_ROW_ID'
+          },
+          expected: ['Previous year Row ID', '1500', 'Check this value']
+        },
+        {
           name: 'a previous year row ID that names no row, without the year',
           failure: {
             errorCode: 'PREVIOUS_YEAR_ROW_NOT_FOUND',

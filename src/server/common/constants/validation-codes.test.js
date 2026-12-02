@@ -279,7 +279,8 @@ describe('#getDisplayCodeFromErrorCode', () => {
     ],
     ['PREVIOUS_YEAR_ROW_VALUE_DIFFERS', 'CONTAINER_NUMBER'],
     ['PREVIOUS_YEAR_ROW_REFUSED', 'DATE_RECEIVED_BY_OSR'],
-    ['PREVIOUS_YEAR_ROW_REFUSED_CLOSED', 'DATE_RECEIVED_BY_OSR']
+    ['PREVIOUS_YEAR_ROW_REFUSED_CLOSED', 'DATE_RECEIVED_BY_OSR'],
+    ['PREVIOUS_YEAR_ROW_ALREADY_LINKED', 'PREVIOUS_YEAR_ROW_ID']
   ])('returns DATA_ENTRY_INVALID for %s on %s', (errorCode, header) => {
     expect(getDisplayCodeFromErrorCode(errorCode, header)).toBe(
       'DATA_ENTRY_INVALID'
