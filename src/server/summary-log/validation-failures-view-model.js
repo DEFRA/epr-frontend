@@ -343,13 +343,15 @@ const previousYearRowAlreadyLinkedProblem = (
   localise,
   { year }
 ) => {
-  const previousYearRow = asRowId(previousYearRowId)
-  const rowKeepingLink = asRowId(alreadyLinkedRowId)
-  return typeof expected === 'number' && previousYearRow && rowKeepingLink
+  const validPreviousYearRowId = asRowId(previousYearRowId)
+  const validAlreadyLinkedRowId = asRowId(alreadyLinkedRowId)
+  return typeof expected === 'number' &&
+    validPreviousYearRowId &&
+    validAlreadyLinkedRowId
     ? localise(`summary-log:cellReason.${errorCode}`, {
-        previousYearRowId: previousYearRow,
+        previousYearRowId: validPreviousYearRowId,
         previousYear: expected,
-        rowId: rowKeepingLink,
+        rowId: validAlreadyLinkedRowId,
         year
       })
     : undefined
