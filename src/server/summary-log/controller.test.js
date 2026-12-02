@@ -1487,7 +1487,7 @@ describe('#summaryLogUploadProgressController', () => {
        *   name: string,
        *   failure: { header: string } & Record<string, unknown>,
        *   ledgerAccreditation?: LedgerAccreditation,
-       *   location?: Record<string, string>,
+       *   location?: Record<string, string | number>,
        *   expected: string[]
        * }>}
        */

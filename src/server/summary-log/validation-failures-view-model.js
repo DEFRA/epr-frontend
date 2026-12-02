@@ -351,7 +351,7 @@ const previousYearRowAlreadyLinkedProblem = (
     ? localise(`summary-log:cellReason.${errorCode}`, {
         previousYearRowId: validPreviousYearRowId,
         previousYear: expected,
-        rowId: validAlreadyLinkedRowId,
+        alreadyLinkedRowId: validAlreadyLinkedRowId,
         year
       })
     : undefined
