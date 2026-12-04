@@ -278,7 +278,7 @@ const entraIdCallbackController = {
     const session = await completeEntraIdSignIn(request, h)
 
     if (!session) {
-      return h.redirect('/')
+      return h.redirect(paths.regulators.start)
     }
 
     await applyBackendIdentity(session)

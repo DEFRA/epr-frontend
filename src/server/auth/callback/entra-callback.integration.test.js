@@ -422,9 +422,9 @@ describe('/auth/callback/entra - POST integration', async () => {
       })
     })
 
-    it('redirects user to start page', () => {
+    it('redirects user to the regulator start page', () => {
       expect(response.statusCode).toBe(statusCodes.found)
-      expect(response.headers['location']).toBe('/')
+      expect(response.headers['location']).toBe('/regulators/start')
     })
 
     it('records sign in failure metric', () => {
@@ -443,9 +443,9 @@ describe('/auth/callback/entra - POST integration', async () => {
       })
     })
 
-    it('redirects user to start page', () => {
+    it('redirects user to the regulator start page', () => {
       expect(response.statusCode).toBe(statusCodes.found)
-      expect(response.headers['location']).toBe('/')
+      expect(response.headers['location']).toBe('/regulators/start')
     })
 
     it('records sign in failure metric', () => {
@@ -465,9 +465,9 @@ describe('/auth/callback/entra - POST integration', async () => {
       })
     })
 
-    it('redirects user to start page', () => {
+    it('redirects user to the regulator start page', () => {
       expect(response.statusCode).toBe(statusCodes.found)
-      expect(response.headers['location']).toBe('/')
+      expect(response.headers['location']).toBe('/regulators/start')
     })
 
     it('records sign in failure metric', () => {
@@ -495,9 +495,9 @@ describe('/auth/callback/entra - POST integration', async () => {
       })
     })
 
-    it('refuses the sign in and redirects to the start page', () => {
+    it('refuses the sign in and redirects to the regulator start page', () => {
       expect(response.statusCode).toBe(statusCodes.found)
-      expect(response.headers['location']).toBe('/')
+      expect(response.headers['location']).toBe('/regulators/start')
     })
 
     it('creates no session', () => {
@@ -524,9 +524,9 @@ describe('/auth/callback/entra - POST integration', async () => {
       })
     })
 
-    it('refuses the sign in and redirects to the start page', () => {
+    it('refuses the sign in and redirects to the regulator start page', () => {
       expect(response.statusCode).toBe(statusCodes.found)
-      expect(response.headers['location']).toBe('/')
+      expect(response.headers['location']).toBe('/regulators/start')
     })
 
     it('records sign in failure metric', () => {
