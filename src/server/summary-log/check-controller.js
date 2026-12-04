@@ -25,7 +25,8 @@ import { requiresResubmission } from './closed-period-changes.js'
  *   Localise,
  *   PeriodStatus,
  *   PeriodStatusByChange,
- *   PeriodViewModel
+ *   PeriodViewModel,
+ *   RowId
  * } from './types.js'
  */
 
@@ -123,44 +124,53 @@ const isNonContributingSection = (sectionRows) =>
   )
 
 /**
+ * @typedef {Map<string, { laterYearRowId: RowId, laterYear: Year }>} LaterYearLinks
  * @typedef {{
  *   processingType: ProcessingType,
  *   localise: Localise,
- *   linkedLaterYearRowText: (row: LoadRow) => string | null
+ *   laterYearLinks: LaterYearLinks
  * }} CheckContext
  */
 
 /**
- * @param {AffectedLaterYearRows | undefined} affectedLaterYearRows
- * @param {{ processingType: ProcessingType, localise: Localise }} ctx
- * @returns {(row: LoadRow) => string | null}
+ * @param {WasteRecordType} wasteRecordType
+ * @param {RowId} rowId
  */
-const linkedLaterYearRowTextOf = (
-  affectedLaterYearRows,
-  { processingType, localise }
-) => {
-  if (affectedLaterYearRows === undefined) {
-    return () => null
-  }
-  const { year: laterYear, rows } = affectedLaterYearRows
-  /**
-   * @param {WasteRecordType} wasteRecordType
-   * @param {string} rowId
-   */
-  const keyOf = (wasteRecordType, rowId) => `${wasteRecordType}:${rowId}`
-  const laterYearRowIds = new Map(
-    rows.map((row) => [keyOf(row.wasteRecordType, row.link.rowId), row.rowId])
-  )
-  const messageKey = isRegisteredOnlyProcessingType(processingType)
-    ? 'summary-log:check.linkedLaterYearRowRegisteredOnly'
-    : 'summary-log:check.linkedLaterYearRow'
+const linkKey = (wasteRecordType, rowId) => `${wasteRecordType}:${rowId}`
 
-  return ({ wasteRecordType, rowId }) => {
-    const laterYearRowId = laterYearRowIds.get(keyOf(wasteRecordType, rowId))
-    return laterYearRowId === undefined
-      ? null
-      : localise(messageKey, { laterYearRowId, laterYear })
+/**
+ * @param {AffectedLaterYearRows | undefined} affectedLaterYearRows
+ * @returns {LaterYearLinks}
+ */
+const toLaterYearLinks = (affectedLaterYearRows) => {
+  if (affectedLaterYearRows === undefined) {
+    return new Map()
   }
+  const { year, rows } = affectedLaterYearRows
+  return new Map(
+    rows.map((row) => [
+      linkKey(row.wasteRecordType, row.link.rowId),
+      { laterYearRowId: row.rowId, laterYear: year }
+    ])
+  )
+}
+
+/**
+ * @param {LoadRow} row
+ * @param {CheckContext} ctx
+ * @returns {string | null}
+ */
+const linkedLaterYearRowText = (
+  { wasteRecordType, rowId },
+  { processingType, localise, laterYearLinks }
+) => {
+  const link = laterYearLinks.get(linkKey(wasteRecordType, rowId))
+  if (link === undefined) {
+    return null
+  }
+  return isRegisteredOnlyProcessingType(processingType)
+    ? localise('summary-log:check.linkedLaterYearRowRegisteredOnly', link)
+    : localise('summary-log:check.linkedLaterYearRow', link)
 }
 
 /**
@@ -183,7 +193,7 @@ const mapLoadRow = (row, ctx, includeReason) => {
           ctx.localise
         )
       : null,
-    ctx.linkedLaterYearRowText(row)
+    linkedLaterYearRowText(row, ctx)
   ].filter((text) => text !== null)
 
   return {
@@ -427,10 +437,7 @@ export const renderCheckView = (
   const ctx = {
     processingType,
     localise,
-    linkedLaterYearRowText: linkedLaterYearRowTextOf(affectedLaterYearRows, {
-      processingType,
-      localise
-    })
+    laterYearLinks: toLaterYearLinks(affectedLaterYearRows)
   }
   const open = buildPeriodViewModel(loadsByReportingPeriod.openPeriodLoads, ctx)
   const closed = buildPeriodViewModel(
