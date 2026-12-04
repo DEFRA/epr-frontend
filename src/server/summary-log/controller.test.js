@@ -1745,16 +1745,31 @@ describe('#summaryLogUploadProgressController', () => {
             'Row 1500 in your 2026 summary log is already linked to row 1001 in this log. A row from 2026 can only link to one row in your 2027 log.'
           ]
         },
-        {
-          name: 'a previous year row already linked, without the row it is linked to',
+        ...[
+          {
+            kind: 'without the row it is linked to',
+            overrides: { alreadyLinkedRowId: undefined }
+          },
+          {
+            kind: 'without the year',
+            overrides: { expected: undefined }
+          },
+          {
+            kind: 'with a previous year row ID that is not a row ID',
+            overrides: { previousYearRowId: '10a' }
+          }
+        ].map(({ kind, overrides }) => ({
+          name: `a previous year row already linked, ${kind}`,
           failure: {
             errorCode: 'PREVIOUS_YEAR_ROW_ALREADY_LINKED',
             actual: 1500,
             previousYearRowId: '1500',
-            header: 'PREVIOUS_YEAR_ROW_ID'
+            alreadyLinkedRowId: '1001',
+            header: 'PREVIOUS_YEAR_ROW_ID',
+            ...overrides
           },
           expected: ['Previous year Row ID', '1500', 'Check this value']
-        },
+        })),
         {
           name: 'a previous year row ID that names no row, without the year',
           failure: {
