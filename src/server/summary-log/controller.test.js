@@ -1672,17 +1672,32 @@ describe('#summaryLogUploadProgressController', () => {
           expected: ['Date received by OSR', '(empty)', 'Check this value']
         })),
         {
-          name: 'a link to a 2026 row missing data',
+          name: 'a column a linked 2026 row leaves blank',
           failure: {
             errorCode: 'PREVIOUS_YEAR_ROW_MISSING_DATA',
-            actual: 1000,
+            actual: null,
             previousYearRowId: '1000',
             deadline: '2027-02-27',
-            header: 'PREVIOUS_YEAR_ROW_ID'
+            header: 'EWC_CODE'
           },
           expected: [
-            'Previous year Row ID',
-            '1000',
+            'EWC code',
+            'No data entered',
+            missingDataProblem('27 February 2027')
+          ]
+        },
+        {
+          name: 'a column a linked 2026 row leaves on its placeholder',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_MISSING_DATA',
+            actual: 'Choose option',
+            previousYearRowId: '1000',
+            deadline: '2027-02-27',
+            header: 'BASEL_EXPORT_CODE'
+          },
+          expected: [
+            'Basel export code',
+            'No data entered',
             missingDataProblem('27 February 2027')
           ]
         },
@@ -1690,16 +1705,16 @@ describe('#summaryLogUploadProgressController', () => {
           name: 'a registered-only link to a 2026 row missing data',
           failure: {
             errorCode: 'PREVIOUS_YEAR_ROW_MISSING_DATA',
-            actual: 1000,
+            actual: null,
             previousYearRowId: '1000',
             deadline: '2027-03-20',
-            header: 'PREVIOUS_YEAR_ROW_ID'
+            header: 'OSR_ID'
           },
           ledgerAccreditation: registeredOnlyLedger,
           location: REGISTERED_ONLY_LOCATION,
           expected: [
-            'Previous year Row ID',
-            '1000',
+            'OSR ID',
+            'No data entered',
             missingDataProblem('20 March 2027')
           ]
         },
@@ -1707,11 +1722,11 @@ describe('#summaryLogUploadProgressController', () => {
           name: `a link to a 2026 row missing data, ${kind}`,
           failure: {
             errorCode: 'PREVIOUS_YEAR_ROW_MISSING_DATA',
-            actual: 1000,
-            header: 'PREVIOUS_YEAR_ROW_ID',
+            actual: null,
+            header: 'EWC_CODE',
             ...link
           },
-          expected: ['Previous year Row ID', '1000', 'Check this value']
+          expected: ['EWC code', 'No data entered', 'Check this value']
         })),
         {
           name: 'a linked row value that differs from its 2026 row, with the correction deadline',

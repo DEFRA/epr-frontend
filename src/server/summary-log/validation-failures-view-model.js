@@ -477,7 +477,10 @@ const buildCellErrorCell = (failure, localise, ledger) => {
   return {
     columnLabel: buildColumnLabel(location.header, localise),
     cellRef: `${location.column}${location.row}`,
-    value: formatValueEntered(location.header, actual, localise),
+    value:
+      errorCode === VALIDATION_CODE.PREVIOUS_YEAR_ROW_MISSING_DATA
+        ? localise('summary-log:cellNoDataEntered')
+        : formatValueEntered(location.header, actual, localise),
     problem: buildProblem(failure, displayCode, localise, ledger)
   }
 }
