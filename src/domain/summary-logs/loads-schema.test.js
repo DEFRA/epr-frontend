@@ -138,19 +138,28 @@ describe('summaryLogStatusResponseSchema validation', () => {
     })
   })
 
-  describe('validation.failures previousYearRowId', () => {
-    const failureWith = (previousYearRowId) => ({
+  describe.each([
+    {
+      field: 'previousYearRowId',
+      name: 'previous year row ID',
+      errorCode: 'PREVIOUS_YEAR_ROW_RECEIVED_BY_OSR'
+    },
+    {
+      field: 'alreadyLinkedRowId',
+      name: 'already linked row ID',
+      errorCode: 'PREVIOUS_YEAR_ROW_ALREADY_LINKED'
+    }
+  ])('validation.failures $field', ({ field, name, errorCode }) => {
+    const failureWith = (rowId) => ({
       status: 'invalid',
       year: 2027,
       validation: {
-        failures: [
-          { errorCode: 'PREVIOUS_YEAR_ROW_RECEIVED_BY_OSR', previousYearRowId }
-        ],
+        failures: [{ errorCode, [field]: rowId }],
         counts: { fatal: 1, error: 0, warning: 0, total: 1 }
       }
     })
 
-    it('accepts a numeric string previous year row ID', () => {
+    it(`accepts a numeric string ${name}`, () => {
       const { error } = summaryLogStatusResponseSchema.validate(
         failureWith('1500')
       )
@@ -158,7 +167,7 @@ describe('summaryLogStatusResponseSchema validation', () => {
       expect(error).toBeUndefined()
     })
 
-    it('rejects a non-numeric previous year row ID', () => {
+    it(`rejects a non-numeric ${name}`, () => {
       const { error } = summaryLogStatusResponseSchema.validate(
         failureWith('15a')
       )

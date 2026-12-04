@@ -40,7 +40,8 @@
  *   actual?: unknown,
  *   expected?: unknown,
  *   deadline?: string,
- *   previousYearRowId?: string
+ *   previousYearRowId?: string,
+ *   alreadyLinkedRowId?: string
  * }} ValidationFailure
  */
 
@@ -71,6 +72,7 @@
  *   expected?: unknown,
  *   deadline?: string,
  *   previousYearRowId?: string,
+ *   alreadyLinkedRowId?: string,
  *   location: {
  *     sheet: string,
  *     table: string,

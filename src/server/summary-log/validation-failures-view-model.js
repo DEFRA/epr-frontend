@@ -338,6 +338,26 @@ const previousYearRowProblem = (
 }
 
 /** @type {CellProblem} */
+const previousYearRowAlreadyLinkedProblem = (
+  { errorCode, expected, previousYearRowId, alreadyLinkedRowId },
+  localise,
+  { year }
+) => {
+  const validPreviousYearRowId = asRowId(previousYearRowId)
+  const validAlreadyLinkedRowId = asRowId(alreadyLinkedRowId)
+  return typeof expected === 'number' &&
+    validPreviousYearRowId &&
+    validAlreadyLinkedRowId
+    ? localise(`summary-log:cellReason.${errorCode}`, {
+        previousYearRowId: validPreviousYearRowId,
+        previousYear: expected,
+        alreadyLinkedRowId: validAlreadyLinkedRowId,
+        year
+      })
+    : undefined
+}
+
+/** @type {CellProblem} */
 const previousYearRowValueDiffersProblem = (
   { errorCode, expected, deadline },
   localise
@@ -363,7 +383,9 @@ export const CELL_PROBLEMS = Object.freeze({
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_VALUE_DIFFERS]:
     previousYearRowValueDiffersProblem,
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_REFUSED]: previousYearRowProblem,
-  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_REFUSED_CLOSED]: previousYearRowProblem
+  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_REFUSED_CLOSED]: previousYearRowProblem,
+  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_ALREADY_LINKED]:
+    previousYearRowAlreadyLinkedProblem
 })
 
 /**

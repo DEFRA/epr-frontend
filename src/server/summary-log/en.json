@@ -26,6 +26,7 @@
     "PREVIOUS_YEAR_ROW_REPATRIATED_REGISTERED_ONLY": "Row {{previousYearRowId}} in your {{previousYear}} summary log shows a repatriated load, so cannot be linked to your {{year}} log. If you export this load again, add it as a new row in your {{year}} log and enter the repatriation month in ‘Month received for export’ on the Received (section 1) tab.",
     "PREVIOUS_YEAR_ROW_VALUE_DIFFERS": "This data does not match your {{previousYear}} summary log entry. You’ll need to change your {{previousYear}} entry by {{deadline}}.",
     "PREVIOUS_YEAR_ROW_REFUSED": "Row {{previousYearRowId}} in your {{previousYear}} summary log shows a refused load. This is not possible if it’s been received. Correct the data and upload again.",
+    "PREVIOUS_YEAR_ROW_ALREADY_LINKED": "Row {{previousYearRowId}} in your {{previousYear}} summary log is already linked to row {{alreadyLinkedRowId}} in this log. A row from {{previousYear}} can only link to one row in your {{year}} log.",
     "PREVIOUS_YEAR_ROW_REFUSED_CLOSED": "Row {{previousYearRowId}} in your {{previousYear}} summary log shows a refused load. This is not possible if it’s been received. As your {{previousYear}} log is now closed, if the waste was received, change your ‘refused’ answer in this row to ‘no’ and upload again.",
     "WEIGHT_FORMAT_INVALID": "Must be a number",
     "YES_NO_FORMAT_INVALID": "Must be Yes or No"
