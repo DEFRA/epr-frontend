@@ -47,7 +47,7 @@ import { summaryLogStatuses } from '../common/constants/statuses.js'
 /**
  * @import { ProcessingType } from '#domain/summary-logs/meta-fields.js'
  * @import { WasteRecordType } from '#domain/waste-records/model.js'
- * @import { LedgerAccreditation, LoadRow, PeriodStatusByChange, SummaryLogStatusResponse } from './types.js'
+ * @import { LedgerAccreditation, LoadRow, PeriodStatusByChange, SummaryLogStatusResponse, ValidationFailure } from './types.js'
  */
 
 const mockUploadUrl = 'https://storage.example.com/upload?signature=abc123'
@@ -1341,9 +1341,9 @@ describe('#summaryLogUploadProgressController', () => {
       )
 
       const generic = (year, loadYear) =>
-        `Year cannot be later than ${year}. If it’s a ${loadYear} load, record it in your ${loadYear} summary log instead.`
+        `Year cannot be later than ${year}. If it's a ${loadYear} load, record it in your ${loadYear} summary log instead.`
       const exported = (year, loadYear) =>
-        `${generic(year, loadYear)} If it was received for export in ${year}, use the ‘Previous year Row ID’ to link your 2 summary logs.`
+        `${generic(year, loadYear)} If it was received for export in ${year}, use the 'Previous year Row ID' to link your 2 summary logs.`
 
       it.for([
         [
@@ -1469,10 +1469,10 @@ describe('#summaryLogUploadProgressController', () => {
       })
 
       const REPATRIATED_LOAD_PROBLEM =
-        'Row 1000 in your 2026 summary log shows a repatriated load, so cannot be linked to your 2027 log. If you export this load again, add it as a new row in your 2027 log and enter the repatriation date in ‘Date received for export’.'
+        "Row 1000 in your 2026 summary log shows a repatriated load, so cannot be linked to your 2027 log. If you export this load again, add it as a new row in your 2027 log and enter the repatriation date in 'Date received for export'."
 
       const REGISTERED_ONLY_REPATRIATED_LOAD_PROBLEM =
-        'Row 1000 in your 2026 summary log shows a repatriated load, so cannot be linked to your 2027 log. If you export this load again, add it as a new row in your 2027 log and enter the repatriation month in ‘Month received for export’ on the Received (section 1) tab.'
+        "Row 1000 in your 2026 summary log shows a repatriated load, so cannot be linked to your 2027 log. If you export this load again, add it as a new row in your 2027 log and enter the repatriation month in 'Month received for export' on the Received (section 1) tab."
 
       const REGISTERED_ONLY_LOCATION = {
         sheet: 'Exported (sections 2 and 3)',
@@ -1481,6 +1481,39 @@ describe('#summaryLogUploadProgressController', () => {
 
       const COMPLETE_ROW_PROBLEM =
         'Row 1000 in your 2026 summary log is complete, so cannot be linked to your 2027 log'
+
+      /** @param {string} deadline */
+      const missingDataProblem = (deadline) =>
+        `Row 1000 in your 2026 summary log is missing data. You'll need to add it in your 2026 log by ${deadline}.`
+
+      /** @type {[kind: string, link: Partial<Pick<ValidationFailure, 'previousYearRowId' | 'deadline' | 'expected'>>][]} */
+      const unshowableMissingDataLinks = [
+        ['without the deadline', { previousYearRowId: '1000' }],
+        [
+          'with the row it names as text',
+          { previousYearRowId: 'abc', deadline: '2027-02-27' }
+        ],
+        [
+          'with a deadline that is not a date',
+          { previousYearRowId: '1000', deadline: '2027-02-27T00:00:00.000Z' }
+        ],
+        [
+          'without the year',
+          {
+            previousYearRowId: '1000',
+            deadline: '2027-02-27',
+            expected: undefined
+          }
+        ],
+        [
+          'with a year that is not whole',
+          {
+            previousYearRowId: '1000',
+            deadline: '2027-02-27',
+            expected: 2026.5
+          }
+        ]
+      ]
 
       /**
        * @type {Array<{
@@ -1606,7 +1639,7 @@ describe('#summaryLogUploadProgressController', () => {
           expected: [
             'Date received by OSR',
             '06/01/2027',
-            'Row 1000 in your 2026 summary log shows a refused load. This is not possible if it’s been received. Correct the data and upload again.'
+            "Row 1000 in your 2026 summary log shows a refused load. This is not possible if it's been received. Correct the data and upload again."
           ]
         },
         {
@@ -1620,7 +1653,7 @@ describe('#summaryLogUploadProgressController', () => {
           expected: [
             'Date received by OSR',
             '06/01/2027',
-            'Row 1000 in your 2026 summary log shows a refused load. This is not possible if it’s been received. As your 2026 log is now closed, if the waste was received, change your ‘refused’ answer in this row to ‘no’ and upload again.'
+            "Row 1000 in your 2026 summary log shows a refused load. This is not possible if it's been received. As your 2026 log is now closed, if the waste was received, change your 'refused' answer in this row to 'no' and upload again."
           ]
         },
         {
@@ -1659,6 +1692,63 @@ describe('#summaryLogUploadProgressController', () => {
           expected: ['Date received by OSR', '(empty)', 'Check this value']
         })),
         {
+          name: 'a column a linked 2026 row leaves blank',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_MISSING_DATA',
+            actual: null,
+            previousYearRowId: '1000',
+            deadline: '2027-02-27',
+            header: 'EWC_CODE'
+          },
+          expected: [
+            'EWC code',
+            'No data entered',
+            missingDataProblem('27 February 2027')
+          ]
+        },
+        {
+          name: 'a column a linked 2026 row leaves on its placeholder',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_MISSING_DATA',
+            actual: 'Choose option',
+            previousYearRowId: '1000',
+            deadline: '2027-02-27',
+            header: 'BASEL_EXPORT_CODE'
+          },
+          expected: [
+            'Basel export code',
+            'No data entered',
+            missingDataProblem('27 February 2027')
+          ]
+        },
+        {
+          name: 'a registered-only link to a 2026 row missing data',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_MISSING_DATA',
+            actual: null,
+            previousYearRowId: '1000',
+            deadline: '2027-03-20',
+            header: 'OSR_ID'
+          },
+          ledgerAccreditation: registeredOnlyLedger,
+          location: REGISTERED_ONLY_LOCATION,
+          expected: [
+            'OSR ID',
+            'No data entered',
+            missingDataProblem('20 March 2027')
+          ]
+        },
+        ...unshowableMissingDataLinks.map(([kind, link]) => ({
+          name: `a link to a 2026 row missing data, ${kind}`,
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_MISSING_DATA',
+            actual: null,
+            header: 'EWC_CODE',
+            ...link
+          },
+          expected: ['EWC code', 'No data entered', 'Check this value']
+        })),
+        {
           name: 'a linked row value that differs from its 2026 row, with the correction deadline',
           failure: {
             errorCode: 'PREVIOUS_YEAR_ROW_VALUE_DIFFERS',
@@ -1670,7 +1760,7 @@ describe('#summaryLogUploadProgressController', () => {
           expected: [
             'Container number',
             'CONT-2027',
-            'This data does not match your 2026 summary log entry. You’ll need to change your 2026 entry by 27 February 2027.'
+            "This data does not match your 2026 summary log entry. You'll need to change your 2026 entry by 27 February 2027."
           ]
         },
         {
@@ -1685,7 +1775,7 @@ describe('#summaryLogUploadProgressController', () => {
           expected: [
             'OSR site name',
             'Global Recycling SA',
-            'This data does not match your 2026 summary log entry. You’ll need to change your 2026 entry by 27 February 2027.'
+            "This data does not match your 2026 summary log entry. You'll need to change your 2026 entry by 27 February 2027."
           ]
         },
         {
@@ -1702,7 +1792,7 @@ describe('#summaryLogUploadProgressController', () => {
           expected: [
             'Container number',
             'CONT-2027',
-            'This data does not match your 2026 summary log entry. You’ll need to change your 2026 entry by 20 March 2027.'
+            "This data does not match your 2026 summary log entry. You'll need to change your 2026 entry by 20 March 2027."
           ]
         },
         ...[
@@ -1835,7 +1925,7 @@ describe('#summaryLogUploadProgressController', () => {
       )
 
       const earlierYear = (deadline) =>
-        `Year cannot be earlier than 2027. You’ll need to add it in your 2026 summary log by ${deadline}.`
+        `Year cannot be earlier than 2027. You'll need to add it in your 2026 summary log by ${deadline}.`
 
       it.for([
         [
