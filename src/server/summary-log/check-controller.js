@@ -177,8 +177,7 @@ const linkedLaterYearRowText = (
  * Projects one backend row into a view row: the row id and (only where the
  * design surfaces it) the exclusion reason text, followed by any linked
  * later-year row message. The worksheet (tab) name is
- * carried by the enclosing section, not the row. Adjusted loads list the row id
- * alone, so includeReason is false for them even when the row carries codes.
+ * carried by the enclosing section, not the row.
  * @param {LoadRow} row
  * @param {CheckContext} ctx
  * @param {boolean} includeReason
@@ -198,7 +197,7 @@ const mapLoadRow = (row, ctx, includeReason) => {
 
   return {
     rowId: row.rowId,
-    reasonText: texts.length > 0 ? texts.join('. ') : null
+    rowText: texts.length > 0 ? texts.join('. ') : null
   }
 }
 
@@ -236,9 +235,8 @@ const groupRowsIntoSections = (rows, ctx, includeReason) => {
     }
     const sectionName = sectionLabel(wasteRecordType, ctx)
     if (isAccredited && isNonContributingSection(sectionRows)) {
-      // A by-design worksheet lists its rows by id under the neutral
-      // "never counts" heading; the by-design code is dropped from per-row text,
-      // so each row shows as a plain id with no reason.
+      // A by-design worksheet lists its rows under the neutral "never counts"
+      // heading; the by-design code is dropped from per-row text.
       return {
         sectionName,
         nonContributing: true,
@@ -261,7 +259,8 @@ const groupRowsIntoSections = (rows, ctx, includeReason) => {
  * suppressed in the added group: an excluded row is zeroed by the backend, so a
  * reason-carrying row's leg is -oldAmount and can only reduce, never add (see
  * period-status.js in epr-backend), but we suppress rather than trust that, so a
- * stray reason can never be shown under an "added to your balance" heading.
+ * stray exclusion reason can never be shown under an "added to your balance"
+ * heading.
  * The backend rounds each leg to 2dp and sends every zero-delta leg to
  * nonBalanceAffecting, so a row reaching here has a non-zero delta; the >= 0
  * boundary folds any unexpected zero into "added" rather than dropping it.
@@ -292,8 +291,6 @@ const splitBalanceAffecting = (bucket, ctx) => {
  * comes solely from the balance-affecting bucket; non-balance-affecting loads
  * do not move the waste balance, so they contribute count only. Returns null
  * when the total count is zero so the template can hide the section.
- * Reasons are surfaced only for new (added) non-balance-affecting loads; every
- * other bucket lists worksheet and row id alone.
  * @param {PeriodStatusByChange} change
  * @param {CheckContext} ctx
  * @param {keyof PeriodStatus} changeKind

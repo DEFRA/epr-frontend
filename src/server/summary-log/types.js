@@ -170,12 +170,12 @@
  */
 
 /**
- * A load projected for display: the row id and the exclusion reason text (null
- * when the load carries none). The worksheet (tab) name lives on the enclosing
+ * A load projected for display: the row id and any text shown after it (null
+ * when there is none). The worksheet (tab) name lives on the enclosing
  * {@link LoadSectionViewModel}, not the row.
  * @typedef {{
  *   rowId: RowId,
- *   reasonText: string | null
+ *   rowText: string | null
  * }} LoadRowViewModel
  */
 
@@ -184,7 +184,7 @@
  * section in a load list. Sections are emitted in the summary-log flow order
  * and only when they carry rows. When `nonContributing` is set the whole tab is
  * by-design excluded from the waste balance: its rows list under the neutral
- * "never count" heading, each shown as a plain id with no reason.
+ * "never count" heading.
  * @typedef {{
  *   sectionName: string,
  *   nonContributing?: boolean,
