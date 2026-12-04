@@ -175,15 +175,10 @@ const linkedLaterYearRowTextOf = (
  */
 const mapLoadRow = (row, ctx, includeReason) => ({
   rowId: row.rowId,
-  reasonText:
-    ctx.linkedLaterYearRowText(row) ??
-    (includeReason
-      ? resolveReasonText(
-          row.exclusionReasons,
-          ctx.processingType,
-          ctx.localise
-        )
-      : null)
+  reasonText: includeReason
+    ? resolveReasonText(row.exclusionReasons, ctx.processingType, ctx.localise)
+    : null,
+  linkedLaterYearRowText: ctx.linkedLaterYearRowText(row)
 })
 
 /**
