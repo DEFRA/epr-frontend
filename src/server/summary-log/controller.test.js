@@ -1500,7 +1500,7 @@ describe('#summaryLogUploadProgressController', () => {
        *   name: string,
        *   failure: { header: string } & Record<string, unknown>,
        *   ledgerAccreditation?: LedgerAccreditation,
-       *   location?: Record<string, string>,
+       *   location?: Record<string, string | number>,
        *   expected: string[]
        * }>}
        */
@@ -1606,6 +1606,34 @@ describe('#summaryLogUploadProgressController', () => {
             'Date that the stopped or refused waste was repatriated',
             '(empty)',
             REGISTERED_ONLY_REPATRIATED_LOAD_PROBLEM
+          ]
+        },
+        {
+          name: 'a received date on a link to a refused 2026 row, while 2026 can be corrected',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_REFUSED',
+            actual: '2027-01-06',
+            previousYearRowId: '1000',
+            header: 'DATE_RECEIVED_BY_OSR'
+          },
+          expected: [
+            'Date received by OSR',
+            '06/01/2027',
+            "Row 1000 in your 2026 summary log shows a refused load. This is not possible if it's been received. Correct the data and upload again."
+          ]
+        },
+        {
+          name: 'a received date on a link to a refused 2026 row, once 2026 is closed',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_REFUSED_CLOSED',
+            actual: '2027-01-06',
+            previousYearRowId: '1000',
+            header: 'DATE_RECEIVED_BY_OSR'
+          },
+          expected: [
+            'Date received by OSR',
+            '06/01/2027',
+            "Row 1000 in your 2026 summary log shows a refused load. This is not possible if it's been received. As your 2026 log is now closed, if the waste was received, change your 'refused' answer in this row to 'no' and upload again."
           ]
         },
         {
@@ -1755,6 +1783,47 @@ describe('#summaryLogUploadProgressController', () => {
             ...overrides
           },
           expected: ['Container number', 'CONT-2027', 'Check this value']
+        })),
+        {
+          name: 'a previous year row already linked to another row in this log',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_ALREADY_LINKED',
+            actual: 1500,
+            previousYearRowId: '1500',
+            alreadyLinkedRowId: '1001',
+            header: 'PREVIOUS_YEAR_ROW_ID'
+          },
+          location: { row: 13, rowId: '1002' },
+          expected: [
+            'Previous year Row ID',
+            '1500',
+            'Row 1500 in your 2026 summary log is already linked to row 1001 in this log. A row from 2026 can only link to one row in your 2027 log.'
+          ]
+        },
+        ...[
+          {
+            kind: 'without the row it is linked to',
+            overrides: { alreadyLinkedRowId: undefined }
+          },
+          {
+            kind: 'without the year',
+            overrides: { expected: undefined }
+          },
+          {
+            kind: 'with a previous year row ID that is not a row ID',
+            overrides: { previousYearRowId: '10a' }
+          }
+        ].map(({ kind, overrides }) => ({
+          name: `a previous year row already linked, ${kind}`,
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_ALREADY_LINKED',
+            actual: 1500,
+            previousYearRowId: '1500',
+            alreadyLinkedRowId: '1001',
+            header: 'PREVIOUS_YEAR_ROW_ID',
+            ...overrides
+          },
+          expected: ['Previous year Row ID', '1500', 'Check this value']
         })),
         {
           name: 'a previous year row ID that names no row, without the year',

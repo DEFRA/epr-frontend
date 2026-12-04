@@ -15,7 +15,7 @@ import { beforeEach, it } from '#vite/fixtures/server.js'
 import Boom from '@hapi/boom'
 import { getByRole, getByText } from '@testing-library/dom'
 import { JSDOM } from 'jsdom'
-import { describe, expect, vi } from 'vitest'
+import { afterEach, describe, expect, vi } from 'vitest'
 
 /**
  * @import { ServerInjectOptions } from '@hapi/hapi'
@@ -28,6 +28,29 @@ vi.mock(
 vi.mock(import('./helpers/fetch-prn-waste-balance.js'))
 vi.mock(import('./helpers/create-prn.js'))
 vi.mock(import('./helpers/fetch-december-prn-eligibility.js'))
+
+const { requestedRegistrationYears } = vi.hoisted(() => ({
+  requestedRegistrationYears: vi.fn()
+}))
+
+vi.mock(
+  import('#server/common/helpers/waste-organisations/inmemory-adapter.js'),
+  async (importOriginal) => {
+    const { createInMemoryWasteOrganisationsService } = await importOriginal()
+    return {
+      createInMemoryWasteOrganisationsService: (initialOrganisations) => {
+        const service =
+          createInMemoryWasteOrganisationsService(initialOrganisations)
+        return {
+          getOrganisations: (registrationYear) => {
+            requestedRegistrationYears(registrationYear)
+            return service.getOrganisations(registrationYear)
+          }
+        }
+      }
+    }
+  }
+)
 
 const { createPrn } = await import('./helpers/create-prn.js')
 const { fetchPrnWasteBalance } =
@@ -178,6 +201,43 @@ describe('#postCreatePrnController', () => {
         )
       })
 
+      describe('in January of the following year', () => {
+        beforeEach(() => {
+          vi.useFakeTimers({ toFake: ['Date'] })
+          vi.setSystemTime(new Date('2027-01-05T10:00:00Z'))
+        })
+
+        afterEach(() => {
+          vi.useRealTimers()
+        })
+
+        it('looks up the recipient among organisations registered for the accreditation year in the route', async ({
+          server
+        }) => {
+          vi.mocked(createPrn).mockResolvedValue(
+            /** @type {PackagingRecyclingNote} */ (
+              /** @type {unknown} */ ({ id: 'prn-789', isDecemberWaste: false })
+            )
+          )
+          const { cookie, crumb } = await getCsrfToken(server, url, {
+            auth: mockAuth
+          })
+          requestedRegistrationYears.mockClear()
+
+          await server.inject({
+            method: 'POST',
+            url,
+            auth: mockAuth,
+            headers: { cookie },
+            payload: { ...validPayload, crumb }
+          })
+
+          expect(requestedRegistrationYears).toHaveBeenCalledExactlyOnceWith(
+            toYear(2026)
+          )
+        })
+      })
+
       it('omits notes when notes is empty', async ({ server }) => {
         vi.mocked(createPrn).mockResolvedValue(
           /** @type {PackagingRecyclingNote} */ (
@@ -275,6 +335,38 @@ describe('#postCreatePrnController', () => {
     })
 
     describe('with invalid payload', () => {
+      describe('in January of the following year', () => {
+        beforeEach(() => {
+          vi.useFakeTimers({ toFake: ['Date'] })
+          vi.setSystemTime(new Date('2027-01-05T10:00:00Z'))
+        })
+
+        afterEach(() => {
+          vi.useRealTimers()
+        })
+
+        it('lists recipients registered for the accreditation year in the route when the form is re-shown', async ({
+          server
+        }) => {
+          const { cookie, crumb } = await getCsrfToken(server, url, {
+            auth: mockAuth
+          })
+          requestedRegistrationYears.mockClear()
+
+          await server.inject({
+            method: 'POST',
+            url,
+            auth: mockAuth,
+            headers: { cookie },
+            payload: { ...validPayload, tonnage: '', crumb }
+          })
+
+          expect(requestedRegistrationYears).toHaveBeenCalledExactlyOnceWith(
+            toYear(2026)
+          )
+        })
+      })
+
       it('shows "Enter PRN tonnage as a whole number" when tonnage is empty', async ({
         server
       }) => {

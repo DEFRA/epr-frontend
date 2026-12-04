@@ -346,7 +346,7 @@ const asRowId = (value) => {
  * @param {string} errorCode
  * @param {LedgerKind} kind
  */
-const finishedProblemKey = (errorCode, kind) =>
+const previousYearRowProblemKey = (errorCode, kind) =>
   errorCode === VALIDATION_CODE.PREVIOUS_YEAR_ROW_REPATRIATED &&
   kind === LEDGER_KINDS.REGISTERED_ONLY
     ? `${errorCode}_REGISTERED_ONLY`
@@ -364,17 +364,19 @@ const previousYearRowNotFoundProblem = (failure, localise) => {
 }
 
 /** @type {CellProblem} */
-const previousYearRowFinishedProblem = (failure, localise, { kind, year }) =>
-  isLinkedRowFailure(failure)
+const previousYearRowProblem = (
+  { errorCode, expected, previousYearRowId },
+  localise,
+  { year, kind }
+) => {
+  const rowId = asRowId(previousYearRowId)
+  return typeof expected === 'number' && rowId
     ? localise(
-        `summary-log:cellReason.${finishedProblemKey(failure.errorCode, kind)}`,
-        {
-          previousYear: failure.expected,
-          previousYearRowId: failure.previousYearRowId,
-          year
-        }
+        `summary-log:cellReason.${previousYearRowProblemKey(errorCode, kind)}`,
+        { previousYearRowId: rowId, previousYear: expected, year }
       )
     : undefined
+}
 
 /** @type {CellProblem} */
 const previousYearRowMissingDataProblem = (failure, localise) =>
@@ -385,6 +387,26 @@ const previousYearRowMissingDataProblem = (failure, localise) =>
         previousYearRowId: failure.previousYearRowId
       })
     : undefined
+
+/** @type {CellProblem} */
+const previousYearRowAlreadyLinkedProblem = (
+  { errorCode, expected, previousYearRowId, alreadyLinkedRowId },
+  localise,
+  { year }
+) => {
+  const validPreviousYearRowId = asRowId(previousYearRowId)
+  const validAlreadyLinkedRowId = asRowId(alreadyLinkedRowId)
+  return typeof expected === 'number' &&
+    validPreviousYearRowId &&
+    validAlreadyLinkedRowId
+    ? localise(`summary-log:cellReason.${errorCode}`, {
+        previousYearRowId: validPreviousYearRowId,
+        previousYear: expected,
+        alreadyLinkedRowId: validAlreadyLinkedRowId,
+        year
+      })
+    : undefined
+}
 
 /** @type {CellProblem} */
 const previousYearRowValueDiffersProblem = (
@@ -407,14 +429,16 @@ export const CELL_PROBLEMS = Object.freeze({
   [VALIDATION_CODE.DATE_AFTER_SUMMARY_LOG_YEAR]: laterYearProblem,
   [VALIDATION_CODE.DATE_BEFORE_SUMMARY_LOG_YEAR]: earlierYearProblem,
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_NOT_FOUND]: previousYearRowNotFoundProblem,
-  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_RECEIVED_BY_OSR]:
-    previousYearRowFinishedProblem,
-  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_REPATRIATED]:
-    previousYearRowFinishedProblem,
+  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_RECEIVED_BY_OSR]: previousYearRowProblem,
+  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_REPATRIATED]: previousYearRowProblem,
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_MISSING_DATA]:
     previousYearRowMissingDataProblem,
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_VALUE_DIFFERS]:
-    previousYearRowValueDiffersProblem
+    previousYearRowValueDiffersProblem,
+  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_REFUSED]: previousYearRowProblem,
+  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_REFUSED_CLOSED]: previousYearRowProblem,
+  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_ALREADY_LINKED]:
+    previousYearRowAlreadyLinkedProblem
 })
 
 /**
