@@ -1486,12 +1486,32 @@ describe('#summaryLogUploadProgressController', () => {
       const missingDataProblem = (deadline) =>
         `Row 1000 in your 2026 summary log is missing data. You'll need to add it in your 2026 log by ${deadline}.`
 
-      /** @type {[kind: string, link: Pick<ValidationFailure, 'previousYearRowId' | 'deadline'>][]} */
+      /** @type {[kind: string, link: Partial<Pick<ValidationFailure, 'previousYearRowId' | 'deadline' | 'expected'>>][]} */
       const unshowableMissingDataLinks = [
         ['without the deadline', { previousYearRowId: '1000' }],
         [
           'with the row it names as text',
           { previousYearRowId: 'abc', deadline: '2027-02-27' }
+        ],
+        [
+          'with a deadline that is not a date',
+          { previousYearRowId: '1000', deadline: '2027-02-27T00:00:00.000Z' }
+        ],
+        [
+          'without the year',
+          {
+            previousYearRowId: '1000',
+            deadline: '2027-02-27',
+            expected: undefined
+          }
+        ],
+        [
+          'with a year that is not whole',
+          {
+            previousYearRowId: '1000',
+            deadline: '2027-02-27',
+            expected: 2026.5
+          }
         ]
       ]
 

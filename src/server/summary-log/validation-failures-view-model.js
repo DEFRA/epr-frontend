@@ -270,6 +270,8 @@ const EXPORTED_TAB_TABLES = new Set([
  * @typedef {LocatedCellFailure & { expected: Year }} PreviousYearLinkFailure
  * @typedef {PreviousYearLinkFailure & { previousYearRowId: RowId }} LinkedRowFailure
  * @typedef {LinkedRowFailure & { deadline: CalendarDate }} MissingDataFailure
+ * @typedef {LinkedRowFailure & { alreadyLinkedRowId: RowId }} AlreadyLinkedFailure
+ * @typedef {PreviousYearLinkFailure & { deadline: CalendarDate }} ValueDiffersFailure
  */
 
 /**
@@ -305,6 +307,20 @@ const isLinkedRowFailure = (failure) =>
  */
 const isMissingDataFailure = (failure) =>
   isLinkedRowFailure(failure) && isCalendarDate(failure.deadline)
+
+/**
+ * @param {LocatedCellFailure} failure
+ * @returns {failure is AlreadyLinkedFailure}
+ */
+const isAlreadyLinkedFailure = (failure) =>
+  isLinkedRowFailure(failure) && isRowId(failure.alreadyLinkedRowId)
+
+/**
+ * @param {LocatedCellFailure} failure
+ * @returns {failure is ValueDiffersFailure}
+ */
+const isValueDiffersFailure = (failure) =>
+  isPreviousYearLinkFailure(failure) && isCalendarDate(failure.deadline)
 
 /**
  * @param {DateFailure} failure
@@ -364,19 +380,17 @@ const previousYearRowNotFoundProblem = (failure, localise) => {
 }
 
 /** @type {CellProblem} */
-const previousYearRowProblem = (
-  { errorCode, expected, previousYearRowId },
-  localise,
-  { year, kind }
-) => {
-  const rowId = asRowId(previousYearRowId)
-  return typeof expected === 'number' && rowId
+const previousYearRowProblem = (failure, localise, { kind, year }) =>
+  isLinkedRowFailure(failure)
     ? localise(
-        `summary-log:cellReason.${previousYearRowProblemKey(errorCode, kind)}`,
-        { previousYearRowId: rowId, previousYear: expected, year }
+        `summary-log:cellReason.${previousYearRowProblemKey(failure.errorCode, kind)}`,
+        {
+          previousYear: failure.expected,
+          previousYearRowId: failure.previousYearRowId,
+          year
+        }
       )
     : undefined
-}
 
 /** @type {CellProblem} */
 const previousYearRowMissingDataProblem = (failure, localise) =>
@@ -389,34 +403,22 @@ const previousYearRowMissingDataProblem = (failure, localise) =>
     : undefined
 
 /** @type {CellProblem} */
-const previousYearRowAlreadyLinkedProblem = (
-  { errorCode, expected, previousYearRowId, alreadyLinkedRowId },
-  localise,
-  { year }
-) => {
-  const validPreviousYearRowId = asRowId(previousYearRowId)
-  const validAlreadyLinkedRowId = asRowId(alreadyLinkedRowId)
-  return typeof expected === 'number' &&
-    validPreviousYearRowId &&
-    validAlreadyLinkedRowId
-    ? localise(`summary-log:cellReason.${errorCode}`, {
-        previousYearRowId: validPreviousYearRowId,
-        previousYear: expected,
-        alreadyLinkedRowId: validAlreadyLinkedRowId,
+const previousYearRowAlreadyLinkedProblem = (failure, localise, { year }) =>
+  isAlreadyLinkedFailure(failure)
+    ? localise(`summary-log:cellReason.${failure.errorCode}`, {
+        alreadyLinkedRowId: failure.alreadyLinkedRowId,
+        previousYear: failure.expected,
+        previousYearRowId: failure.previousYearRowId,
         year
       })
     : undefined
-}
 
 /** @type {CellProblem} */
-const previousYearRowValueDiffersProblem = (
-  { errorCode, expected, deadline },
-  localise
-) =>
-  typeof expected === 'number' && isCalendarDate(deadline)
-    ? localise(`summary-log:cellReason.${errorCode}`, {
-        previousYear: expected,
-        deadline: formatDate(deadline)
+const previousYearRowValueDiffersProblem = (failure, localise) =>
+  isValueDiffersFailure(failure)
+    ? localise(`summary-log:cellReason.${failure.errorCode}`, {
+        deadline: formatDate(failure.deadline),
+        previousYear: failure.expected
       })
     : undefined
 
