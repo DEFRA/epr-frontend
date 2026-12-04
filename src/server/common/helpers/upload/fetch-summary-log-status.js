@@ -1,4 +1,7 @@
-import { summaryLogStatusResponseSchema } from '#domain/summary-logs/loads-schema.js'
+import {
+  affectedLaterYearRowsSchema,
+  summaryLogStatusResponseSchema
+} from '#domain/summary-logs/loads-schema.js'
 import { backend } from '#server/common/helpers/backend-client.js'
 import { createLogger } from '#server/common/helpers/logging/logger.js'
 import { registrationPath } from '#server/reports/helpers/report-paths.js'
@@ -8,6 +11,24 @@ import { registrationPath } from '#server/reports/helpers/report-paths.js'
  * @import { RegistrationKeys } from '#server/reports/helpers/report-paths.js'
  * @import { SummaryLogStatusResponse } from '#server/summary-log/types.js'
  */
+
+/**
+ * The check page indexes into these rows, so a malformed value would fail the
+ * page rather than degrade it.
+ * @param {SummaryLogStatusResponse} value
+ * @returns {SummaryLogStatusResponse}
+ */
+const withoutInvalidAffectedLaterYearRows = (value) => {
+  if (
+    !('affectedLaterYearRows' in value) ||
+    affectedLaterYearRowsSchema.validate(value.affectedLaterYearRows).error ===
+      undefined
+  ) {
+    return value
+  }
+  const { affectedLaterYearRows: _, ...rest } = value // NOSONAR(javascript:S1481) intentional discard via destructure-rest
+  return rest
+}
 
 /**
  * Keeps the validated value even when it fails, so backend drift degrades the
@@ -26,7 +47,7 @@ const tolerantly = (payload) => {
     })
   }
 
-  return value
+  return withoutInvalidAffectedLaterYearRows(value)
 }
 
 /**
