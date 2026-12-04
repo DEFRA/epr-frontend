@@ -7,7 +7,8 @@
  * A calendar year such as 2027.
  *
  * Branded so a year cannot be confused with the other numbers the page
- * handles, such as an organisation number. `toYear` is the only constructor.
+ * handles, such as an organisation number. `toYear` brands a number without
+ * checking it; `isYear` checks a value the page cannot trust.
  * @typedef {Brand<number, 'Year'>} Year
  */
 
@@ -16,6 +17,12 @@
  * @returns {Year}
  */
 export const toYear = (value) => /** @type {Year} */ (value)
+
+/**
+ * @param {unknown} value
+ * @returns {value is Year}
+ */
+export const isYear = (value) => Number.isInteger(value)
 
 /**
  * The year it is now, in UTC.

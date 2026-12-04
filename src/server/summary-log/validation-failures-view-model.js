@@ -3,9 +3,9 @@ import {
   TECHNICAL_ERROR_DISPLAY_CODE
 } from '#server/common/constants/validation-codes.js'
 import { VALIDATION_CODE } from '#server/common/enums/validation.js'
-import { utcCalendarDate } from '#server/common/helpers/calendar-date.js'
+import { isCalendarDate } from '#server/common/helpers/calendar-date.js'
 import { formatDate } from '#server/common/helpers/format-date.js'
-import { yearOf } from '#server/common/helpers/year.js'
+import { isYear, yearOf } from '#server/common/helpers/year.js'
 import { LEDGER_KINDS } from '#domain/ledger-kinds.js'
 import { rowIdSchema } from '#domain/summary-logs/loads-schema.js'
 import partition from 'lodash-es/partition.js'
@@ -195,26 +195,6 @@ const MONTH_HEADERS = new Set([
   'MONTH_RECEIVED_FOR_EXPORT',
   'MONTH_RECEIVED_FOR_REPROCESSING'
 ])
-
-const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/
-
-/**
- * @param {unknown} value
- * @returns {value is CalendarDate}
- */
-const isCalendarDate = (value) => {
-  if (typeof value !== 'string' || !CALENDAR_DATE.test(value)) {
-    return false
-  }
-  const date = new Date(value)
-  return !Number.isNaN(date.getTime()) && utcCalendarDate(date) === value
-}
-
-/**
- * @param {unknown} value
- * @returns {value is Year}
- */
-const isYear = (value) => Number.isInteger(value)
 
 /**
  * @param {unknown} value

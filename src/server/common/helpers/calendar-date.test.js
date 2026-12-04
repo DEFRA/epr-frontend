@@ -1,6 +1,26 @@
 import { describe, expect, it } from 'vitest'
 
-import { dayBefore, toCalendarDate, utcCalendarDate } from './calendar-date.js'
+import {
+  dayBefore,
+  isCalendarDate,
+  toCalendarDate,
+  utcCalendarDate
+} from './calendar-date.js'
+
+describe(isCalendarDate, () => {
+  it('accepts a bare date that names a real day', () => {
+    expect(isCalendarDate('2028-02-29')).toBe(true)
+  })
+
+  it.each([
+    ['a day the month does not have', '2027-02-29'],
+    ['a full ISO datetime', '2027-02-27T00:00:00.000Z'],
+    ['a number', 20270227],
+    ['nothing', null]
+  ])('rejects %s', (_, value) => {
+    expect(isCalendarDate(value)).toBe(false)
+  })
+})
 
 describe(toCalendarDate, () => {
   it('keeps a bare date as it is', () => {
