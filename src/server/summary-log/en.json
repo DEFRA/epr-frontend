@@ -89,6 +89,8 @@
     "projectionUnchangedPrefix": "If you upload this summary log to create a new report, your waste balance will still be",
     "loadRow": "Row ID: {{rowId}}",
     "loadRowWithReason": "Row ID: {{rowId}}. {{reason}}",
+    "linkedLaterYearRow": "This row is linked to row {{laterYearRowId}} in your {{laterYear}} summary log and the change you made could affect your {{laterYear}} waste balance or reports the next time you upload your {{laterYear}} log.",
+    "linkedLaterYearRowRegisteredOnly": "This row is linked to row {{laterYearRowId}} in your {{laterYear}} summary log and the change you made could affect your {{laterYear}} reports the next time you upload your {{laterYear}} log.",
     "sectionNeverCounts": "These loads would never count towards your waste balance.",
     "tooManyLoads": "As there are 100 or more loads, we are not able to list them all here.",
     "adjustedAdded": "",
