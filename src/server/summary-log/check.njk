@@ -33,11 +33,6 @@
           {{ localise('summary-log:check.loadRow', { rowId: row.rowId }) }}
           {% endif %}
         </li>
-        {% if row.linkedLaterYearRowText %}
-        <li>
-          {{ localise('summary-log:check.loadRowWithReason', { rowId: row.rowId, reason: row.linkedLaterYearRowText }) }}
-        </li>
-        {% endif %}
         {% endfor %}
       </ul>
     </dd>

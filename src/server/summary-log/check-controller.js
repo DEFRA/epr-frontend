@@ -165,7 +165,8 @@ const linkedLaterYearRowTextOf = (
 
 /**
  * Projects one backend row into a view row: the row id and (only where the
- * design surfaces it) the exclusion reason text. The worksheet (tab) name is
+ * design surfaces it) the exclusion reason text, followed by any linked
+ * later-year row message. The worksheet (tab) name is
  * carried by the enclosing section, not the row. Adjusted loads list the row id
  * alone, so includeReason is false for them even when the row carries codes.
  * @param {LoadRow} row
@@ -173,13 +174,23 @@ const linkedLaterYearRowTextOf = (
  * @param {boolean} includeReason
  * @returns {LoadRowViewModel}
  */
-const mapLoadRow = (row, ctx, includeReason) => ({
-  rowId: row.rowId,
-  reasonText: includeReason
-    ? resolveReasonText(row.exclusionReasons, ctx.processingType, ctx.localise)
-    : null,
-  linkedLaterYearRowText: ctx.linkedLaterYearRowText(row)
-})
+const mapLoadRow = (row, ctx, includeReason) => {
+  const texts = [
+    includeReason
+      ? resolveReasonText(
+          row.exclusionReasons,
+          ctx.processingType,
+          ctx.localise
+        )
+      : null,
+    ctx.linkedLaterYearRowText(row)
+  ].filter((text) => text !== null)
+
+  return {
+    rowId: row.rowId,
+    reasonText: texts.length > 0 ? texts.join('. ') : null
+  }
+}
 
 /**
  * Localised worksheet (tab) name for a waste record type, used as the section

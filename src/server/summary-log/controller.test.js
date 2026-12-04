@@ -5921,20 +5921,17 @@ describe('summary log check view', () => {
         closedPeriodLoads: withAdjusted(balanceAffecting(adjustedRow()))
       }
     ])(
-      'adds the linked-row message after the bare row ID for $bucket',
+      'shows the linked-row message on the row for $bucket',
       async ({ bucket: _, ...loads }, { server }) => {
         givenCheckPage(loads)
 
         const { main } = await renderMain(server)
 
-        expect(rowBullets(main)).toStrictEqual([
-          'Row ID: 2',
-          LINKED_ROW_MESSAGE
-        ])
+        expect(rowBullets(main)).toStrictEqual([LINKED_ROW_MESSAGE])
       }
     )
 
-    it('adds the linked-row message after the exclusion reason, counting the load once', async ({
+    it('appends the linked-row message to the exclusion reason', async ({
       server
     }) => {
       givenCheckPage({
@@ -5956,8 +5953,7 @@ describe('summary log check view', () => {
       }).toStrictEqual({
         disclosure: true,
         bullets: [
-          'Row ID: 2. Required summary log data is missing',
-          LINKED_ROW_MESSAGE
+          'Row ID: 2. Required summary log data is missing. This row is linked to row 7 in your 2027 summary log and the change you made could affect your 2027 waste balance or reports the next time you upload your 2027 log.'
         ]
       })
     })
@@ -5976,7 +5972,6 @@ describe('summary log check view', () => {
       const { main } = await renderMain(server)
 
       expect(rowBullets(main)).toStrictEqual([
-        'Row ID: 2',
         'Row ID: 2. This row is linked to row 7 in your 2027 summary log and the change you made could affect your 2027 reports the next time you upload your 2027 log.'
       ])
     })

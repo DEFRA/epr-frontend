@@ -175,8 +175,7 @@
  * {@link LoadSectionViewModel}, not the row.
  * @typedef {{
  *   rowId: RowId,
- *   reasonText: string | null,
- *   linkedLaterYearRowText: string | null
+ *   reasonText: string | null
  * }} LoadRowViewModel
  */
 
