@@ -3,7 +3,7 @@ import { toBackendToken } from '#server/common/helpers/backend-token.js'
 import { paths } from '#server/paths.js'
 import { createOidcConfig, postLogin, preLogin } from '@defra/hapi-auth-oidc'
 import * as jose from 'jose'
-import { allowInsecureRequests } from 'openid-client'
+import { allowInsecureRequests } from 'openid-client' // NOSONAR: javascript:S1874 - see createEntraId
 import { getTokenExpiresAt } from '../helpers/build-session.js'
 import { getRedirectUrl } from '../helpers/get-redirect-url.js'
 
@@ -13,6 +13,7 @@ import { getRedirectUrl } from '../helpers/get-redirect-url.js'
  * @import { AuthProvider } from '../types/auth-provider.js'
  * @import { UserSession } from '../types/session.js'
  * @import { OidcConfig } from '../helpers/get-oidc-configuration.js'
+ * @import { Configuration } from 'openid-client'
  */
 
 export const OIDC_ENTRA_ID = 'entra-id'
@@ -137,6 +138,88 @@ export const ENTRA_ID_SIGN_IN_COOKIE = 'entra-id-sign-in'
  */
 
 /**
+ * @param {Configuration} oidcConfig - The OIDC client for Entra ID
+ * @param {string} clientId
+ * @returns {EntraIdSignIn['signIn']}
+ */
+const createSignIn = (oidcConfig, clientId) => async (request, h) => {
+  const redirect = await preLogin({
+    oidcConfig,
+    opts: {
+      cookie: ENTRA_ID_SIGN_IN_COOKIE,
+      oidc: {
+        externalBaseUrl: getRedirectUrl(request, '/'),
+        loginCallbackUri: paths.auth.entraId.callback,
+        scope: entraIdScopes(clientId).join(' '),
+        responseMode: 'form_post'
+      }
+    },
+    h,
+    logger: request.logger
+  })
+
+  if (Object.hasOwn(request.query, SELECT_ACCOUNT_QUERY)) {
+    const authorizeUrl = new URL(redirect.headers.location)
+    authorizeUrl.searchParams.set('prompt', 'select_account')
+    redirect.location(authorizeUrl.href)
+  }
+
+  return redirect
+}
+
+/**
+ * @param {Configuration} oidcConfig - The OIDC client for Entra ID
+ * @param {OidcConfig} oidcConf - Entra ID OIDC discovery document
+ * @param {AuthProvider} authProvider - What Entra ID does differently
+ * @returns {EntraIdSignIn['completeSignIn']}
+ */
+const createCompleteSignIn =
+  (oidcConfig, oidcConf, authProvider) => async (request, h) => {
+    /** @type {{ codeVerifier?: string, nonce?: string, state?: string }} */
+    const { codeVerifier, nonce, state } =
+      request.state[ENTRA_ID_SIGN_IN_COOKIE] ?? {}
+    h.unstate(ENTRA_ID_SIGN_IN_COOKIE)
+
+    const currentUrl = new URL(
+      getRedirectUrl(request, paths.auth.entraId.callback)
+    )
+    for (const [name, value] of Object.entries(request.payload)) {
+      currentUrl.searchParams.set(name, String(value))
+    }
+
+    const tokens = await postLogin({
+      codeVerifier,
+      nonce,
+      state,
+      oidcConfig,
+      currentUrl,
+      logger: request.logger
+    })
+
+    const backendToken = authProvider.selectBackendToken({
+      id_token: tokens.idToken,
+      access_token: tokens.accessToken
+    })
+    const { profile, expiresAt } =
+      await authProvider.verifyBackendToken(backendToken)
+
+    return {
+      provider: OIDC_ENTRA_ID,
+      profile,
+      expiresAt,
+      idToken: tokens.idToken,
+      backendToken,
+      refreshToken: tokens.refreshToken,
+      urls: {
+        token: oidcConf.token_endpoint,
+        logout: oidcConf.end_session_endpoint
+      },
+      role: null,
+      scope: []
+    }
+  }
+
+/**
  * Create Entra ID OIDC authentication plugin
  * @param {OidcConfig} oidcConf - Entra ID OIDC discovery document
  * @param {AuthProvider} authProvider - What Entra ID does differently
@@ -156,9 +239,9 @@ const createEntraId = (oidcConf, authProvider) => ({
           type: 'client_secret',
           getCredentials: async () => config.get('entraId.clientSecret')
         },
-        // The local Entra ID stub serves plain HTTP
+        // The Entra ID stub serves plain HTTP locally and in journey tests
         discoveryRequestOptions: discoveryUri.startsWith('http:')
-          ? { execute: [allowInsecureRequests] }
+          ? { execute: [allowInsecureRequests] } // NOSONAR: javascript:S1874 - deprecated to warn off production use; stub only
           : {}
       })
 
@@ -173,80 +256,10 @@ const createEntraId = (oidcConf, authProvider) => ({
         clearInvalid: true
       })
 
-      /** @type {EntraIdSignIn} */
-      const entraIdSignIn = {
-        signIn: async (request, h) => {
-          const redirect = await preLogin({
-            oidcConfig,
-            opts: {
-              cookie: ENTRA_ID_SIGN_IN_COOKIE,
-              oidc: {
-                externalBaseUrl: getRedirectUrl(request, '/'),
-                loginCallbackUri: paths.auth.entraId.callback,
-                scope: entraIdScopes(clientId).join(' '),
-                responseMode: 'form_post'
-              }
-            },
-            h,
-            logger: request.logger
-          })
-
-          if (Object.hasOwn(request.query, SELECT_ACCOUNT_QUERY)) {
-            const authorizeUrl = new URL(redirect.headers.location)
-            authorizeUrl.searchParams.set('prompt', 'select_account')
-            redirect.location(authorizeUrl.href)
-          }
-
-          return redirect
-        },
-
-        completeSignIn: async (request, h) => {
-          /** @type {{ codeVerifier?: string, nonce?: string, state?: string }} */
-          const { codeVerifier, nonce, state } =
-            request.state[ENTRA_ID_SIGN_IN_COOKIE] ?? {}
-          h.unstate(ENTRA_ID_SIGN_IN_COOKIE)
-
-          const currentUrl = new URL(
-            getRedirectUrl(request, paths.auth.entraId.callback)
-          )
-          for (const [name, value] of Object.entries(request.payload)) {
-            currentUrl.searchParams.set(name, String(value))
-          }
-
-          const tokens = await postLogin({
-            codeVerifier,
-            nonce,
-            state,
-            oidcConfig,
-            currentUrl,
-            logger: request.logger
-          })
-
-          const backendToken = authProvider.selectBackendToken({
-            id_token: tokens.idToken,
-            access_token: tokens.accessToken
-          })
-          const { profile, expiresAt } =
-            await authProvider.verifyBackendToken(backendToken)
-
-          return {
-            provider: OIDC_ENTRA_ID,
-            profile,
-            expiresAt,
-            idToken: tokens.idToken,
-            backendToken,
-            refreshToken: tokens.refreshToken,
-            urls: {
-              token: oidcConf.token_endpoint,
-              logout: oidcConf.end_session_endpoint
-            },
-            role: null,
-            scope: []
-          }
-        }
-      }
-
-      server.expose(entraIdSignIn)
+      server.expose({
+        signIn: createSignIn(oidcConfig, clientId),
+        completeSignIn: createCompleteSignIn(oidcConfig, oidcConf, authProvider)
+      })
     }
   }
 })
