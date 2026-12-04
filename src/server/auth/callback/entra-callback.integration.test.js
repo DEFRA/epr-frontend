@@ -48,6 +48,21 @@ const cookieHeaderFrom = (response) =>
   extractCookieValues(response.headers['set-cookie']).join('; ')
 
 /**
+ * The form Entra ID posts the code back in
+ * @param {Record<string, string>} fields
+ * @param {string} [cookie]
+ */
+const callbackPost = (fields, cookie) => ({
+  method: 'POST',
+  url: '/auth/callback/entra',
+  payload: new URLSearchParams(fields).toString(),
+  headers: {
+    'content-type': 'application/x-www-form-urlencoded',
+    ...(cookie ? { cookie } : {})
+  }
+})
+
+/**
  * `jar` is mutated with the cookies each response sets. Pass the same jar to
  * two flows to sign in twice as one visitor; omit it and each flow is a new
  * visitor.
@@ -86,12 +101,12 @@ const performSignInFlow = async (
     })
   )
 
-  const response = await server.inject({
-    method: 'POST',
-    url: '/auth/callback/entra',
-    payload: { state: ssoUrl.searchParams.get('state'), code: randomUUID() },
-    headers: { cookie: jar.cookie }
-  })
+  const response = await server.inject(
+    callbackPost(
+      { state: ssoUrl.searchParams.get('state') ?? '', code: randomUUID() },
+      jar.cookie
+    )
+  )
 
   jar.cookie = mergeCookies(jar.cookie, cookieHeaderFrom(response))
 
@@ -415,11 +430,9 @@ describe('/auth/callback/entra - POST integration', async () => {
     let response
 
     beforeEach(async ({ server }) => {
-      response = await server.inject({
-        method: 'POST',
-        url: '/auth/callback/entra',
-        payload: { code: randomUUID(), state: 'some-state' }
-      })
+      response = await server.inject(
+        callbackPost({ code: randomUUID(), state: 'some-state' })
+      )
     })
 
     it('redirects user to the regulator start page', () => {
@@ -516,12 +529,12 @@ describe('/auth/callback/entra - POST integration', async () => {
         url: '/regulators/login'
       })
 
-      response = await server.inject({
-        method: 'POST',
-        url: '/auth/callback/entra',
-        payload: { code: randomUUID(), state: 'a-forged-state' },
-        headers: { cookie: cookieHeaderFrom(signInResponse) }
-      })
+      response = await server.inject(
+        callbackPost(
+          { code: randomUUID(), state: 'a-forged-state' },
+          cookieHeaderFrom(signInResponse)
+        )
+      )
     })
 
     it('refuses the sign in and redirects to the regulator start page', () => {
@@ -531,6 +544,18 @@ describe('/auth/callback/entra - POST integration', async () => {
 
     it('records sign in failure metric', () => {
       expect(metrics.signIn.failure).toHaveBeenCalledWith('entra-id')
+    })
+  })
+
+  describe('on a callback posted as JSON rather than the form Entra ID sends', () => {
+    it('refuses it as an unsupported media type', async ({ server }) => {
+      const response = await server.inject({
+        method: 'POST',
+        url: '/auth/callback/entra',
+        payload: { code: randomUUID(), state: 'some-state' }
+      })
+
+      expect(response.statusCode).toBe(statusCodes.unsupportedMediaType)
     })
   })
 })

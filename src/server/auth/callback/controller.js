@@ -268,7 +268,10 @@ const completeEntraIdSignIn = async (request, h) => {
  */
 const entraIdCallbackController = {
   options: {
-    auth: false
+    auth: false,
+    // Entra ID posts here cross-site, so it carries no CSRF token
+    plugins: { crumb: false },
+    payload: { allow: 'application/x-www-form-urlencoded' }
   },
   /**
    * @param {HapiRequest} request

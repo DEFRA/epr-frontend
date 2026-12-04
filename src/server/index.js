@@ -27,7 +27,6 @@ import { getCacheEngine } from '#server/common/helpers/session-cache/cache-engin
 import { sessionCache } from '#server/common/helpers/session-cache/session-cache.js'
 import { userAgentProtection } from '#server/common/helpers/useragent-protection.js'
 import { boomErrorLogger } from '#server/plugins/boom-error-logger.js'
-import { paths } from '#server/paths.js'
 import wasteOrganisationsFixture from '#server/common/helpers/waste-organisations/fixtures/in-memory.json' with { type: 'json' }
 import { createWasteOrganisationsPlugin } from '#server/common/helpers/waste-organisations/waste-organisations.plugin.js'
 import { metrics } from '@defra/cdp-metrics'
@@ -165,8 +164,6 @@ export async function createServer(options = {}) {
           path.startsWith('/health') ||
           path.startsWith('/public') ||
           path.startsWith('/.well-known') ||
-          // Entra ID posts the sign in code here, cross-site
-          path === paths.auth.entraId.callback ||
           path === '/favicon.ico'
         )
       }
