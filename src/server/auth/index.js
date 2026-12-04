@@ -46,7 +46,7 @@ const auth = {
         server.route([
           {
             ...entraIdCallbackController,
-            method: 'GET',
+            method: 'POST',
             path: paths.auth.entraId.callback
           }
         ])

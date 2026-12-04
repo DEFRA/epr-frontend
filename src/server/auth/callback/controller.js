@@ -235,59 +235,79 @@ const refuseSignIn = async (request, h, session) => {
 }
 
 /**
+ * @param {HapiRequest} request
+ * @param {ResponseToolkit} h
+ * @returns {Promise<UserSession | undefined>}
+ */
+const completeEntraIdSignIn = async (request, h) => {
+  try {
+    return await request.server.plugins[OIDC_ENTRA_ID].completeSignIn(
+      request,
+      h
+    )
+  } catch (error) {
+    request.logger.error({
+      message: 'User sign in failed',
+      error: { message: error.message },
+      event: { action: 'signInFailure', outcome: 'failure' }
+    })
+    await metrics.signIn.failure(OIDC_ENTRA_ID)
+    return undefined
+  }
+}
+
+/**
  * Auth callback controller
- * Handles the OAuth2/OIDC callback from Entra ID
- * Creates user session and sets session cookie for authenticated regulators
+ * Handles the code Entra ID posts back, and creates the session for an
+ * authenticated regulator.
+ *
+ * The post is cross-site, so the browser sends no `SameSite=Strict` cookie
+ * with it: the referrer stash in yar is out of reach, and a regulator lands on
+ * their home page.
  * @satisfies {Partial<HapiServerRoute<HapiRequest>>}
  */
 const entraIdCallbackController = {
   options: {
-    auth: { strategy: OIDC_ENTRA_ID, mode: 'try' }
+    auth: false,
+    // Entra ID posts here cross-site, so it carries no CSRF token
+    plugins: { crumb: false },
+    payload: { allow: 'application/x-www-form-urlencoded' }
   },
   /**
    * @param {HapiRequest} request
    * @param {ResponseToolkit} h
    */
   handler: async (request, h) => {
-    if (request.auth?.error) {
-      await metrics.signIn.failure(OIDC_ENTRA_ID)
+    const session = await completeEntraIdSignIn(request, h)
+
+    if (!session) {
+      return h.redirect(paths.regulators.start)
     }
 
-    if (request.auth.isAuthenticated) {
-      const session = request.auth.credentials
+    await applyBackendIdentity(session)
 
-      await applyBackendIdentity(session)
+    if (holdsNoRole(session)) {
+      return refuseSignIn(request, h, session)
+    }
 
-      if (holdsNoRole(session)) {
-        return refuseSignIn(request, h, session)
+    const sessionId = randomUUID()
+    await request.server.app.cache.set(sessionId, session)
+
+    auditSignIn(OIDC_ENTRA_ID, session.profile.id, session.profile.email)
+    await metrics.signIn.success(OIDC_ENTRA_ID)
+
+    request.cookieAuth.set({ sessionId })
+    rememberSignInProvider(h, session.provider)
+
+    request.logger.info({
+      message: 'User has been successfully authenticated',
+      event: {
+        action: 'signInSuccess',
+        reference: hashUserId(session.profile.id)
       }
+    })
 
-      const sessionId = randomUUID()
-      await request.server.app.cache.set(sessionId, session)
-
-      auditSignIn(OIDC_ENTRA_ID, session.profile.id, session.profile.email)
-      await metrics.signIn.success(OIDC_ENTRA_ID)
-
-      request.cookieAuth.set({ sessionId })
-      rememberSignInProvider(h, session.provider)
-
-      request.logger.info({
-        message: 'User has been successfully authenticated',
-        event: {
-          action: 'signInSuccess',
-          reference: hashUserId(session.profile.id)
-        }
-      })
-
-      const redirectUrl = referrerIfPresentElseDefault(
-        request,
-        request.localiseUrl(paths.regulators.home)
-      )
-
-      return h.redirect(redirectUrl)
-    }
-
-    return h.redirect(referrerIfPresentElseDefault(request, '/'))
+    return h.redirect(paths.regulators.home)
   }
 }
 

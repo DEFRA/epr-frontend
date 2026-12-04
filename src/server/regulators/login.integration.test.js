@@ -1,6 +1,10 @@
 import { config } from '#config/config.js'
-import { SELECT_ACCOUNT_QUERY } from '#server/auth/plugins/entra-id.js'
+import {
+  ENTRA_ID_SIGN_IN_COOKIE,
+  SELECT_ACCOUNT_QUERY
+} from '#server/auth/plugins/entra-id.js'
 import { statusCodes } from '#server/common/constants/status-codes.js'
+import { findSetCookie } from '#server/common/test-helpers/cookie-helper.js'
 import { metrics } from '#server/common/helpers/metrics/index.js'
 
 /**
@@ -57,6 +61,44 @@ describe('#regulatorsLoginController - integration', () => {
         expect(metrics.signIn.attempted).toHaveBeenCalledWith('entra-id')
       }
     )
+  })
+
+  describe('the way Entra ID returns the code', () => {
+    // An Entra ID code can outgrow the query string the CDP firewall allows
+    it('asks Entra ID to post the code back rather than put it in the address', async ({
+      server
+    }) => {
+      const response = await server.inject({
+        method: 'GET',
+        url: '/regulators/login'
+      })
+
+      const authorizeUrl = new URL(
+        /** @type {string} */ (response.headers.location)
+      )
+
+      expect(authorizeUrl.searchParams.get('response_mode')).toBe('form_post')
+      expect(authorizeUrl.searchParams.get('redirect_uri')).toBe(
+        'http://localhost:3000/auth/callback/entra'
+      )
+    })
+
+    it('keeps the sign in cookie on the cross-site post that brings the code back', async ({
+      server
+    }) => {
+      const response = await server.inject({
+        method: 'GET',
+        url: '/regulators/login'
+      })
+
+      const signInCookie = findSetCookie(
+        response.headers['set-cookie'],
+        ENTRA_ID_SIGN_IN_COOKIE
+      )
+
+      expect(signInCookie).toContain('SameSite=None')
+      expect(signInCookie).toContain('Secure')
+    })
   })
 
   describe('the account prompt in the authorize request', () => {

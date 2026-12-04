@@ -59,6 +59,7 @@ const performSignInFlow = async (
     idToken,
     publicKey,
     cookie = '',
+    referer = '',
     tokenResponse = azureB2CTokenResponse(idToken),
     tokenStatus = statusCodes.ok,
     tokenBody = JSON.stringify(tokenResponse)
@@ -66,15 +67,15 @@ const performSignInFlow = async (
 ) => {
   const signInResponse = await server.inject({
     method: 'GET',
-    url: '/login'
+    url: '/login',
+    headers: referer ? { referer } : {}
   })
   const ssoUrl = new URL(signInResponse.headers['location'])
 
-  // bell-defra-id={cookieValue}; HttpOnly; SameSite=Strict; Path=/
-  const bellCookie = signInResponse.headers['set-cookie']
-    .toString()
-    .split('=')[1]
-    .split(';')[0]
+  // The bell state cookie, and the session holding any recorded referrer
+  const signInCookies = extractCookieValues(
+    signInResponse.headers['set-cookie']
+  )
 
   mswServer.use(
     http.post('http://defra-id.auth/token', () =>
@@ -96,7 +97,7 @@ const performSignInFlow = async (
     method: 'GET',
     url: `/auth/callback?state=${stateParam}&code=${code}&refresh=1`,
     headers: {
-      cookie: [`bell-defra-id=${bellCookie}`, cookie].filter(Boolean).join('; ')
+      cookie: [...signInCookies, cookie].filter(Boolean).join('; ')
     }
   })
 }
@@ -235,6 +236,30 @@ describe('/auth/callback - GET integration', async () => {
       const response = await performSignInFlow(server, msw, idTokenAndPublicKey)
 
       expect(response.statusCode).toBe(statusCodes.found)
+      expect(response.headers['location']).toBe('/organisations/11111111')
+    })
+
+    it('returns to the page the sign in started from', async ({
+      server,
+      msw
+    }) => {
+      const response = await performSignInFlow(server, msw, {
+        ...idTokenAndPublicKey,
+        referer: 'http://localhost:3000/some/prior/page'
+      })
+
+      expect(response.headers['location']).toBe('/some/prior/page')
+    })
+
+    it('ignores a sign in started from another site and lands on the organisation dashboard', async ({
+      server,
+      msw
+    }) => {
+      const response = await performSignInFlow(server, msw, {
+        ...idTokenAndPublicKey,
+        referer: 'https://www.gov.uk/some/guidance/page'
+      })
+
       expect(response.headers['location']).toBe('/organisations/11111111')
     })
 

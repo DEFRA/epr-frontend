@@ -1,18 +1,19 @@
-import { asHapiRequest } from '#server/common/hapi-types.js'
 import { config } from '#config/config.js'
 import { toBackendToken } from '#server/common/helpers/backend-token.js'
 import { paths } from '#server/paths.js'
-import bell from '@hapi/bell'
+import { createOidcConfig, postLogin, preLogin } from '@defra/hapi-auth-oidc'
 import * as jose from 'jose'
+import { allowInsecureRequests } from 'openid-client' // NOSONAR: javascript:S1874 - see createEntraId
 import { getTokenExpiresAt } from '../helpers/build-session.js'
 import { getRedirectUrl } from '../helpers/get-redirect-url.js'
-import { recordSignInReferrer } from '../helpers/record-sign-in-referrer.js'
 
 /**
- * @import { AzureB2CTokenParams, BellProfileTarget, OAuthTokenParams } from '../types/auth.js'
- * @import { Request, ServerRegisterPluginObject } from '@hapi/hapi'
+ * @import { ResponseObject, ResponseToolkit, ServerRegisterPluginObject } from '@hapi/hapi'
+ * @import { HapiRequest } from '#server/common/hapi-types.js'
  * @import { AuthProvider } from '../types/auth-provider.js'
+ * @import { UserSession } from '../types/session.js'
  * @import { OidcConfig } from '../helpers/get-oidc-configuration.js'
+ * @import { Configuration } from 'openid-client'
  */
 
 export const OIDC_ENTRA_ID = 'entra-id'
@@ -118,8 +119,108 @@ const createEntraIdAuthProvider = (oidcConf) => {
 }
 
 /**
+ * Holds the PKCE verifier, state and nonce between leaving for Entra ID and
+ * coming back. Entra ID posts the code back cross-site, and a browser sends a
+ * cookie on a cross-site post only when it is `SameSite=None`, which in turn
+ * must be `Secure`.
+ */
+export const ENTRA_ID_SIGN_IN_COOKIE = 'entra-id-sign-in'
+
+/**
+ * Starts and completes an Entra ID sign in.
+ *
+ * Entra ID posts the code back in a form rather than the callback address,
+ * because its codes can outgrow the query string the CDP firewall allows.
+ * @typedef {{
+ *   signIn: (request: HapiRequest, h: ResponseToolkit) => Promise<ResponseObject>
+ *   completeSignIn: (request: HapiRequest, h: ResponseToolkit) => Promise<UserSession>
+ * }} EntraIdSignIn
+ */
+
+/**
+ * @param {Configuration} oidcConfig - The OIDC client for Entra ID
+ * @param {string} clientId
+ * @returns {EntraIdSignIn['signIn']}
+ */
+const createSignIn = (oidcConfig, clientId) => async (request, h) => {
+  const redirect = await preLogin({
+    oidcConfig,
+    opts: {
+      cookie: ENTRA_ID_SIGN_IN_COOKIE,
+      oidc: {
+        externalBaseUrl: getRedirectUrl(request, '/'),
+        loginCallbackUri: paths.auth.entraId.callback,
+        scope: entraIdScopes(clientId).join(' '),
+        responseMode: 'form_post'
+      }
+    },
+    h,
+    logger: request.logger
+  })
+
+  if (Object.hasOwn(request.query, SELECT_ACCOUNT_QUERY)) {
+    const authorizeUrl = new URL(redirect.headers.location)
+    authorizeUrl.searchParams.set('prompt', 'select_account')
+    redirect.location(authorizeUrl.href)
+  }
+
+  return redirect
+}
+
+/**
+ * @param {Configuration} oidcConfig - The OIDC client for Entra ID
+ * @param {OidcConfig} oidcConf - Entra ID OIDC discovery document
+ * @param {AuthProvider} authProvider - What Entra ID does differently
+ * @returns {EntraIdSignIn['completeSignIn']}
+ */
+const createCompleteSignIn =
+  (oidcConfig, oidcConf, authProvider) => async (request, h) => {
+    /** @type {{ codeVerifier?: string, nonce?: string, state?: string }} */
+    const { codeVerifier, nonce, state } =
+      request.state[ENTRA_ID_SIGN_IN_COOKIE] ?? {}
+    h.unstate(ENTRA_ID_SIGN_IN_COOKIE)
+
+    const currentUrl = new URL(
+      getRedirectUrl(request, paths.auth.entraId.callback)
+    )
+    for (const [name, value] of Object.entries(request.payload)) {
+      currentUrl.searchParams.set(name, String(value))
+    }
+
+    const tokens = await postLogin({
+      codeVerifier,
+      nonce,
+      state,
+      oidcConfig,
+      currentUrl,
+      logger: request.logger
+    })
+
+    const backendToken = authProvider.selectBackendToken({
+      id_token: tokens.idToken,
+      access_token: tokens.accessToken
+    })
+    const { profile, expiresAt } =
+      await authProvider.verifyBackendToken(backendToken)
+
+    return {
+      provider: OIDC_ENTRA_ID,
+      profile,
+      expiresAt,
+      idToken: tokens.idToken,
+      backendToken,
+      refreshToken: tokens.refreshToken,
+      urls: {
+        token: oidcConf.token_endpoint,
+        logout: oidcConf.end_session_endpoint
+      },
+      role: null,
+      scope: []
+    }
+  }
+
+/**
  * Create Entra ID OIDC authentication plugin
- * Factory function, mirrors the shape of `createDefraId` in `./defra-id.js`
  * @param {OidcConfig} oidcConf - Entra ID OIDC discovery document
  * @param {AuthProvider} authProvider - What Entra ID does differently
  * @returns {ServerRegisterPluginObject<void>}
@@ -128,68 +229,36 @@ const createEntraId = (oidcConf, authProvider) => ({
   plugin: {
     name: OIDC_ENTRA_ID,
     register: async (server) => {
+      const discoveryUri = config.get('entraId.oidcWellKnownConfigurationUrl')
       const clientId = config.get('entraId.clientId')
-      const clientSecret = config.get('entraId.clientSecret')
 
-      // `once: true` — bell may already be registered by the defra-id plugin;
-      // hapi throws if the same plugin is registered twice without this.
-      await server.register(bell, { once: true })
-
-      server.auth.strategy(OIDC_ENTRA_ID, 'bell', {
+      const oidcConfig = await createOidcConfig({
+        discoveryUri,
         clientId,
-        clientSecret,
-        cookie: 'bell-entra-id',
-        isSecure: config.get('session.cookie.secure'),
-        location: (request) => {
-          recordSignInReferrer(request)
-
-          return getRedirectUrl(
-            asHapiRequest(request),
-            paths.auth.entraId.callback
-          )
+        authProvider: {
+          type: 'client_secret',
+          getCredentials: async () => config.get('entraId.clientSecret')
         },
+        // The Entra ID stub serves plain HTTP locally and in journey tests
+        discoveryRequestOptions: discoveryUri.startsWith('http:')
+          ? { execute: [allowInsecureRequests] } // NOSONAR: javascript:S1874 - deprecated to warn off production use; stub only
+          : {}
+      })
+
+      server.state(ENTRA_ID_SIGN_IN_COOKIE, {
         password: config.get('session.cookie.password'),
-        provider: {
-          name: OIDC_ENTRA_ID,
-          protocol: 'oauth2',
-          useParamsAuth: true,
-          auth: oidcConf.authorization_endpoint,
-          token: oidcConf.token_endpoint,
-          scope: entraIdScopes(clientId),
-          /**
-           * Extract user profile from the verified access token and
-           * populate credentials. Bell gives us a plain `BellCredentials`
-           * object which we mutate into a `UserSession` by attaching the
-           * profile, token expiry, tokens and OIDC URLs.
-           *
-           * The access token becomes the session's backend token: it carries
-           * the `roles` claim the backend resolves a regulator from. The id
-           * token stays for the `id_token_hint` on logout.
-           * @param {BellProfileTarget} credentials
-           * @param {OAuthTokenParams | AzureB2CTokenParams} params
-           * @returns {Promise<void>}
-           */
-          profile: async function (credentials, params) {
-            const backendToken = authProvider.selectBackendToken(params)
-            const { profile, expiresAt } =
-              await authProvider.verifyBackendToken(backendToken)
+        encoding: 'iron',
+        path: '/',
+        isSecure: true,
+        isHttpOnly: true,
+        isSameSite: 'None',
+        ignoreErrors: true,
+        clearInvalid: true
+      })
 
-            credentials.profile = profile
-            credentials.expiresAt = expiresAt
-            credentials.idToken = params.id_token
-            credentials.backendToken = backendToken
-            credentials.urls = {
-              token: oidcConf.token_endpoint,
-              logout: oidcConf.end_session_endpoint
-            }
-            credentials.scope = []
-          }
-        },
-        /** @param {Request} request */
-        providerParams: (request) =>
-          Object.hasOwn(request.query, SELECT_ACCOUNT_QUERY)
-            ? { response_mode: 'query', prompt: 'select_account' }
-            : { response_mode: 'query' }
+      server.expose({
+        signIn: createSignIn(oidcConfig, clientId),
+        completeSignIn: createCompleteSignIn(oidcConfig, oidcConf, authProvider)
       })
     }
   }
