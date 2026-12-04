@@ -1,11 +1,18 @@
+import { config } from '#config/config.js'
 import { getOidcConfiguration } from '#server/auth/helpers/get-oidc-configuration.js'
-import { createEntraIdAuthProvider } from '#server/auth/plugins/entra-id.js'
+import {
+  OIDC_ENTRA_ID,
+  createEntraId,
+  createEntraIdAuthProvider
+} from '#server/auth/plugins/entra-id.js'
 import { toBackendToken } from '#server/common/helpers/backend-token.js'
+import { asHapiRequest } from '#server/common/hapi-types.js'
 import { ENTRA_ID_BASE_URL, beforeEach, it } from '#vite/fixtures/server.js'
+import hapi from '@hapi/hapi'
 import * as jose from 'jose'
 import { http, HttpResponse } from 'msw'
 import { createPrivateKey, generateKeyPairSync } from 'node:crypto'
-import { describe, expect } from 'vitest'
+import { afterEach, describe, expect } from 'vitest'
 
 /**
  * @import { ProviderTokens } from '#server/auth/types/auth-provider.js'
@@ -186,5 +193,53 @@ describe(createEntraIdAuthProvider, () => {
 
       expect(profile.id).toBe('entra-user-id')
     })
+  })
+})
+
+describe(createEntraId, () => {
+  const httpsEntraId = 'https://login.entra.example/tenant/v2.0'
+  const discoveryUrl = `${httpsEntraId}/.well-known/openid-configuration`
+  const fixtureDiscoveryUrl = config.get(
+    'entraId.oidcWellKnownConfigurationUrl'
+  )
+
+  afterEach(() => {
+    config.set('entraId.oidcWellKnownConfigurationUrl', fixtureDiscoveryUrl)
+  })
+
+  it('sends a regulator to an Entra ID served over HTTPS', async ({ msw }) => {
+    msw.use(
+      http.get(discoveryUrl, () =>
+        HttpResponse.json({
+          issuer: httpsEntraId,
+          authorization_endpoint: `${httpsEntraId}/authorize`,
+          token_endpoint: `${httpsEntraId}/token`,
+          jwks_uri: `${httpsEntraId}/keys`,
+          response_types_supported: ['code']
+        })
+      )
+    )
+    config.set('entraId.oidcWellKnownConfigurationUrl', discoveryUrl)
+
+    const server = hapi.server()
+    await server.register(
+      createEntraId(oidcConf, createEntraIdAuthProvider(oidcConf))
+    )
+    server.route({
+      method: 'GET',
+      path: '/sign-in',
+      options: { auth: false },
+      handler: (request, h) =>
+        request.server.plugins[OIDC_ENTRA_ID].signIn(asHapiRequest(request), h)
+    })
+
+    const response = await server.inject('/sign-in')
+    const authorizeUrl = new URL(
+      /** @type {string} */ (response.headers.location)
+    )
+
+    expect(`${authorizeUrl.origin}${authorizeUrl.pathname}`).toBe(
+      `${httpsEntraId}/authorize`
+    )
   })
 })

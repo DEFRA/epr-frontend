@@ -11,7 +11,7 @@ import { paths } from '#server/paths.js'
  * After successful authentication, auth callback redirects to organisation home (linked) or linking page (unlinked)
  *
  * When the entraId feature flag is enabled, also registers /regulators/login,
- * which triggers the 'entra-id' auth strategy for regulator sign in.
+ * which sends a regulator to Entra ID to sign in.
  */
 const login = {
   plugin: {
@@ -41,22 +41,13 @@ const login = {
       if (config.get('featureFlags.regulatorAccess')) {
         server.route([
           {
-            options: {
-              ext: {
-                onPreAuth: {
-                  method: async (_request, h) => {
-                    await metrics.signIn.attempted(OIDC_ENTRA_ID)
-                    return h.continue
-                  }
-                }
-              },
-              auth: OIDC_ENTRA_ID
-            },
+            options: { auth: false },
             method: 'GET',
             path: paths.auth.entraId.login,
-            /* v8 ignore next - handler is fallback; entra-id auth strategy handles redirect */
-            handler: async (request, h) =>
-              h.redirect(request.localiseUrl(paths.start))
+            handler: async (request, h) => {
+              await metrics.signIn.attempted(OIDC_ENTRA_ID)
+              return request.server.plugins[OIDC_ENTRA_ID].signIn(request, h)
+            }
           }
         ])
       }

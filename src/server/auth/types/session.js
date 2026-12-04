@@ -36,7 +36,7 @@
  *
  * `linkedOrganisationId` is only for the accreditation renewal link, until the
  * registration service accepts organisation and registration numbers.
- * @typedef {Omit<BellCredentials, 'expiresIn' | 'token'> & {
+ * @typedef {Omit<BellCredentials, 'expiresIn' | 'token' | 'query'> & {
  *   profile: UserProfile
  *   linkedOrganisationId?: string
  *   linkedOrganisationNumber?: OrganisationNumber
