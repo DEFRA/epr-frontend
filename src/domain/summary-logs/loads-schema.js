@@ -95,9 +95,6 @@ export const loadsByReportingPeriodSchema = Joi.object({
   periodsRequiringResubmission: Joi.array().items(periodRefSchema)
 })
 
-// Mirrors epr-backend: rows are truncated to this cap; count carries the total.
-const MAX_AFFECTED_LATER_YEAR_ROWS = 100
-
 const affectedLaterYearRowsSchema = Joi.object({
   year: Joi.number().integer().required(),
   count: nonNegativeInteger,
@@ -111,7 +108,6 @@ const affectedLaterYearRowsSchema = Joi.object({
         link: Joi.object({ rowId: Joi.string().required() }).required()
       })
     )
-    .max(MAX_AFFECTED_LATER_YEAR_ROWS)
     .required()
 })
 
