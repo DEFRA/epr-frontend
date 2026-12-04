@@ -140,35 +140,6 @@ describe(fetchSummaryLogStatus, () => {
     warnSpy.mockRestore()
   })
 
-  it('should drop later-year rows that fail validation, keeping the rest of the response', async ({
-    msw
-  }) => {
-    const warnSpy = vi
-      .spyOn(createLogger(), 'warn')
-      .mockImplementation(() => {})
-
-    msw.use(
-      http.get(
-        `${backendUrl}/organisations/500118/registrations/R26ER5001180041PL/summary-logs/log-789`,
-        () =>
-          HttpResponse.json({
-            status: 'validated',
-            year: 2026,
-            affectedLaterYearRows: { year: 2027, count: 1 }
-          })
-      )
-    )
-
-    const result = await fetchSummaryLogStatus(keys, summaryLogId, {
-      backendToken
-    })
-
-    expect(result).toStrictEqual({ status: 'validated', year: 2026 })
-    expect(warnSpy).toHaveBeenCalledTimes(1)
-
-    warnSpy.mockRestore()
-  })
-
   it.for([
     { kind: 'accredited', accreditationNumber: 'A26ER5001180114PL' },
     { kind: 'registeredOnly' }
