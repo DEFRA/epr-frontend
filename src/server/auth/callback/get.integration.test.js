@@ -59,7 +59,7 @@ const performSignInFlow = async (
     idToken,
     publicKey,
     cookie = '',
-    referer = undefined,
+    referer = '',
     tokenResponse = azureB2CTokenResponse(idToken),
     tokenStatus = statusCodes.ok,
     tokenBody = JSON.stringify(tokenResponse)
