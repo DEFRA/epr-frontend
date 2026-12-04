@@ -95,6 +95,26 @@ export const loadsByReportingPeriodSchema = Joi.object({
   periodsRequiringResubmission: Joi.array().items(periodRefSchema)
 })
 
+// Mirrors epr-backend: rows are truncated to this cap; count carries the total.
+export const MAX_AFFECTED_LATER_YEAR_ROWS = 100
+
+const affectedLaterYearRowsSchema = Joi.object({
+  year: Joi.number().integer().required(),
+  count: nonNegativeInteger,
+  rows: Joi.array()
+    .items(
+      Joi.object({
+        wasteRecordType: Joi.string()
+          .valid(...Object.values(WASTE_RECORD_TYPE))
+          .required(),
+        rowId: Joi.string().required(),
+        link: Joi.object({ rowId: Joi.string().required() }).required()
+      })
+    )
+    .max(MAX_AFFECTED_LATER_YEAR_ROWS)
+    .required()
+})
+
 const storedSummaryLogSchema = Joi.object({
   status: Joi.string()
     .valid(
@@ -122,6 +142,7 @@ const storedSummaryLogSchema = Joi.object({
   }).optional(),
   loads: loadsSchema.optional(),
   loadsByReportingPeriod: loadsByReportingPeriodSchema.optional(),
+  affectedLaterYearRows: affectedLaterYearRowsSchema.optional(),
   processingType: Joi.string().optional(),
   material: Joi.string().optional(),
   accreditationNumber: Joi.string().optional(),

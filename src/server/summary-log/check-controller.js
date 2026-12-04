@@ -14,6 +14,7 @@ import { requiresResubmission } from './closed-period-changes.js'
  * @import { WasteRecordType } from '#domain/waste-records/model.js'
  * @import { Year } from '#server/common/helpers/year.js'
  * @import {
+ *   AffectedLaterYearRows,
  *   BalanceAffectingBucket,
  *   BalanceAffectingViewModel,
  *   ChangeViewModel,
@@ -122,24 +123,67 @@ const isNonContributingSection = (sectionRows) =>
   )
 
 /**
+ * @typedef {{
+ *   processingType: ProcessingType,
+ *   localise: Localise,
+ *   linkedLaterYearRowText: (row: LoadRow) => string | null
+ * }} CheckContext
+ */
+
+/**
+ * @param {AffectedLaterYearRows | undefined} affectedLaterYearRows
+ * @param {{ processingType: ProcessingType, localise: Localise }} ctx
+ * @returns {(row: LoadRow) => string | null}
+ */
+const linkedLaterYearRowTextOf = (
+  affectedLaterYearRows,
+  { processingType, localise }
+) => {
+  if (affectedLaterYearRows === undefined) {
+    return () => null
+  }
+  const { year: laterYear, rows } = affectedLaterYearRows
+  /**
+   * @param {WasteRecordType} wasteRecordType
+   * @param {string} rowId
+   */
+  const keyOf = (wasteRecordType, rowId) => `${wasteRecordType}:${rowId}`
+  const laterYearRowIds = new Map(
+    rows.map((row) => [keyOf(row.wasteRecordType, row.link.rowId), row.rowId])
+  )
+  const messageKey = isRegisteredOnlyProcessingType(processingType)
+    ? 'summary-log:check.linkedLaterYearRowRegisteredOnly'
+    : 'summary-log:check.linkedLaterYearRow'
+
+  return ({ wasteRecordType, rowId }) => {
+    const laterYearRowId = laterYearRowIds.get(keyOf(wasteRecordType, rowId))
+    return laterYearRowId === undefined
+      ? null
+      : localise(messageKey, { laterYearRowId, laterYear })
+  }
+}
+
+/**
  * Projects one backend row into a view row: the row id and (only where the
  * design surfaces it) the exclusion reason text. The worksheet (tab) name is
  * carried by the enclosing section, not the row. Adjusted loads list the row id
  * alone, so includeReason is false for them even when the row carries codes.
  * @param {LoadRow} row
- * @param {{ processingType: ProcessingType, localise: Localise }} ctx
+ * @param {CheckContext} ctx
  * @param {boolean} includeReason
  * @returns {LoadRowViewModel}
  */
-const mapLoadRow = (
-  { rowId, exclusionReasons },
-  { processingType, localise },
-  includeReason
-) => ({
-  rowId,
-  reasonText: includeReason
-    ? resolveReasonText(exclusionReasons, processingType, localise)
-    : null
+const mapLoadRow = (row, ctx, includeReason) => ({
+  rowId: row.rowId,
+  reasonText:
+    ctx.linkedLaterYearRowText(row) ??
+    (includeReason
+      ? resolveReasonText(
+          row.exclusionReasons,
+          ctx.processingType,
+          ctx.localise
+        )
+      : null)
 })
 
 /**
@@ -158,7 +202,7 @@ const sectionLabel = (wasteRecordType, { processingType, localise }) =>
  * sections that carry rows are labelled. Buckets always carry a rows array from
  * the backend, but tolerate its absence (older fixtures) by treating it as empty.
  * @param {LoadRow[] | undefined} rows
- * @param {{ processingType: ProcessingType, localise: Localise }} ctx
+ * @param {CheckContext} ctx
  * @param {boolean} includeReason
  * @returns {LoadSectionViewModel[]}
  */
@@ -206,7 +250,7 @@ const groupRowsIntoSections = (rows, ctx, includeReason) => {
  * nonBalanceAffecting, so a row reaching here has a non-zero delta; the >= 0
  * boundary folds any unexpected zero into "added" rather than dropping it.
  * @param {BalanceAffectingBucket} bucket
- * @param {{ processingType: ProcessingType, localise: Localise }} ctx
+ * @param {CheckContext} ctx
  * @returns {BalanceAffectingViewModel}
  */
 const splitBalanceAffecting = (bucket, ctx) => {
@@ -235,7 +279,7 @@ const splitBalanceAffecting = (bucket, ctx) => {
  * Reasons are surfaced only for new (added) non-balance-affecting loads; every
  * other bucket lists worksheet and row id alone.
  * @param {PeriodStatusByChange} change
- * @param {{ processingType: ProcessingType, localise: Localise }} ctx
+ * @param {CheckContext} ctx
  * @param {keyof PeriodStatus} changeKind
  * @returns {ChangeViewModel | null}
  */
@@ -315,7 +359,7 @@ const buildWasteBalanceProjection = (
  * Builds the view model for a single period (open or closed). Returns null when
  * both change types are empty so the template hides the whole period.
  * @param {PeriodStatus} period
- * @param {{ processingType: ProcessingType, localise: Localise }} ctx
+ * @param {CheckContext} ctx
  * @returns {PeriodViewModel | null}
  */
 const buildPeriodViewModel = (period, ctx) => {
@@ -340,6 +384,7 @@ const buildPeriodViewModel = (period, ctx) => {
  * @param {ResponseToolkit} h - Hapi response toolkit
  * @param {(key: string, params?: object) => string} localise - i18n localisation function
  * @param {{
+ *   affectedLaterYearRows?: AffectedLaterYearRows,
  *   loadsByReportingPeriod?: LoadsByReportingPeriod,
  *   processingType: ProcessingType,
  *   organisationPath: string,
@@ -355,6 +400,7 @@ export const renderCheckView = (
   h,
   localise,
   {
+    affectedLaterYearRows,
     loadsByReportingPeriod,
     processingType,
     organisationPath,
@@ -371,7 +417,15 @@ export const renderCheckView = (
 
   const isAccredited = !isRegisteredOnlyProcessingType(processingType)
 
-  const ctx = { processingType, localise }
+  /** @type {CheckContext} */
+  const ctx = {
+    processingType,
+    localise,
+    linkedLaterYearRowText: linkedLaterYearRowTextOf(affectedLaterYearRows, {
+      processingType,
+      localise
+    })
+  }
   const open = buildPeriodViewModel(loadsByReportingPeriod.openPeriodLoads, ctx)
   const closed = buildPeriodViewModel(
     loadsByReportingPeriod.closedPeriodLoads,

@@ -5843,4 +5843,145 @@ describe('summary log check view', () => {
       expect(queryByText(main, BANNER_BODY)).not.toBeNull()
     })
   })
+
+  describe('adjusted rows linked from a later-year summary log', () => {
+    const LINKED_ROW_MESSAGE =
+      'Row ID: 2. This row is linked to row 7 in your 2027 summary log and the change you made could affect your 2027 waste balance or reports the next time you upload your 2027 log.'
+
+    const affectedLaterYearRows = {
+      year: 2027,
+      count: 1,
+      rows: [
+        {
+          wasteRecordType: /** @type {const} */ ('exported'),
+          rowId: '7',
+          link: { rowId: '2' }
+        }
+      ]
+    }
+
+    const adjustedRow = (overrides = {}) => ({
+      rowId: '2',
+      wasteRecordType: 'exported',
+      exclusionReasons: [],
+      tonnageDelta: 3,
+      ...overrides
+    })
+
+    const balanceAffecting = (row) => ({
+      ...ZERO_CHANGE,
+      balanceAffecting: {
+        count: 1,
+        tonnageDelta: row.tonnageDelta,
+        rows: [row]
+      }
+    })
+
+    const nonBalanceAffecting = (row) => ({
+      ...ZERO_CHANGE,
+      nonBalanceAffecting: { count: 1, rows: [row] }
+    })
+
+    const withAdjusted = (adjusted) => ({ added: ZERO_CHANGE, adjusted })
+
+    it.for([
+      {
+        bucket: 'an open period load that added to the waste balance',
+        openPeriodLoads: withAdjusted(balanceAffecting(adjustedRow())),
+        closedPeriodLoads: emptyPeriod()
+      },
+      {
+        bucket: 'an open period load that reduced the waste balance',
+        openPeriodLoads: withAdjusted(
+          balanceAffecting(
+            adjustedRow({
+              exclusionReasons: ['MISSING_REQUIRED_FIELD'],
+              tonnageDelta: -3
+            })
+          )
+        ),
+        closedPeriodLoads: emptyPeriod()
+      },
+      {
+        bucket: 'an open period load not relevant to the waste balance',
+        openPeriodLoads: withAdjusted(
+          nonBalanceAffecting(adjustedRow({ tonnageDelta: 0 }))
+        ),
+        closedPeriodLoads: emptyPeriod()
+      },
+      {
+        bucket: 'a closed period load',
+        openPeriodLoads: emptyPeriod(),
+        closedPeriodLoads: withAdjusted(balanceAffecting(adjustedRow()))
+      }
+    ])(
+      'shows the linked-row message for $bucket',
+      async ({ openPeriodLoads, closedPeriodLoads }, { server }) => {
+        mockFetchSummaryLogStatus.mockResolvedValueOnce({
+          status: summaryLogStatuses.validated,
+          year: 2026,
+          ledgerAccreditation: accreditedLedger,
+          processingType: 'EXPORTER',
+          loadsByReportingPeriod: { openPeriodLoads, closedPeriodLoads },
+          affectedLaterYearRows
+        })
+
+        const { main } = await renderMain(server)
+
+        expect(queryByText(main, LINKED_ROW_MESSAGE)).not.toBeNull()
+      }
+    )
+
+    it('leaves out the waste balance for a registered-only exporter', async ({
+      server
+    }) => {
+      mockFetchSummaryLogStatus.mockResolvedValueOnce({
+        status: summaryLogStatuses.validated,
+        year: 2026,
+        ledgerAccreditation: registeredOnlyLedger,
+        processingType: 'EXPORTER_REGISTERED_ONLY',
+        loadsByReportingPeriod: {
+          openPeriodLoads: withAdjusted(
+            nonBalanceAffecting(adjustedRow({ tonnageDelta: 0 }))
+          ),
+          closedPeriodLoads: emptyPeriod()
+        },
+        affectedLaterYearRows
+      })
+
+      const { main } = await renderMain(server)
+
+      expect(
+        queryByText(
+          main,
+          'Row ID: 2. This row is linked to row 7 in your 2027 summary log and the change you made could affect your 2027 reports the next time you upload your 2027 log.'
+        )
+      ).not.toBeNull()
+    })
+
+    it('leaves a row with the same ID on a different worksheet unchanged', async ({
+      server
+    }) => {
+      mockFetchSummaryLogStatus.mockResolvedValueOnce({
+        status: summaryLogStatuses.validated,
+        year: 2026,
+        ledgerAccreditation: accreditedLedger,
+        processingType: 'EXPORTER',
+        loadsByReportingPeriod: {
+          openPeriodLoads: withAdjusted(
+            balanceAffecting(adjustedRow({ wasteRecordType: 'sentOn' }))
+          ),
+          closedPeriodLoads: emptyPeriod()
+        },
+        affectedLaterYearRows
+      })
+
+      const { main } = await renderMain(server)
+
+      expect({
+        bareRow: Boolean(queryByText(main, 'Row ID: 2')),
+        linkedRowMessage: Boolean(queryByText(main, LINKED_ROW_MESSAGE))
+      }).toStrictEqual({ bareRow: true, linkedRowMessage: false })
+    })
+  })
 })

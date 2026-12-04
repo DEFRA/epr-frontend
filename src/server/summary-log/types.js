@@ -251,6 +251,20 @@
  */
 
 /**
+ * A later-year row (rowId) linked to a row this upload changes (link.rowId).
+ * @typedef {{
+ *   wasteRecordType: WasteRecordType,
+ *   rowId: RowId,
+ *   link: { rowId: RowId }
+ * }} AffectedLaterYearRow
+ * @typedef {{
+ *   year: Year,
+ *   count: number,
+ *   rows: AffectedLaterYearRow[]
+ * }} AffectedLaterYearRows
+ */
+
+/**
  * View model for one change type (added or adjusted) within a period. Null when
  * the total count is zero so the template hides the section.
  * @typedef {{
@@ -281,6 +295,7 @@
 /**
  * @typedef {{
  *   accreditationNumber?: AccreditationNumber,
+ *   affectedLaterYearRows?: AffectedLaterYearRows,
  *   ledgerAccreditation?: LedgerAccreditation,
  *   loads?: RawLoads,
  *   loadsByReportingPeriod?: LoadsByReportingPeriod,
