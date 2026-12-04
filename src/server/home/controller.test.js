@@ -1,11 +1,16 @@
 import { config } from '#config/config.js'
+import { OIDC_ENTRA_ID } from '#server/auth/plugins/entra-id.js'
 import { statusCodes } from '#server/common/constants/status-codes.js'
-import { buildMockAuth } from '#server/common/test-helpers/auth-helper.js'
+import {
+  buildMockAuth,
+  sessionIdentity
+} from '#server/common/test-helpers/auth-helper.js'
 import { asHtml } from '#server/common/test-helpers/dom.js'
+import { IDENTITIES } from '#server/common/test-helpers/identity-helper.js'
 import { it } from '#vite/fixtures/server.js'
 import { load } from 'cheerio'
 import { http, HttpResponse } from 'msw'
-import { describe, expect } from 'vitest'
+import { afterAll, beforeAll, describe, expect } from 'vitest'
 
 const mockAuth = buildMockAuth()
 
@@ -29,6 +34,36 @@ describe('#homeController', () => {
 
       expect(statusCode).toBe(statusCodes.found)
       expect(headers.location).toBe('/cy/start')
+    })
+
+    describe('for a signed-in regulator', () => {
+      beforeAll(() => {
+        config.set('featureFlags.regulatorAccess', true)
+      })
+
+      afterAll(() => {
+        config.set('featureFlags.regulatorAccess', false)
+      })
+
+      it.for([
+        { url: '/start', home: '/regulators/home' },
+        { url: '/cy/start', home: '/cy/regulators/home' }
+      ])(
+        'should send them from $url to $home, since they hold no organisation',
+        async ({ url, home }, { server }) => {
+          const { statusCode, headers } = await server.inject({
+            method: 'GET',
+            url,
+            auth: buildMockAuth({
+              provider: OIDC_ENTRA_ID,
+              ...sessionIdentity(IDENTITIES.regulator)
+            })
+          })
+
+          expect(statusCode).toBe(statusCodes.found)
+          expect(headers.location).toBe(home)
+        }
+      )
     })
   })
 

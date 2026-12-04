@@ -1,5 +1,6 @@
 import { ACCOUNT_LINKING_PATH } from '#server/account/linking/controller.js'
 import { fetchUserOrganisations } from '#server/auth/helpers/fetch-user-organisations.js'
+import { readsAsARegulator } from '#server/auth/reads-as-a-regulator.js'
 import { organisationNumberOf } from '#server/common/helpers/organisations/organisation-number-of.js'
 import { paths } from '#server/paths.js'
 import { organisationPath } from '#server/reports/helpers/report-paths.js'
@@ -44,6 +45,11 @@ export const controller = {
    * @param {ResponseToolkit} h
    */
   handler: async (request, h) => {
+    // A regulator holds no organisation, so the backend refuses them this page's read.
+    if (readsAsARegulator(request.auth.credentials)) {
+      return h.redirect(request.localiseUrl(paths.regulators.home))
+    }
+
     const { t: localise } = request
     const startNowHref = await getStartNowHref(request)
 
