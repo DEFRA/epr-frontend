@@ -381,8 +381,9 @@ const entraIdFormPostCallbackController = {
       return h.redirect(paths.regulators.start)
     }
 
-    // A page rendered into this cross-site post would miss the cookie consent
-    // and CSRF cookies, so a refused regulator is redirected to it instead
+    // A page rendered into this cross-site post would get no cookie consent
+    // cookie and, with crumb off here, no CSRF token for the cookie banner,
+    // so a refused regulator is redirected to a GET page instead
     return startRegulatorSession(request, h, session, {
       landingUrl: () => paths.regulators.home,
       refusal: () => h.redirect(paths.regulators.notAuthorised)

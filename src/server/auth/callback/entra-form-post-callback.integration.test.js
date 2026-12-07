@@ -301,8 +301,9 @@ describe('/auth/callback/entra - POST integration', async () => {
       })
     }
 
-    // A page rendered into Entra ID's cross-site post would miss the cookie
-    // consent and CSRF cookies, so the post redirects to it instead
+    // A page rendered into Entra ID's cross-site post would get no cookie
+    // consent cookie and no CSRF token for the cookie banner, so the post
+    // redirects to a GET page instead
     it('redirects the refused regulator to the not-authorised page', async ({
       server,
       msw

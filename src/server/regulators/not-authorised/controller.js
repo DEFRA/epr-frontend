@@ -21,8 +21,11 @@ const notAuthorisedView = (request, h) =>
     .code(statusCodes.forbidden)
 
 /**
- * Where the Entra ID form post sends a refused regulator, so the page loads
- * as a same-site request carrying the cookie consent and CSRF cookies.
+ * Where the Entra ID form post sends a refused regulator. The redirect is
+ * still a cross-site navigation: it carries the `Lax` cookie consent cookie
+ * but not the `Strict` session or crumb cookies. The cookie banner works
+ * because this route issues a fresh crumb, not because the crumb cookie
+ * arrives.
  * @satisfies {Partial<HapiServerRoute<HapiRequest>>}
  */
 const controller = {
