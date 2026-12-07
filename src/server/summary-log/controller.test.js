@@ -1722,6 +1722,36 @@ describe('#summaryLogUploadProgressController', () => {
           ]
         },
         {
+          name: 'a column a linked 2026 row leaves as spaces',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_MISSING_DATA',
+            actual: '   ',
+            previousYearRowId: '1000',
+            deadline: '2027-02-27',
+            header: 'BASEL_EXPORT_CODE'
+          },
+          expected: [
+            'Basel export code',
+            'No data entered',
+            missingDataProblem('27 February 2027')
+          ]
+        },
+        {
+          name: 'a supplier detail only the linked row gives, as entered',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_MISSING_DATA',
+            actual: 'Supplier Co',
+            previousYearRowId: '1000',
+            deadline: '2027-02-27',
+            header: 'SUPPLIER_NAME'
+          },
+          expected: [
+            'Supplier name',
+            'Supplier Co',
+            missingDataProblem('27 February 2027')
+          ]
+        },
+        {
           name: 'a registered-only link to a 2026 row missing data',
           failure: {
             errorCode: 'PREVIOUS_YEAR_ROW_MISSING_DATA',

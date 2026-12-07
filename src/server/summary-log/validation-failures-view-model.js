@@ -446,6 +446,18 @@ const buildProblem = (failure, displayCode, localise, ledger) => {
   })
 }
 
+const DROPDOWN_PLACEHOLDER = 'Choose option'
+
+/**
+ * @param {unknown} actual
+ * @returns {boolean}
+ */
+const isNoDataEntered = (actual) =>
+  actual === undefined ||
+  actual === null ||
+  (typeof actual === 'string' &&
+    (actual.trim() === '' || actual === DROPDOWN_PLACEHOLDER))
+
 /**
  * @param {LocatedCellFailure} failure
  * @param {Localise} localise
@@ -460,7 +472,8 @@ const buildCellErrorCell = (failure, localise, ledger) => {
     columnLabel: buildColumnLabel(location.header, localise),
     cellRef: `${location.column}${location.row}`,
     value:
-      errorCode === VALIDATION_CODE.PREVIOUS_YEAR_ROW_MISSING_DATA
+      errorCode === VALIDATION_CODE.PREVIOUS_YEAR_ROW_MISSING_DATA &&
+      isNoDataEntered(actual)
         ? localise('summary-log:cellNoDataEntered')
         : formatValueEntered(location.header, actual, localise),
     problem: buildProblem(failure, displayCode, localise, ledger)
