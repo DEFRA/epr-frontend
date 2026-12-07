@@ -12,6 +12,7 @@ import {
   OIDC_DEFRA_ID
 } from '#server/auth/plugins/defra-id.js'
 import {
+  ENTRA_ID_SIGN_IN_COOKIE,
   OIDC_ENTRA_ID,
   SELECT_ACCOUNT_QUERY
 } from '#server/auth/plugins/entra-id.js'
@@ -235,6 +236,28 @@ const refuseSignIn = async (request, h, session) => {
 }
 
 /**
+ * The user cancelled at Entra ID, or the browser no longer holds the sign in
+ * cookie, as after the back button or from a bot.
+ * @param {HapiRequest} request
+ */
+const isRoutineEntraIdSignInFailure = (request) =>
+  Boolean(
+    /** @type {Record<string, string> | null} */ (request.payload)?.error
+  ) || !request.state[ENTRA_ID_SIGN_IN_COOKIE]
+
+/**
+ * The reason Entra ID gave for refusing a sign in, such as an AADSTS code.
+ * @param {Error & { error?: string, error_description?: string }} error
+ * @returns {{ reason?: string }}
+ */
+const entraIdRefusalIn = (error) =>
+  error.error
+    ? {
+        reason: `error=${error.error} error_description=${error.error_description}`
+      }
+    : {}
+
+/**
  * @param {HapiRequest} request
  * @param {ResponseToolkit} h
  * @returns {Promise<UserSession | undefined>}
@@ -246,10 +269,18 @@ const completeEntraIdSignIn = async (request, h) => {
       h
     )
   } catch (error) {
-    request.logger.error({
+    const log = isRoutineEntraIdSignInFailure(request)
+      ? request.logger.warn
+      : request.logger.error
+
+    log.call(request.logger, {
       message: 'User sign in failed',
       error: { message: error.message },
-      event: { action: 'signInFailure', outcome: 'failure' }
+      event: {
+        action: 'signInFailure',
+        outcome: 'failure',
+        ...entraIdRefusalIn(error)
+      }
     })
     await metrics.signIn.failure(OIDC_ENTRA_ID)
     return undefined

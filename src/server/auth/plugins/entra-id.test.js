@@ -1,3 +1,4 @@
+/** @import { SetupServer } from 'msw/node'; */
 import { config } from '#config/config.js'
 import { getOidcConfiguration } from '#server/auth/helpers/get-oidc-configuration.js'
 import {
@@ -7,11 +8,13 @@ import {
 } from '#server/auth/plugins/entra-id.js'
 import { toBackendToken } from '#server/common/helpers/backend-token.js'
 import { asHapiRequest } from '#server/common/hapi-types.js'
+import { paths } from '#server/paths.js'
 import { ENTRA_ID_BASE_URL, beforeEach, it } from '#vite/fixtures/server.js'
 import hapi from '@hapi/hapi'
 import * as jose from 'jose'
 import { http, HttpResponse } from 'msw'
 import { createPrivateKey, generateKeyPairSync } from 'node:crypto'
+import { createRequire } from 'node:module'
 import { afterEach, describe, expect } from 'vitest'
 
 /**
@@ -207,7 +210,9 @@ describe(createEntraId, () => {
     config.set('entraId.oidcWellKnownConfigurationUrl', fixtureDiscoveryUrl)
   })
 
-  it('sends a regulator to an Entra ID served over HTTPS', async ({ msw }) => {
+  // Like Entra ID's own, this document does not advertise PKCE support, so a
+  // sign in also sends a nonce and checks the id token carries it back.
+  beforeEach(({ msw }) => {
     msw.use(
       http.get(discoveryUrl, () =>
         HttpResponse.json({
@@ -217,21 +222,127 @@ describe(createEntraId, () => {
           jwks_uri: `${httpsEntraId}/keys`,
           response_types_supported: ['code']
         })
+      ),
+      http.get(oidcConf.jwks_uri, () =>
+        HttpResponse.json({ keys: [{ ...publicKey, kid: 'test-key-id' }] })
       )
     )
     config.set('entraId.oidcWellKnownConfigurationUrl', discoveryUrl)
+  })
 
+  const startServer = async () => {
     const server = hapi.server()
     await server.register(
       createEntraId(oidcConf, createEntraIdAuthProvider(oidcConf))
     )
-    server.route({
-      method: 'GET',
-      path: '/sign-in',
-      options: { auth: false },
-      handler: (request, h) =>
-        request.server.plugins[OIDC_ENTRA_ID].signIn(asHapiRequest(request), h)
+    server.route([
+      {
+        method: 'GET',
+        path: '/sign-in',
+        options: { auth: false },
+        handler: (request, h) =>
+          request.server.plugins[OIDC_ENTRA_ID].signIn(
+            asHapiRequest(request),
+            h
+          )
+      },
+      {
+        method: 'POST',
+        path: paths.auth.entraId.callback,
+        options: { auth: false },
+        handler: async (request, h) => {
+          try {
+            const session = await request.server.plugins[
+              OIDC_ENTRA_ID
+            ].completeSignIn(asHapiRequest(request), h)
+
+            return session.profile
+          } catch (error) {
+            return h.response({ refused: error.cause.message }).code(401)
+          }
+        }
+      }
+    ])
+
+    return server
+  }
+
+  /**
+   * @param {Record<string, unknown>} claims
+   * @returns {Promise<string>}
+   */
+  const signIdToken = (claims) =>
+    new jose.SignJWT({
+      sub: 'entra-subject',
+      aud: 'test-entra-client-id',
+      iss: httpsEntraId,
+      ...claims
     })
+      .setProtectedHeader({ alg: 'RS256', kid: 'test-key-id' })
+      .setIssuedAt()
+      .setExpirationTime('1h')
+      .sign(privateKeyPem)
+
+  /**
+   * Signs in, with Entra ID returning an id token carrying `idTokenClaims`.
+   * `nonce` in them stands for the nonce the authorize request sent.
+   * @param {SetupServer} msw
+   * @param {(sentNonce: string | null) => Record<string, unknown>} idTokenClaims
+   */
+  const signInReturning = async (msw, idTokenClaims) => {
+    const server = await startServer()
+
+    const signInResponse = await server.inject('/sign-in')
+    const authorizeUrl = new URL(
+      /** @type {string} */ (signInResponse.headers.location)
+    )
+    const sentNonce = authorizeUrl.searchParams.get('nonce')
+
+    const idToken = await signIdToken(idTokenClaims(sentNonce))
+    const accessToken = await signAccessToken(entraClaims)
+    msw.use(
+      http.post(`${httpsEntraId}/token`, () =>
+        HttpResponse.json({
+          access_token: accessToken,
+          id_token: idToken,
+          token_type: 'Bearer'
+        })
+      )
+    )
+
+    const response = await server.inject({
+      method: 'POST',
+      url: paths.auth.entraId.callback,
+      payload: new URLSearchParams({
+        code: 'the-code',
+        state: authorizeUrl.searchParams.get('state') ?? ''
+      }).toString(),
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded',
+        cookie: /** @type {string[]} */ (signInResponse.headers['set-cookie'])
+          .map((cookie) => cookie.split(';')[0])
+          .join('; ')
+      }
+    })
+
+    return { authorizeUrl, response }
+  }
+
+  // `allowInsecureRequests` only works on a configuration built by its own
+  // copy of openid-client, so the stub's plain HTTP discovery needs one copy.
+  it('uses the openid-client copy @defra/hapi-auth-oidc uses', () => {
+    const require = createRequire(import.meta.url)
+    const libraryRequire = createRequire(
+      require.resolve('@defra/hapi-auth-oidc')
+    )
+
+    expect(libraryRequire.resolve('openid-client')).toBe(
+      require.resolve('openid-client')
+    )
+  })
+
+  it('sends a regulator to an Entra ID served over HTTPS', async () => {
+    const server = await startServer()
 
     const response = await server.inject('/sign-in')
     const authorizeUrl = new URL(
@@ -241,5 +352,37 @@ describe(createEntraId, () => {
     expect(`${authorizeUrl.origin}${authorizeUrl.pathname}`).toBe(
       `${httpsEntraId}/authorize`
     )
+  })
+
+  it('sends a nonce to an Entra ID that does not advertise PKCE', async ({
+    msw
+  }) => {
+    const { authorizeUrl } = await signInReturning(msw, (nonce) => ({
+      nonce
+    }))
+
+    expect(authorizeUrl.searchParams.get('nonce')).toEqual(expect.any(String))
+  })
+
+  it('signs in when the id token carries back the nonce the sign in sent', async ({
+    msw
+  }) => {
+    const { response } = await signInReturning(msw, (nonce) => ({ nonce }))
+
+    expect(response.statusCode).toBe(200)
+    expect(JSON.parse(response.payload)).toStrictEqual({
+      id: 'entra-user-id',
+      email: 'jane.doe@example.com'
+    })
+  })
+
+  it.for([
+    { when: 'another nonce', claims: { nonce: 'another-nonce' } },
+    { when: 'no nonce', claims: {} }
+  ])('refuses an id token carrying $when', async ({ claims }, { msw }) => {
+    const { response } = await signInReturning(msw, () => claims)
+
+    expect(response.statusCode).toBe(401)
+    expect(JSON.parse(response.payload).refused).toMatch(/"nonce"/)
   })
 })

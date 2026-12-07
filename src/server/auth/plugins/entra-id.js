@@ -5,7 +5,7 @@ import { paths } from '#server/paths.js'
 import { createOidcConfig, postLogin, preLogin } from '@defra/hapi-auth-oidc'
 import bell from '@hapi/bell'
 import * as jose from 'jose'
-import { allowInsecureRequests } from 'openid-client' // NOSONAR: javascript:S1874 - see createEntraId
+import { allowInsecureRequests } from 'openid-client' // NOSONAR: javascript:S1874 - see registerFormPostSignIn
 import { getTokenExpiresAt } from '../helpers/build-session.js'
 import { getRedirectUrl } from '../helpers/get-redirect-url.js'
 import { recordSignInReferrer } from '../helpers/record-sign-in-referrer.js'

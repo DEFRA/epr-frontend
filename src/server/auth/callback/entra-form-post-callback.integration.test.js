@@ -446,6 +446,72 @@ describe('/auth/callback/entra - POST integration', async () => {
       expect(metrics.signIn.failure).toHaveBeenCalledTimes(1)
       expect(metrics.signIn.failure).toHaveBeenCalledWith('entra-id')
     })
+
+    it('logs the failure as a warning, as a back button or a bot does this', ({
+      server
+    }) => {
+      expect(server.loggerMocks.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'User sign in failed',
+          event: expect.objectContaining({ action: 'signInFailure' })
+        })
+      )
+      expect(server.loggerMocks.error).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('on an empty post to the callback', () => {
+    it('redirects user to the regulator start page', async ({ server }) => {
+      const response = await server.inject(callbackPost({}))
+
+      expect(response.statusCode).toBe(statusCodes.found)
+      expect(response.headers['location']).toBe('/regulators/start')
+    })
+  })
+
+  describe('on Entra ID posting back that the user cancelled', () => {
+    let response
+
+    beforeEach(async ({ server }) => {
+      const signInResponse = await server.inject({
+        method: 'GET',
+        url: '/regulators/login'
+      })
+      const state =
+        new URL(
+          /** @type {string} */ (signInResponse.headers['location'])
+        ).searchParams.get('state') ?? ''
+
+      response = await server.inject(
+        callbackPost(
+          {
+            error: 'access_denied',
+            error_description: 'AADSTS50126: Invalid username or password.',
+            state
+          },
+          cookieHeaderFrom(signInResponse)
+        )
+      )
+    })
+
+    it('redirects user to the regulator start page', () => {
+      expect(response.statusCode).toBe(statusCodes.found)
+      expect(response.headers['location']).toBe('/regulators/start')
+    })
+
+    it('logs the reason Entra ID gave, as a warning', ({ server }) => {
+      expect(server.loggerMocks.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'User sign in failed',
+          event: expect.objectContaining({
+            action: 'signInFailure',
+            reason:
+              'error=access_denied error_description=AADSTS50126: Invalid username or password.'
+          })
+        })
+      )
+      expect(server.loggerMocks.error).not.toHaveBeenCalled()
+    })
   })
 
   describe('on Entra ID token response without an access token', () => {
@@ -466,6 +532,16 @@ describe('/auth/callback/entra - POST integration', async () => {
     it('records sign in failure metric', () => {
       expect(metrics.signIn.failure).toHaveBeenCalledTimes(1)
       expect(metrics.signIn.failure).toHaveBeenCalledWith('entra-id')
+    })
+
+    it('logs the failure as an error, with no reason from Entra ID', ({
+      server
+    }) => {
+      expect(server.loggerMocks.error).toHaveBeenCalledWith({
+        message: 'User sign in failed',
+        error: { message: expect.any(String) },
+        event: { action: 'signInFailure', outcome: 'failure' }
+      })
     })
   })
 
