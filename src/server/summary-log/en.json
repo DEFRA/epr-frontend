@@ -2,6 +2,7 @@
   "cancelButtonText": "Cancel and return to home",
   "cellEmptyValue": "(empty)",
   "cellNoDataEntered": "No data entered",
+  "cellNoDataEnteredInPreviousYear": "No data entered in {{previousYear}}",
   "cellReason": {
     "CALCULATED_FIELD_MISMATCH": "Does not match the calculated value",
     "DATA_ENTRY_INVALID": "Check this value",

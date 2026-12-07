@@ -1702,7 +1702,7 @@ describe('#summaryLogUploadProgressController', () => {
           },
           expected: [
             'EWC code',
-            'No data entered',
+            'No data entered in 2026',
             missingDataProblem('27 February 2027')
           ]
         },
@@ -1717,7 +1717,7 @@ describe('#summaryLogUploadProgressController', () => {
           },
           expected: [
             'Basel export code',
-            'No data entered',
+            'No data entered in 2026',
             missingDataProblem('27 February 2027')
           ]
         },
@@ -1734,7 +1734,7 @@ describe('#summaryLogUploadProgressController', () => {
           location: REGISTERED_ONLY_LOCATION,
           expected: [
             'OSR ID',
-            'No data entered',
+            'No data entered in 2026',
             missingDataProblem('20 March 2027')
           ]
         },
