@@ -449,6 +449,18 @@ const buildProblem = (failure, displayCode, localise, ledger) => {
 /**
  * @param {LocatedCellFailure} failure
  * @param {Localise} localise
+ * @returns {string}
+ */
+const noDataEntered = (failure, localise) =>
+  isMissingDataFailure(failure)
+    ? localise('summary-log:cellNoDataEnteredInPreviousYear', {
+        previousYear: failure.expected
+      })
+    : localise('summary-log:cellNoDataEntered')
+
+/**
+ * @param {LocatedCellFailure} failure
+ * @param {Localise} localise
  * @param {SummaryLogLedger} ledger
  * @returns {CellErrorCell}
  */
@@ -461,7 +473,7 @@ const buildCellErrorCell = (failure, localise, ledger) => {
     cellRef: `${location.column}${location.row}`,
     value:
       errorCode === VALIDATION_CODE.PREVIOUS_YEAR_ROW_MISSING_DATA
-        ? localise('summary-log:cellNoDataEntered')
+        ? noDataEntered(failure, localise)
         : formatValueEntered(location.header, actual, localise),
     problem: buildProblem(failure, displayCode, localise, ledger)
   }
