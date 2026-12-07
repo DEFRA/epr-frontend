@@ -22,6 +22,9 @@ import { recordSignInReferrer } from '../helpers/record-sign-in-referrer.js'
 
 export const OIDC_ENTRA_ID = 'entra-id'
 
+const CLIENT_ID_KEY = 'entraId.clientId'
+const CLIENT_SECRET_KEY = 'entraId.clientSecret'
+
 /**
  * Marks a sign in that asks Entra ID which account to use. Entra ID returns
  * whoever is already signed in unless the authorize request asks otherwise, so
@@ -79,7 +82,7 @@ const createEntraIdAuthProvider = (oidcConf) => {
     throw new Error('Entra ID discovery document names no issuer')
   }
 
-  const clientId = config.get('entraId.clientId')
+  const clientId = config.get(CLIENT_ID_KEY)
 
   const JWKS = jose.createRemoteJWKSet(new URL(oidcConf.jwks_uri))
 
@@ -101,7 +104,7 @@ const createEntraIdAuthProvider = (oidcConf) => {
   return {
     tokenRequestParams: {
       client_id: clientId,
-      client_secret: config.get('entraId.clientSecret'),
+      client_secret: config.get(CLIENT_SECRET_KEY),
       scope: entraIdScopes(clientId).join(' ')
     },
     selectBackendToken: (tokens) => {
@@ -232,7 +235,7 @@ const createCompleteSignIn =
  * @param {AuthProvider} authProvider - What Entra ID does differently
  */
 const registerBellStrategy = async (server, oidcConf, authProvider) => {
-  const clientId = config.get('entraId.clientId')
+  const clientId = config.get(CLIENT_ID_KEY)
 
   // `once: true` — bell may already be registered by the defra-id plugin;
   // hapi throws if the same plugin is registered twice without this.
@@ -240,7 +243,7 @@ const registerBellStrategy = async (server, oidcConf, authProvider) => {
 
   server.auth.strategy(OIDC_ENTRA_ID, 'bell', {
     clientId,
-    clientSecret: config.get('entraId.clientSecret'),
+    clientSecret: config.get(CLIENT_SECRET_KEY),
     cookie: 'bell-entra-id',
     isSecure: config.get('session.cookie.secure'),
     location: (request) => {
@@ -293,14 +296,14 @@ const registerBellStrategy = async (server, oidcConf, authProvider) => {
  */
 const registerFormPostSignIn = async (server, oidcConf, authProvider) => {
   const discoveryUri = config.get('entraId.oidcWellKnownConfigurationUrl')
-  const clientId = config.get('entraId.clientId')
+  const clientId = config.get(CLIENT_ID_KEY)
 
   const oidcConfig = await createOidcConfig({
     discoveryUri,
     clientId,
     authProvider: {
       type: 'client_secret',
-      getCredentials: async () => config.get('entraId.clientSecret')
+      getCredentials: async () => config.get(CLIENT_SECRET_KEY)
     },
     // The Entra ID stub serves plain HTTP locally and in journey tests
     discoveryRequestOptions: discoveryUri.startsWith('http:')
