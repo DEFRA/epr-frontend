@@ -48,21 +48,6 @@ const cookieHeaderFrom = (response) =>
   extractCookieValues(response.headers['set-cookie']).join('; ')
 
 /**
- * The form Entra ID posts the code back in
- * @param {Record<string, string>} fields
- * @param {string} [cookie]
- */
-const callbackPost = (fields, cookie) => ({
-  method: 'POST',
-  url: '/auth/callback/entra',
-  payload: new URLSearchParams(fields).toString(),
-  headers: {
-    'content-type': 'application/x-www-form-urlencoded',
-    ...(cookie ? { cookie } : {})
-  }
-})
-
-/**
  * `jar` is mutated with the cookies each response sets. Pass the same jar to
  * two flows to sign in twice as one visitor; omit it and each flow is a new
  * visitor.
@@ -73,11 +58,15 @@ const performSignInFlow = async (
   tokenInfo,
   /** @type {{ cookie?: string }} */ jar = {}
 ) => {
-  const { accessToken, idToken, publicKey } = tokenInfo
+  const { accessToken, idToken, publicKey, referer, callbackReferer } =
+    tokenInfo
   const signInResponse = await server.inject({
     method: 'GET',
     url: '/regulators/login',
-    headers: jar.cookie ? { cookie: jar.cookie } : {}
+    headers: {
+      ...(referer ? { referer } : {}),
+      ...(jar.cookie ? { cookie: jar.cookie } : {})
+    }
   })
 
   jar.cookie = mergeCookies(jar.cookie ?? '', cookieHeaderFrom(signInResponse))
@@ -87,8 +76,7 @@ const performSignInFlow = async (
     http.post('http://entra-id.auth/token', () =>
       HttpResponse.json({
         access_token: accessToken,
-        id_token: idToken ?? accessToken,
-        token_type: 'Bearer'
+        id_token: idToken ?? accessToken
       })
     )
   )
@@ -101,12 +89,16 @@ const performSignInFlow = async (
     })
   )
 
-  const response = await server.inject(
-    callbackPost(
-      { state: ssoUrl.searchParams.get('state') ?? '', code: randomUUID() },
-      jar.cookie
-    )
-  )
+  const stateParam = ssoUrl.searchParams.get('state')
+  const code = randomUUID()
+  const response = await server.inject({
+    method: 'GET',
+    url: `/auth/callback/entra?state=${stateParam}&code=${code}&refresh=1`,
+    headers: {
+      cookie: jar.cookie,
+      ...(callbackReferer ? { referer: callbackReferer } : {})
+    }
+  })
 
   jar.cookie = mergeCookies(jar.cookie, cookieHeaderFrom(response))
 
@@ -127,14 +119,13 @@ async function generateAccessToken(
 
   const jwt = await new jose.SignJWT(payload)
     .setProtectedHeader({ alg: 'RS256', kid: 'test-key-id' })
-    .setIssuedAt()
     .setExpirationTime('2h')
     .sign(createPrivateKey(privateKeyPem))
 
   return { accessToken: jwt, publicKey }
 }
 
-describe('/auth/callback/entra - POST integration', async () => {
+describe('/auth/callback/entra - GET integration', async () => {
   beforeAll(() => {
     config.set('featureFlags.regulatorAccess', true)
   })
@@ -144,7 +135,6 @@ describe('/auth/callback/entra - POST integration', async () => {
   })
 
   const claims = {
-    sub: 'entra-subject',
     oid: 'entra-user-id',
     preferred_username: 'jane.doe@example.com',
     aud: 'test-entra-client-id',
@@ -158,9 +148,6 @@ describe('/auth/callback/entra - POST integration', async () => {
     ...claims,
     roles: ['Waste.Regulator.Standard']
   })
-
-  // An id token distinct from the access token, to tell which one a session keeps
-  const { accessToken: idToken } = await generateAccessToken(claims)
 
   beforeEach(({ msw }) => {
     msw.use(identityHandler(IDENTITIES.regulator))
@@ -232,7 +219,10 @@ describe('/auth/callback/entra - POST integration', async () => {
     const storedSession = async (server, msw) => {
       const cacheSet = vi.spyOn(server.app.cache, 'set')
 
-      await performSignInFlow(server, msw, { ...regulatorToken, idToken })
+      await performSignInFlow(server, msw, {
+        ...regulatorToken,
+        idToken: 'entra-id-token'
+      })
 
       return assertUserSession(cacheSet.mock.calls[0][1])
     }
@@ -249,7 +239,7 @@ describe('/auth/callback/entra - POST integration', async () => {
     it('keeps the id token for the logout hint', async ({ server, msw }) => {
       const session = await storedSession(server, msw)
 
-      expect(session.idToken).toBe(idToken)
+      expect(session.idToken).toBe('entra-id-token')
     })
   })
 
@@ -269,6 +259,171 @@ describe('/auth/callback/entra - POST integration', async () => {
       const session = await storedSession(server, msw)
 
       expect(session).toMatchObject(sessionIdentity(IDENTITIES.regulator))
+    })
+  })
+
+  describe('on successful return from Entra ID - authorised regulator, with a referrer recorded', () => {
+    it('redirects back to the referring page', async ({ server, msw }) => {
+      const response = await performSignInFlow(server, msw, {
+        ...regulatorToken,
+        referer: 'http://localhost:3000/some/prior/page'
+      })
+
+      expect(response.statusCode).toBe(statusCodes.found)
+      expect(response.headers['location']).toBe('/some/prior/page')
+    })
+  })
+
+  describe('on successful return from Entra ID - authorised regulator, arriving from another site', () => {
+    it('ignores the external referrer and lands on the regulators home page', async ({
+      server,
+      msw
+    }) => {
+      const response = await performSignInFlow(server, msw, {
+        ...regulatorToken,
+        referer: 'https://www.gov.uk/some/guidance/page'
+      })
+
+      expect(response.statusCode).toBe(statusCodes.found)
+      expect(response.headers['location']).toBe('/regulators/home')
+    })
+  })
+
+  describe('on successful return from Entra ID - authorised regulator, arriving back from Entra ID', () => {
+    it('ignores the Entra ID referrer on the callback and lands on the regulators home page', async ({
+      server,
+      msw
+    }) => {
+      const response = await performSignInFlow(server, msw, {
+        ...regulatorToken,
+        callbackReferer: 'http://entra-id.auth/'
+      })
+
+      expect(response.statusCode).toBe(statusCodes.found)
+      expect(response.headers['location']).toBe('/regulators/home')
+    })
+
+    it('still prefers the page the regulator started from', async ({
+      server,
+      msw
+    }) => {
+      const response = await performSignInFlow(server, msw, {
+        ...regulatorToken,
+        referer: 'http://localhost:3000/some/prior/page',
+        callbackReferer: 'http://entra-id.auth/'
+      })
+
+      expect(response.statusCode).toBe(statusCodes.found)
+      expect(response.headers['location']).toBe('/some/prior/page')
+    })
+  })
+
+  describe('on successful return from Entra ID - authorised regulator, with a skipped referrer', () => {
+    it.for([
+      {
+        referrer: '/start',
+        description: 'start page'
+      },
+      {
+        referrer: '/cy/start',
+        description: 'Welsh start page'
+      },
+      {
+        referrer: '/logged-out',
+        description: 'logged-out page'
+      },
+      {
+        referrer: '/cy/logged-out',
+        description: 'Welsh logged-out page'
+      },
+      {
+        referrer: '/regulators/start',
+        description: 'regulator start page'
+      },
+      {
+        referrer: '/cy/regulators/start',
+        description: 'Welsh regulator start page'
+      },
+      {
+        referrer: '/auth/callback',
+        description: 'Defra ID auth callback page'
+      },
+      {
+        referrer: '/auth/callback/entra',
+        description: 'Entra ID auth callback page'
+      }
+    ])(
+      'redirects to the regulators home page rather than back to $description',
+      async ({ referrer }, { server, msw }) => {
+        const response = await performSignInFlow(server, msw, {
+          ...regulatorToken,
+          referer: `http://localhost:3000${referrer}`
+        })
+
+        expect(response.statusCode).toBe(statusCodes.found)
+        expect(response.headers['location']).toBe('/regulators/home')
+      }
+    )
+  })
+
+  describe('on successful return from Entra ID - authorised regulator, after an attempt that was refused', () => {
+    const pageTheRefusedAttemptSetOutFor =
+      'http://localhost:3000/page/before/refusal'
+
+    /**
+     * The refusal page is served by the callback route, so a sign in started
+     * from its link arrives with the callback URL as its referrer.
+     */
+    const refusalPage = `http://localhost:3000${paths.auth.entraId.callback}?state=abc&code=def`
+
+    /**
+     * @param {HapiServer} server
+     * @param {SetupServer} msw
+     * @param {string} secondSignInReferer
+     */
+    const refusedThenSignedIn = async (server, msw, secondSignInReferer) => {
+      const jar = {}
+
+      msw.use(identityHandler(IDENTITIES.unrecognised))
+      await performSignInFlow(
+        server,
+        msw,
+        { ...regulatorToken, referer: pageTheRefusedAttemptSetOutFor },
+        jar
+      )
+
+      msw.use(identityHandler(IDENTITIES.regulator))
+
+      return performSignInFlow(
+        server,
+        msw,
+        { ...regulatorToken, referer: secondSignInReferer },
+        jar
+      )
+    }
+
+    it('returns to the page the refused attempt set out for when this sign in starts from the refusal page', async ({
+      server,
+      msw
+    }) => {
+      const response = await refusedThenSignedIn(server, msw, refusalPage)
+
+      expect(response.statusCode).toBe(statusCodes.found)
+      expect(response.headers['location']).toBe('/page/before/refusal')
+    })
+
+    it('prefers the page this sign in started from when it did not start from the refusal page', async ({
+      server,
+      msw
+    }) => {
+      const response = await refusedThenSignedIn(
+        server,
+        msw,
+        'http://localhost:3000/fresh/page'
+      )
+
+      expect(response.statusCode).toBe(statusCodes.found)
+      expect(response.headers['location']).toBe('/fresh/page')
     })
   })
 
@@ -426,18 +581,20 @@ describe('/auth/callback/entra - POST integration', async () => {
     })
   })
 
-  describe('on a code posted to the callback by a browser that did not start the sign in', () => {
+  describe('on unsuccessful attempt to invoke SSO callback from Entra ID', () => {
     let response
 
     beforeEach(async ({ server }) => {
-      response = await server.inject(
-        callbackPost({ code: randomUUID(), state: 'some-state' })
-      )
+      const code = randomUUID()
+      response = await server.inject({
+        method: 'GET',
+        url: `/auth/callback/entra?code=${code}&refresh=1` // does not supply state or other required parameters
+      })
     })
 
-    it('redirects user to the regulator start page', () => {
+    it('redirects user to start page', () => {
       expect(response.statusCode).toBe(statusCodes.found)
-      expect(response.headers['location']).toBe('/regulators/start')
+      expect(response.headers['location']).toBe('/')
     })
 
     it('records sign in failure metric', () => {
@@ -456,9 +613,9 @@ describe('/auth/callback/entra - POST integration', async () => {
       })
     })
 
-    it('redirects user to the regulator start page', () => {
+    it('redirects user to start page', () => {
       expect(response.statusCode).toBe(statusCodes.found)
-      expect(response.headers['location']).toBe('/regulators/start')
+      expect(response.headers['location']).toBe('/')
     })
 
     it('records sign in failure metric', () => {
@@ -473,14 +630,13 @@ describe('/auth/callback/entra - POST integration', async () => {
     beforeEach(async ({ server, msw }) => {
       response = await performSignInFlow(server, msw, {
         ...regulatorToken,
-        accessToken: 'invalidToken',
-        idToken
+        accessToken: 'invalidToken'
       })
     })
 
-    it('redirects user to the regulator start page', () => {
+    it('redirects user to start page', () => {
       expect(response.statusCode).toBe(statusCodes.found)
-      expect(response.headers['location']).toBe('/regulators/start')
+      expect(response.headers['location']).toBe('/')
     })
 
     it('records sign in failure metric', () => {
@@ -502,15 +658,12 @@ describe('/auth/callback/entra - POST integration', async () => {
         roles: ['Waste.Regulator.Standard']
       })
 
-      response = await performSignInFlow(server, msw, {
-        ...impostorToken,
-        idToken
-      })
+      response = await performSignInFlow(server, msw, impostorToken)
     })
 
-    it('refuses the sign in and redirects to the regulator start page', () => {
+    it('refuses the sign in and redirects to the start page', () => {
       expect(response.statusCode).toBe(statusCodes.found)
-      expect(response.headers['location']).toBe('/regulators/start')
+      expect(response.headers['location']).toBe('/')
     })
 
     it('creates no session', () => {
@@ -520,42 +673,37 @@ describe('/auth/callback/entra - POST integration', async () => {
     })
   })
 
-  describe('on a code posted back with a state other than the one the sign in sent', () => {
+  describe('on unverified access token received from Entra ID, with a referrer recorded', () => {
     let response
 
-    beforeEach(async ({ server }) => {
-      const signInResponse = await server.inject({
-        method: 'GET',
-        url: '/regulators/login'
+    beforeEach(async ({ server, msw }) => {
+      response = await performSignInFlow(server, msw, {
+        ...regulatorToken,
+        accessToken: 'invalidToken',
+        referer: 'http://localhost:3000/some/prior/page'
       })
-
-      response = await server.inject(
-        callbackPost(
-          { code: randomUUID(), state: 'a-forged-state' },
-          cookieHeaderFrom(signInResponse)
-        )
-      )
     })
 
-    it('refuses the sign in and redirects to the regulator start page', () => {
+    it('redirects back to the referring page instead of the default', () => {
       expect(response.statusCode).toBe(statusCodes.found)
-      expect(response.headers['location']).toBe('/regulators/start')
-    })
-
-    it('records sign in failure metric', () => {
-      expect(metrics.signIn.failure).toHaveBeenCalledWith('entra-id')
+      expect(response.headers['location']).toBe('/some/prior/page')
     })
   })
 
-  describe('on a callback posted as JSON rather than the form Entra ID sends', () => {
-    it('refuses it as an unsupported media type', async ({ server }) => {
-      const response = await server.inject({
-        method: 'POST',
-        url: '/auth/callback/entra',
-        payload: { code: randomUUID(), state: 'some-state' }
-      })
+  describe('on unverified access token received from Entra ID, with an auth callback referrer', () => {
+    let response
 
-      expect(response.statusCode).toBe(statusCodes.unsupportedMediaType)
+    beforeEach(async ({ server, msw }) => {
+      response = await performSignInFlow(server, msw, {
+        ...regulatorToken,
+        accessToken: 'invalidToken',
+        referer: 'http://localhost:3000/auth/callback/entra'
+      })
+    })
+
+    it('redirects to the default page rather than looping back to the callback', () => {
+      expect(response.statusCode).toBe(statusCodes.found)
+      expect(response.headers['location']).toBe('/')
     })
   })
 })
