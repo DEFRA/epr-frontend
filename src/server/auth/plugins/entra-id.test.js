@@ -206,10 +206,6 @@ describe(createEntraId, () => {
     'entraId.oidcWellKnownConfigurationUrl'
   )
 
-  afterEach(() => {
-    config.set('entraId.oidcWellKnownConfigurationUrl', fixtureDiscoveryUrl)
-  })
-
   // Like Entra ID's own, this document does not advertise PKCE support, so a
   // sign in also sends a nonce and checks the id token carries it back.
   beforeEach(({ msw }) => {
@@ -228,6 +224,10 @@ describe(createEntraId, () => {
       )
     )
     config.set('entraId.oidcWellKnownConfigurationUrl', discoveryUrl)
+  })
+
+  afterEach(() => {
+    config.set('entraId.oidcWellKnownConfigurationUrl', fixtureDiscoveryUrl)
   })
 
   const startServer = async () => {
@@ -361,7 +361,9 @@ describe(createEntraId, () => {
       nonce
     }))
 
-    expect(authorizeUrl.searchParams.get('nonce')).toEqual(expect.any(String))
+    expect(authorizeUrl.searchParams.get('nonce')).toStrictEqual(
+      expect.any(String)
+    )
   })
 
   it('signs in when the id token carries back the nonce the sign in sent', async ({
