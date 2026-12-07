@@ -1486,6 +1486,10 @@ describe('#summaryLogUploadProgressController', () => {
       const missingDataProblem = (deadline) =>
         `Row 1000 in your 2026 summary log is missing data. You'll need to add it in your 2026 log by ${deadline}.`
 
+      /** @param {string} deadline */
+      const exportedWithoutDateProblem = (deadline) =>
+        `Row 1000 in your 2026 summary log has a value in 'Tonnage of UK packaging waste exported' but no 'Date of export'. Add the date if it was exported in 2026, or remove the tonnage if it was exported in 2027. Do this by ${deadline}.`
+
       /** @type {[kind: string, link: Partial<Pick<ValidationFailure, 'previousYearRowId' | 'deadline' | 'expected'>>][]} */
       const unshowableMissingDataLinks = [
         ['without the deadline', { previousYearRowId: '1000' }],
@@ -1737,6 +1741,48 @@ describe('#summaryLogUploadProgressController', () => {
             'No data entered in 2026',
             missingDataProblem('20 March 2027')
           ]
+        },
+        {
+          name: 'a 2026 row exported without a date, linked from a 2027 row that gives the date',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_EXPORTED_WITHOUT_DATE',
+            actual: '2027-01-14',
+            previousYearRowId: '1000',
+            deadline: '2027-02-27',
+            header: 'DATE_OF_EXPORT'
+          },
+          expected: [
+            'Date of export',
+            'No data entered in 2026',
+            exportedWithoutDateProblem('27 February 2027')
+          ]
+        },
+        {
+          name: 'a registered-only 2026 row exported without a date',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_EXPORTED_WITHOUT_DATE',
+            actual: null,
+            previousYearRowId: '1000',
+            deadline: '2027-03-20',
+            header: 'DATE_OF_EXPORT'
+          },
+          ledgerAccreditation: registeredOnlyLedger,
+          location: REGISTERED_ONLY_LOCATION,
+          expected: [
+            'Date of export',
+            'No data entered',
+            exportedWithoutDateProblem('20 March 2027')
+          ]
+        },
+        {
+          name: 'a 2026 row exported without a date, without the deadline',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_EXPORTED_WITHOUT_DATE',
+            actual: '2027-01-14',
+            previousYearRowId: '1000',
+            header: 'DATE_OF_EXPORT'
+          },
+          expected: ['Date of export', 'No data entered', 'Check this value']
         },
         ...unshowableMissingDataLinks.map(([kind, link]) => ({
           name: `a link to a 2026 row missing data, ${kind}`,

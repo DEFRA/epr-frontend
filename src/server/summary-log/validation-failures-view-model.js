@@ -373,12 +373,13 @@ const previousYearRowProblem = (failure, localise, { kind, year }) =>
     : undefined
 
 /** @type {CellProblem} */
-const previousYearRowMissingDataProblem = (failure, localise) =>
+const previousYearRowMissingDataProblem = (failure, localise, { year }) =>
   isMissingDataFailure(failure)
     ? localise(`summary-log:cellReason.${failure.errorCode}`, {
         deadline: formatDate(failure.deadline),
         previousYear: failure.expected,
-        previousYearRowId: failure.previousYearRowId
+        previousYearRowId: failure.previousYearRowId,
+        year
       })
     : undefined
 
@@ -415,6 +416,8 @@ export const CELL_PROBLEMS = Object.freeze({
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_REPATRIATED]: previousYearRowProblem,
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_MISSING_DATA]:
     previousYearRowMissingDataProblem,
+  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_EXPORTED_WITHOUT_DATE]:
+    previousYearRowMissingDataProblem,
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_VALUE_DIFFERS]:
     previousYearRowValueDiffersProblem,
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_REFUSED]: previousYearRowProblem,
@@ -447,6 +450,15 @@ const buildProblem = (failure, displayCode, localise, ledger) => {
 }
 
 /**
+ * The previous year's row is blank in the cell's column, whatever the linked row holds.
+ * @type {ReadonlySet<string>}
+ */
+const MISSING_DATA_CODES = new Set([
+  VALIDATION_CODE.PREVIOUS_YEAR_ROW_MISSING_DATA,
+  VALIDATION_CODE.PREVIOUS_YEAR_ROW_EXPORTED_WITHOUT_DATE
+])
+
+/**
  * @param {LocatedCellFailure} failure
  * @param {Localise} localise
  * @returns {string}
@@ -471,10 +483,9 @@ const buildCellErrorCell = (failure, localise, ledger) => {
   return {
     columnLabel: buildColumnLabel(location.header, localise),
     cellRef: `${location.column}${location.row}`,
-    value:
-      errorCode === VALIDATION_CODE.PREVIOUS_YEAR_ROW_MISSING_DATA
-        ? noDataEntered(failure, localise)
-        : formatValueEntered(location.header, actual, localise),
+    value: MISSING_DATA_CODES.has(errorCode)
+      ? noDataEntered(failure, localise)
+      : formatValueEntered(location.header, actual, localise),
     problem: buildProblem(failure, displayCode, localise, ledger)
   }
 }
