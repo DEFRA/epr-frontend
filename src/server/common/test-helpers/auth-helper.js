@@ -39,7 +39,6 @@ export const buildMockAuth = (overrides = {}) => ({
   strategy: SESSION_STRATEGY,
   credentials: {
     provider: OIDC_DEFRA_ID,
-    query: {},
     refreshToken: 'mock-refresh-token',
     profile: { id: 'user-123', email: 'test@example.com' },
     expiresAt: '2099-01-01T00:00:00.000Z',

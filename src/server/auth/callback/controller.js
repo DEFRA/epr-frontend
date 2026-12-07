@@ -12,6 +12,7 @@ import {
   OIDC_DEFRA_ID
 } from '#server/auth/plugins/defra-id.js'
 import {
+  ENTRA_ID_SIGN_IN_COOKIE,
   OIDC_ENTRA_ID,
   SELECT_ACCOUNT_QUERY
 } from '#server/auth/plugins/entra-id.js'
@@ -235,9 +236,95 @@ const refuseSignIn = async (request, h, session) => {
 }
 
 /**
- * Auth callback controller
- * Handles the OAuth2/OIDC callback from Entra ID
- * Creates user session and sets session cookie for authenticated regulators
+ * The user cancelled at Entra ID, or the browser no longer holds the sign in
+ * cookie, as after the back button or from a bot.
+ * @param {HapiRequest} request
+ */
+const isRoutineEntraIdSignInFailure = (request) =>
+  Boolean(
+    /** @type {Record<string, string> | null} */ (request.payload)?.error
+  ) || !request.state[ENTRA_ID_SIGN_IN_COOKIE]
+
+/**
+ * The reason Entra ID gave for refusing a sign in, such as an AADSTS code.
+ * @param {Error & { error?: string, error_description?: string }} error
+ * @returns {{ reason?: string }}
+ */
+const entraIdRefusalIn = (error) =>
+  error.error
+    ? {
+        reason: `error=${error.error} error_description=${error.error_description}`
+      }
+    : {}
+
+/**
+ * @param {HapiRequest} request
+ * @param {ResponseToolkit} h
+ * @returns {Promise<UserSession | undefined>}
+ */
+const completeEntraIdSignIn = async (request, h) => {
+  try {
+    return await request.server.plugins[OIDC_ENTRA_ID].completeSignIn(
+      request,
+      h
+    )
+  } catch (error) {
+    const log = isRoutineEntraIdSignInFailure(request)
+      ? request.logger.warn
+      : request.logger.error
+
+    log.call(request.logger, {
+      message: 'User sign in failed',
+      error: { message: error.message },
+      event: {
+        action: 'signInFailure',
+        outcome: 'failure',
+        ...entraIdRefusalIn(error)
+      }
+    })
+    await metrics.signIn.failure(OIDC_ENTRA_ID)
+    return undefined
+  }
+}
+
+/**
+ * Starts the session for a regulator Entra ID has signed in, or refuses one
+ * holding no role.
+ * @param {HapiRequest} request
+ * @param {ResponseToolkit} h
+ * @param {UserSession} session
+ * @param {() => string} landingUrl - read only once the sign in succeeds, as reading the referrer consumes it
+ */
+const startRegulatorSession = async (request, h, session, landingUrl) => {
+  await applyBackendIdentity(session)
+
+  if (holdsNoRole(session)) {
+    return refuseSignIn(request, h, session)
+  }
+
+  const sessionId = randomUUID()
+  await request.server.app.cache.set(sessionId, session)
+
+  auditSignIn(OIDC_ENTRA_ID, session.profile.id, session.profile.email)
+  await metrics.signIn.success(OIDC_ENTRA_ID)
+
+  request.cookieAuth.set({ sessionId })
+  rememberSignInProvider(h, session.provider)
+
+  request.logger.info({
+    message: 'User has been successfully authenticated',
+    event: {
+      action: 'signInSuccess',
+      reference: hashUserId(session.profile.id)
+    }
+  })
+
+  return h.redirect(landingUrl())
+}
+
+/**
+ * Handles the code Entra ID sends back in the callback address, when
+ * `featureFlags.entraFormPost` is off.
  * @satisfies {Partial<HapiServerRoute<HapiRequest>>}
  */
 const entraIdCallbackController = {
@@ -254,41 +341,56 @@ const entraIdCallbackController = {
     }
 
     if (request.auth.isAuthenticated) {
-      const session = request.auth.credentials
-
-      await applyBackendIdentity(session)
-
-      if (holdsNoRole(session)) {
-        return refuseSignIn(request, h, session)
-      }
-
-      const sessionId = randomUUID()
-      await request.server.app.cache.set(sessionId, session)
-
-      auditSignIn(OIDC_ENTRA_ID, session.profile.id, session.profile.email)
-      await metrics.signIn.success(OIDC_ENTRA_ID)
-
-      request.cookieAuth.set({ sessionId })
-      rememberSignInProvider(h, session.provider)
-
-      request.logger.info({
-        message: 'User has been successfully authenticated',
-        event: {
-          action: 'signInSuccess',
-          reference: hashUserId(session.profile.id)
-        }
-      })
-
-      const redirectUrl = referrerIfPresentElseDefault(
-        request,
-        request.localiseUrl(paths.regulators.home)
+      return startRegulatorSession(request, h, request.auth.credentials, () =>
+        referrerIfPresentElseDefault(
+          request,
+          request.localiseUrl(paths.regulators.home)
+        )
       )
-
-      return h.redirect(redirectUrl)
     }
 
     return h.redirect(referrerIfPresentElseDefault(request, '/'))
   }
 }
 
-export { defraIdCallbackController, entraIdCallbackController }
+/**
+ * Handles the code Entra ID posts back, when `featureFlags.entraFormPost` is
+ * on.
+ *
+ * The post is cross-site, so the browser sends no `SameSite=Strict` cookie
+ * with it: the referrer stash in yar is out of reach, and a regulator lands on
+ * their home page.
+ * @satisfies {Partial<HapiServerRoute<HapiRequest>>}
+ */
+const entraIdFormPostCallbackController = {
+  options: {
+    auth: false,
+    // Entra ID posts here cross-site, so it carries no CSRF token
+    plugins: { crumb: false },
+    payload: { allow: 'application/x-www-form-urlencoded' }
+  },
+  /**
+   * @param {HapiRequest} request
+   * @param {ResponseToolkit} h
+   */
+  handler: async (request, h) => {
+    const session = await completeEntraIdSignIn(request, h)
+
+    if (!session) {
+      return h.redirect(paths.regulators.start)
+    }
+
+    return startRegulatorSession(
+      request,
+      h,
+      session,
+      () => paths.regulators.home
+    )
+  }
+}
+
+export {
+  defraIdCallbackController,
+  entraIdCallbackController,
+  entraIdFormPostCallbackController
+}
