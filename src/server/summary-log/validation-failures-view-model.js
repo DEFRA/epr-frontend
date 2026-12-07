@@ -3,7 +3,9 @@ import {
   TECHNICAL_ERROR_DISPLAY_CODE
 } from '#server/common/constants/validation-codes.js'
 import { VALIDATION_CODE } from '#server/common/enums/validation.js'
+import { isCalendarDate } from '#server/common/helpers/calendar-date.js'
 import { formatDate } from '#server/common/helpers/format-date.js'
+import { isYear, yearOf } from '#server/common/helpers/year.js'
 import { LEDGER_KINDS } from '#domain/ledger-kinds.js'
 import { rowIdSchema } from '#domain/summary-logs/loads-schema.js'
 import partition from 'lodash-es/partition.js'
@@ -14,10 +16,12 @@ import partition from 'lodash-es/partition.js'
  *   CellErrorRecord,
  *   Localise,
  *   LocatedCellFailure,
+ *   RowId,
  *   ValidationFailure,
  *   ValidationResponse
  * } from './types.js'
  * @import { LedgerKind } from '#domain/ledger-kinds.js'
+ * @import { CalendarDate } from '#server/common/helpers/calendar-date.js'
  * @import { Year } from '#server/common/helpers/year.js'
  */
 
@@ -192,21 +196,12 @@ const MONTH_HEADERS = new Set([
   'MONTH_RECEIVED_FOR_REPROCESSING'
 ])
 
-const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/
-
 /**
- * @param {LocatedCellFailure['actual']} actual
- * @returns {actual is string}
+ * @param {unknown} value
+ * @returns {value is RowId}
  */
-const isCalendarDate = (actual) => {
-  if (typeof actual !== 'string' || !CALENDAR_DATE.test(actual)) {
-    return false
-  }
-  const date = new Date(actual)
-  return (
-    !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === actual
-  )
-}
+const isRowId = (value) =>
+  typeof value === 'string' && rowIdSchema.validate(value).error === undefined
 
 /**
  * Matches the template's mmm-yy month cells. en-US, because en-GB abbreviates
@@ -249,53 +244,98 @@ const EXPORTED_TAB_TABLES = new Set([
   'LOADS_EXPORTED'
 ])
 
-/** @type {CellProblem} */
-const laterYearProblem = (
-  { errorCode, expected, actual, location },
-  localise
-) => {
-  if (typeof expected !== 'number' || !isCalendarDate(actual)) {
-    return undefined
-  }
-  const key = EXPORTED_TAB_TABLES.has(location.table)
-    ? `${errorCode}_EXPORTED`
-    : errorCode
-  return localise(`summary-log:cellReason.${key}`, {
-    year: expected,
-    loadYear: actual.slice(0, 4)
-  })
-}
+/**
+ * @typedef {LocatedCellFailure & { actual: CalendarDate, expected: Year }} DateFailure
+ * @typedef {DateFailure & { deadline: CalendarDate }} EarlierDateFailure
+ * @typedef {LocatedCellFailure & { expected: Year }} PreviousYearLinkFailure
+ * @typedef {PreviousYearLinkFailure & { previousYearRowId: RowId }} LinkedRowFailure
+ * @typedef {LinkedRowFailure & { deadline: CalendarDate }} MissingDataFailure
+ * @typedef {LinkedRowFailure & { alreadyLinkedRowId: RowId }} AlreadyLinkedFailure
+ * @typedef {PreviousYearLinkFailure & { deadline: CalendarDate }} ValueDiffersFailure
+ */
+
+/**
+ * @param {LocatedCellFailure} failure
+ * @returns {failure is DateFailure}
+ */
+const isDateFailure = (failure) =>
+  isYear(failure.expected) && isCalendarDate(failure.actual)
+
+/**
+ * @param {LocatedCellFailure} failure
+ * @returns {failure is EarlierDateFailure}
+ */
+const isEarlierDateFailure = (failure) =>
+  isDateFailure(failure) && isCalendarDate(failure.deadline)
+
+/**
+ * @param {LocatedCellFailure} failure
+ * @returns {failure is PreviousYearLinkFailure}
+ */
+const isPreviousYearLinkFailure = (failure) => isYear(failure.expected)
+
+/**
+ * @param {LocatedCellFailure} failure
+ * @returns {failure is LinkedRowFailure}
+ */
+const isLinkedRowFailure = (failure) =>
+  isPreviousYearLinkFailure(failure) && isRowId(failure.previousYearRowId)
+
+/**
+ * @param {LocatedCellFailure} failure
+ * @returns {failure is MissingDataFailure}
+ */
+const isMissingDataFailure = (failure) =>
+  isLinkedRowFailure(failure) && isCalendarDate(failure.deadline)
+
+/**
+ * @param {LocatedCellFailure} failure
+ * @returns {failure is AlreadyLinkedFailure}
+ */
+const isAlreadyLinkedFailure = (failure) =>
+  isLinkedRowFailure(failure) && isRowId(failure.alreadyLinkedRowId)
+
+/**
+ * @param {LocatedCellFailure} failure
+ * @returns {failure is ValueDiffersFailure}
+ */
+const isValueDiffersFailure = (failure) =>
+  isPreviousYearLinkFailure(failure) && isCalendarDate(failure.deadline)
+
+/**
+ * @param {DateFailure} failure
+ * @returns {string}
+ */
+const laterYearKey = ({ errorCode, location }) =>
+  EXPORTED_TAB_TABLES.has(location.table) ? `${errorCode}_EXPORTED` : errorCode
 
 /** @type {CellProblem} */
-const earlierYearProblem = (
-  { errorCode, expected, actual, deadline },
-  localise
-) => {
-  if (
-    typeof expected !== 'number' ||
-    !isCalendarDate(actual) ||
-    !isCalendarDate(deadline)
-  ) {
-    return undefined
-  }
-  return localise(`summary-log:cellReason.${errorCode}`, {
-    year: expected,
-    loadYear: actual.slice(0, 4),
-    deadline: formatDate(deadline)
-  })
-}
+const laterYearProblem = (failure, localise) =>
+  isDateFailure(failure)
+    ? localise(`summary-log:cellReason.${laterYearKey(failure)}`, {
+        loadYear: yearOf(failure.actual),
+        year: failure.expected
+      })
+    : undefined
+
+/** @type {CellProblem} */
+const earlierYearProblem = (failure, localise) =>
+  isEarlierDateFailure(failure)
+    ? localise(`summary-log:cellReason.${failure.errorCode}`, {
+        deadline: formatDate(failure.deadline),
+        loadYear: yearOf(failure.actual),
+        year: failure.expected
+      })
+    : undefined
 
 /**
  * A Row ID cell can arrive as a number, as Excel stores it.
  * @param {unknown} value
- * @returns {string | undefined}
+ * @returns {RowId | undefined}
  */
 const asRowId = (value) => {
   const rowId = typeof value === 'number' ? String(value) : value
-  return typeof rowId === 'string' &&
-    rowIdSchema.validate(rowId).error === undefined
-    ? rowId
-    : undefined
+  return isRowId(rowId) ? rowId : undefined
 }
 
 /**
@@ -309,63 +349,56 @@ const previousYearRowProblemKey = (errorCode, kind) =>
     : errorCode
 
 /** @type {CellProblem} */
-const previousYearRowNotFoundProblem = (
-  { errorCode, expected, actual },
-  localise
-) => {
-  const previousYearRowId = asRowId(actual)
-  return typeof expected === 'number' && previousYearRowId
-    ? localise(`summary-log:cellReason.${errorCode}`, {
-        previousYearRowId,
-        previousYear: expected
+const previousYearRowNotFoundProblem = (failure, localise) => {
+  const previousYearRowId = asRowId(failure.actual)
+  return isPreviousYearLinkFailure(failure) && previousYearRowId
+    ? localise(`summary-log:cellReason.${failure.errorCode}`, {
+        previousYear: failure.expected,
+        previousYearRowId
       })
     : undefined
 }
 
 /** @type {CellProblem} */
-const previousYearRowProblem = (
-  { errorCode, expected, previousYearRowId },
-  localise,
-  { year, kind }
-) => {
-  const rowId = asRowId(previousYearRowId)
-  return typeof expected === 'number' && rowId
+const previousYearRowProblem = (failure, localise, { kind, year }) =>
+  isLinkedRowFailure(failure)
     ? localise(
-        `summary-log:cellReason.${previousYearRowProblemKey(errorCode, kind)}`,
-        { previousYearRowId: rowId, previousYear: expected, year }
+        `summary-log:cellReason.${previousYearRowProblemKey(failure.errorCode, kind)}`,
+        {
+          previousYear: failure.expected,
+          previousYearRowId: failure.previousYearRowId,
+          year
+        }
       )
     : undefined
-}
 
 /** @type {CellProblem} */
-const previousYearRowAlreadyLinkedProblem = (
-  { errorCode, expected, previousYearRowId, alreadyLinkedRowId },
-  localise,
-  { year }
-) => {
-  const validPreviousYearRowId = asRowId(previousYearRowId)
-  const validAlreadyLinkedRowId = asRowId(alreadyLinkedRowId)
-  return typeof expected === 'number' &&
-    validPreviousYearRowId &&
-    validAlreadyLinkedRowId
-    ? localise(`summary-log:cellReason.${errorCode}`, {
-        previousYearRowId: validPreviousYearRowId,
-        previousYear: expected,
-        alreadyLinkedRowId: validAlreadyLinkedRowId,
+const previousYearRowMissingDataProblem = (failure, localise) =>
+  isMissingDataFailure(failure)
+    ? localise(`summary-log:cellReason.${failure.errorCode}`, {
+        deadline: formatDate(failure.deadline),
+        previousYear: failure.expected,
+        previousYearRowId: failure.previousYearRowId
+      })
+    : undefined
+
+/** @type {CellProblem} */
+const previousYearRowAlreadyLinkedProblem = (failure, localise, { year }) =>
+  isAlreadyLinkedFailure(failure)
+    ? localise(`summary-log:cellReason.${failure.errorCode}`, {
+        alreadyLinkedRowId: failure.alreadyLinkedRowId,
+        previousYear: failure.expected,
+        previousYearRowId: failure.previousYearRowId,
         year
       })
     : undefined
-}
 
 /** @type {CellProblem} */
-const previousYearRowValueDiffersProblem = (
-  { errorCode, expected, deadline },
-  localise
-) =>
-  typeof expected === 'number' && isCalendarDate(deadline)
-    ? localise(`summary-log:cellReason.${errorCode}`, {
-        previousYear: expected,
-        deadline: formatDate(deadline)
+const previousYearRowValueDiffersProblem = (failure, localise) =>
+  isValueDiffersFailure(failure)
+    ? localise(`summary-log:cellReason.${failure.errorCode}`, {
+        deadline: formatDate(failure.deadline),
+        previousYear: failure.expected
       })
     : undefined
 
@@ -380,6 +413,8 @@ export const CELL_PROBLEMS = Object.freeze({
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_NOT_FOUND]: previousYearRowNotFoundProblem,
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_RECEIVED_BY_OSR]: previousYearRowProblem,
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_REPATRIATED]: previousYearRowProblem,
+  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_MISSING_DATA]:
+    previousYearRowMissingDataProblem,
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_VALUE_DIFFERS]:
     previousYearRowValueDiffersProblem,
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_REFUSED]: previousYearRowProblem,
@@ -424,7 +459,10 @@ const buildCellErrorCell = (failure, localise, ledger) => {
   return {
     columnLabel: buildColumnLabel(location.header, localise),
     cellRef: `${location.column}${location.row}`,
-    value: formatValueEntered(location.header, actual, localise),
+    value:
+      errorCode === VALIDATION_CODE.PREVIOUS_YEAR_ROW_MISSING_DATA
+        ? localise('summary-log:cellNoDataEntered')
+        : formatValueEntered(location.header, actual, localise),
     problem: buildProblem(failure, displayCode, localise, ledger)
   }
 }

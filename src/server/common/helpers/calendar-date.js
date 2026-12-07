@@ -10,10 +10,14 @@
  * sorts *after* the bare date for the same day, so an unnormalised value reads
  * as later than it is and silently drops or keeps the wrong records.
  *
- * `toCalendarDate` is the only constructor, so a raw string cannot reach a
- * comparison without being normalised on the way in.
+ * `toCalendarDate` normalises a stored value without checking it, so a raw
+ * string cannot reach a comparison without being normalised on the way in.
+ * `isCalendarDate` checks a value the page cannot trust, such as a validation
+ * failure from the backend.
  * @typedef {Brand<string, 'CalendarDate'>} CalendarDate
  */
+
+const BARE_DATE = /^\d{4}-\d{2}-\d{2}$/
 
 /**
  * The calendar date a stored value names, tolerant of either a bare date or a
@@ -34,6 +38,19 @@ export const toCalendarDate = (value) =>
  * @returns {CalendarDate}
  */
 export const utcCalendarDate = (date) => toCalendarDate(date.toISOString())
+
+/**
+ * Whether the value is a bare date naming a real day.
+ * @param {unknown} value
+ * @returns {value is CalendarDate}
+ */
+export const isCalendarDate = (value) => {
+  if (typeof value !== 'string' || !BARE_DATE.test(value)) {
+    return false
+  }
+  const date = new Date(value)
+  return !Number.isNaN(date.getTime()) && utcCalendarDate(date) === value
+}
 
 /**
  * @param {CalendarDate} date

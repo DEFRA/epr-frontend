@@ -96,6 +96,50 @@ describe(fetchSummaryLogStatus, () => {
     )
   })
 
+  it('should preserve the later-year rows a correction affects', async ({
+    msw
+  }) => {
+    const warnSpy = vi
+      .spyOn(createLogger(), 'warn')
+      .mockImplementation(() => {})
+
+    const affectedLaterYearRows = {
+      year: 2027,
+      count: 1,
+      rows: [
+        {
+          wasteRecordType: 'received',
+          rowId: '1004',
+          link: { rowId: '1000' }
+        }
+      ]
+    }
+
+    msw.use(
+      http.get(
+        `${backendUrl}/organisations/500118/registrations/R26ER5001180041PL/summary-logs/log-789`,
+        () =>
+          HttpResponse.json({
+            status: 'validated',
+            year: 2026,
+            affectedLaterYearRows
+          })
+      )
+    )
+
+    const result = await fetchSummaryLogStatus(keys, summaryLogId, {
+      backendToken
+    })
+
+    expect(result).toHaveProperty(
+      'affectedLaterYearRows',
+      affectedLaterYearRows
+    )
+    expect(warnSpy).not.toHaveBeenCalled()
+
+    warnSpy.mockRestore()
+  })
+
   it.for([
     { kind: 'accredited', accreditationNumber: 'A26ER5001180114PL' },
     { kind: 'registeredOnly' }

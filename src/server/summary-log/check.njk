@@ -27,8 +27,8 @@
       <ul class="govuk-list govuk-list--bullet">
         {% for row in section.rows %}
         <li>
-          {% if row.reasonText %}
-          {{ localise('summary-log:check.loadRowWithReason', { rowId: row.rowId, reason: row.reasonText }) }}
+          {% if row.rowText %}
+          {{ localise('summary-log:check.loadRowWithReason', { rowId: row.rowId, reason: row.rowText }) }}
           {% else %}
           {{ localise('summary-log:check.loadRow', { rowId: row.rowId }) }}
           {% endif %}
