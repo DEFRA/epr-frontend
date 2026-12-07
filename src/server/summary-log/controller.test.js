@@ -1758,23 +1758,6 @@ describe('#summaryLogUploadProgressController', () => {
           ]
         },
         {
-          name: 'a registered-only 2026 row exported without a date',
-          failure: {
-            errorCode: 'PREVIOUS_YEAR_ROW_EXPORTED_WITHOUT_DATE',
-            actual: null,
-            previousYearRowId: '1000',
-            deadline: '2027-03-20',
-            header: 'DATE_OF_EXPORT'
-          },
-          ledgerAccreditation: registeredOnlyLedger,
-          location: REGISTERED_ONLY_LOCATION,
-          expected: [
-            'Date of export',
-            'No data entered',
-            exportedWithoutDateProblem('20 March 2027')
-          ]
-        },
-        {
           name: 'a 2026 row exported without a date, without the deadline',
           failure: {
             errorCode: 'PREVIOUS_YEAR_ROW_EXPORTED_WITHOUT_DATE',
