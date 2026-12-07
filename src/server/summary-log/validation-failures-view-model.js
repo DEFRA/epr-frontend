@@ -418,6 +418,8 @@ export const CELL_PROBLEMS = Object.freeze({
     previousYearRowMissingDataProblem,
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_EXPORTED_WITHOUT_DATE]:
     previousYearRowMissingDataProblem,
+  [VALIDATION_CODE.PREVIOUS_YEAR_ROW_MISSING_REFUSED_OR_STOPPED]:
+    previousYearRowMissingDataProblem,
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_VALUE_DIFFERS]:
     previousYearRowValueDiffersProblem,
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_REFUSED]: previousYearRowProblem,
