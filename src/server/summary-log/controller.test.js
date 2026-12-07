@@ -1767,6 +1767,21 @@ describe('#summaryLogUploadProgressController', () => {
           },
           expected: ['Date of export', 'No data entered', 'Check this value']
         },
+        {
+          name: 'a refusal on a linked 2027 row for a load the 2026 row has as exported',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_MISSING_REFUSED_OR_STOPPED',
+            actual: 'Yes',
+            previousYearRowId: '1000',
+            deadline: '2027-02-27',
+            header: 'WAS_THE_WASTE_REFUSED'
+          },
+          expected: [
+            'Was the waste refused',
+            'Yes',
+            'Waste exported in 2026 must be recorded as refused or stopped in your 2026 summary log. Add it to row 1000 in your 2026 log by 27 February 2027.'
+          ]
+        },
         ...unshowableMissingDataLinks.map(([kind, link]) => ({
           name: `a link to a 2026 row missing data, ${kind}`,
           failure: {
