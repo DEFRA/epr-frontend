@@ -16,6 +16,7 @@ export const paths = Object.freeze({
   regulators: Object.freeze({
     home: '/regulators/home',
     loggedOut: '/regulators/logged-out',
+    notAuthorised: '/regulators/not-authorised',
     marketInsights: '/regulators/market-insights',
     marketInsightsYear: '/regulators/market-insights/{year}',
     marketInsightsChooseYear: '/regulators/market-insights/{year}/choose-year',
