@@ -13,21 +13,20 @@ import {
 } from '#server/auth/plugins/defra-id.js'
 import {
   ENTRA_ID_SIGN_IN_COOKIE,
-  OIDC_ENTRA_ID,
-  SELECT_ACCOUNT_QUERY
+  OIDC_ENTRA_ID
 } from '#server/auth/plugins/entra-id.js'
 import { holdsNoRole } from '#server/auth/roles.js'
+import { notAuthorisedView } from '#server/regulators/not-authorised/controller.js'
 import { paths } from '#server/paths.js'
 import { organisationPath } from '#server/reports/helpers/report-paths.js'
 import { auditSignIn } from '#server/common/helpers/auditing/index.js'
-import { statusCodes } from '#server/common/constants/status-codes.js'
 import { metrics } from '#server/common/helpers/metrics/index.js'
 import { organisationNumberOf } from '#server/common/helpers/organisations/organisation-number-of.js'
 import { getSafeRedirect } from '#utils/get-safe-redirect.js'
 import { randomUUID } from 'node:crypto'
 
 /**
- * @import { ResponseToolkit } from '@hapi/hapi'
+ * @import { ResponseObject, ResponseToolkit } from '@hapi/hapi'
  * @import { HapiRequest, HapiServerRoute } from '#server/common/hapi-types.js'
  * @import { UserSession } from '#server/auth/types/session.js'
  */
@@ -213,10 +212,9 @@ function referrerIfPresentElseDefault(request, defaultPath) {
 
 /**
  * @param {HapiRequest} request
- * @param {ResponseToolkit} h
  * @param {UserSession} session
  */
-const refuseSignIn = async (request, h, session) => {
+const recordRefusedSignIn = async (request, session) => {
   await metrics.signIn.failure(OIDC_ENTRA_ID)
 
   request.logger.info({
@@ -226,13 +224,6 @@ const refuseSignIn = async (request, h, session) => {
       reference: hashUserId(session.profile.id)
     }
   })
-
-  return h
-    .view('regulators/not-authorised', {
-      pageTitle: request.t('regulators:notAuthorised:pageTitle'),
-      signInUrl: `${request.localiseUrl(paths.auth.entraId.login)}?${SELECT_ACCOUNT_QUERY}`
-    })
-    .code(statusCodes.forbidden)
 }
 
 /**
@@ -293,13 +284,21 @@ const completeEntraIdSignIn = async (request, h) => {
  * @param {HapiRequest} request
  * @param {ResponseToolkit} h
  * @param {UserSession} session
- * @param {() => string} landingUrl - read only once the sign in succeeds, as reading the referrer consumes it
+ * @param {object} outcomes
+ * @param {() => string} outcomes.landingUrl - read only once the sign in succeeds, as reading the referrer consumes it
+ * @param {() => ResponseObject} outcomes.refusal - the response to a regulator holding no role
  */
-const startRegulatorSession = async (request, h, session, landingUrl) => {
+const startRegulatorSession = async (
+  request,
+  h,
+  session,
+  { landingUrl, refusal }
+) => {
   await applyBackendIdentity(session)
 
   if (holdsNoRole(session)) {
-    return refuseSignIn(request, h, session)
+    await recordRefusedSignIn(request, session)
+    return refusal()
   }
 
   const sessionId = randomUUID()
@@ -341,12 +340,14 @@ const entraIdCallbackController = {
     }
 
     if (request.auth.isAuthenticated) {
-      return startRegulatorSession(request, h, request.auth.credentials, () =>
-        referrerIfPresentElseDefault(
-          request,
-          request.localiseUrl(paths.regulators.home)
-        )
-      )
+      return startRegulatorSession(request, h, request.auth.credentials, {
+        landingUrl: () =>
+          referrerIfPresentElseDefault(
+            request,
+            request.localiseUrl(paths.regulators.home)
+          ),
+        refusal: () => notAuthorisedView(request, h)
+      })
     }
 
     return h.redirect(referrerIfPresentElseDefault(request, '/'))
@@ -380,12 +381,12 @@ const entraIdFormPostCallbackController = {
       return h.redirect(paths.regulators.start)
     }
 
-    return startRegulatorSession(
-      request,
-      h,
-      session,
-      () => paths.regulators.home
-    )
+    // A page rendered into this cross-site post would miss the cookie consent
+    // and CSRF cookies, so a refused regulator is redirected to it instead
+    return startRegulatorSession(request, h, session, {
+      landingUrl: () => paths.regulators.home,
+      refusal: () => h.redirect(paths.regulators.notAuthorised)
+    })
   }
 }
 

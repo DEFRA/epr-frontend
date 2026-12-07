@@ -12,6 +12,12 @@ import {
   identityHandler
 } from '#server/common/test-helpers/identity-helper.js'
 import { SIGN_IN_PROVIDER_COOKIE } from '#server/auth/helpers/sign-in-provider.js'
+import { ANALYTICS_CONSENT_COOKIE } from '#server/common/analytics/consent.js'
+import {
+  switchAnalyticsOff,
+  switchAnalyticsOn
+} from '#server/common/test-helpers/analytics-helper.js'
+import { chooseAnalytics } from '#server/common/test-helpers/consent-helper.js'
 import {
   OIDC_ENTRA_ID,
   SELECT_ACCOUNT_QUERY
@@ -279,15 +285,43 @@ describe('/auth/callback/entra - POST integration', async () => {
       msw.use(identityHandler(IDENTITIES.unrecognised))
     })
 
-    it('refuses the sign in with the not-authorised page', async ({
+    /**
+     * Signs in, then follows the redirect as the browser would.
+     * @param {HapiServer} server
+     * @param {SetupServer} msw
+     */
+    const notAuthorisedPageAfterSignIn = async (server, msw) => {
+      const jar = {}
+      const response = await performSignInFlow(server, msw, regulatorToken, jar)
+
+      return server.inject({
+        method: 'GET',
+        url: /** @type {string} */ (response.headers['location']),
+        headers: { cookie: jar.cookie }
+      })
+    }
+
+    // A page rendered into Entra ID's cross-site post would miss the cookie
+    // consent and CSRF cookies, so the post redirects to it instead
+    it('redirects the refused regulator to the not-authorised page', async ({
       server,
       msw
     }) => {
       const response = await performSignInFlow(server, msw, regulatorToken)
 
-      expect(response.statusCode).toBe(statusCodes.forbidden)
+      expect(response.statusCode).toBe(statusCodes.found)
+      expect(response.headers['location']).toBe('/regulators/not-authorised')
+    })
 
-      const $ = load(asHtml(response.result))
+    it('tells the refused regulator they have no access', async ({
+      server,
+      msw
+    }) => {
+      const page = await notAuthorisedPageAfterSignIn(server, msw)
+
+      expect(page.statusCode).toBe(statusCodes.forbidden)
+
+      const $ = load(asHtml(page.result))
       expect($('h1').text().trim()).toBe(
         'You do not have access to this service'
       )
@@ -300,9 +334,26 @@ describe('/auth/callback/entra - POST integration', async () => {
       server,
       msw
     }) => {
-      const response = await performSignInFlow(server, msw, regulatorToken)
+      const page = await notAuthorisedPageAfterSignIn(server, msw)
 
-      expect(asHtml(response.result)).not.toMatch(/entra/i)
+      expect(asHtml(page.result)).not.toMatch(/entra/i)
+    })
+
+    describe('with analytics on', () => {
+      beforeAll(switchAnalyticsOn)
+
+      afterAll(switchAnalyticsOff)
+
+      it('lets the refused regulator answer the cookie banner on the not-authorised page', async ({
+        server
+      }) => {
+        const cookie = await chooseAnalytics(server, {
+          analytics: 'accepted',
+          returnUrl: '/regulators/not-authorised'
+        })
+
+        expect(cookie).toContain(`${ANALYTICS_CONSENT_COOKIE}=`)
+      })
     })
 
     it('creates no session', async ({ server, msw }) => {
@@ -328,9 +379,9 @@ describe('/auth/callback/entra - POST integration', async () => {
       server,
       msw
     }) => {
-      const response = await performSignInFlow(server, msw, regulatorToken)
+      const page = await notAuthorisedPageAfterSignIn(server, msw)
 
-      const $ = load(asHtml(response.result))
+      const $ = load(asHtml(page.result))
       const href = $('[data-testid="sign-in-link"]').attr('href')
 
       expect(href).toBe(`/regulators/login?${SELECT_ACCOUNT_QUERY}`)

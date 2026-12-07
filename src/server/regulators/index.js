@@ -11,6 +11,7 @@ import { redirectToYearController } from './market-insights/redirect-to-year-con
 import { reprocessorExporterFiguresController } from './market-insights/reprocessor-exporter-figures/controller.js'
 import { controller as marketInsightsWasteBalanceController } from './market-insights/waste-balance/controller.js'
 import { marketInsightsWorkbookController } from './market-insights/workbook-controller.js'
+import { controller as notAuthorisedController } from './not-authorised/controller.js'
 import { controller } from './organisations/controller.js'
 import { controller as startController } from './start/controller.js'
 
@@ -60,6 +61,14 @@ export const regulators = {
           ...startController,
           method: 'GET',
           path: paths.regulators.start,
+          options: {
+            auth: { mode: 'try' }
+          }
+        },
+        {
+          ...notAuthorisedController,
+          method: 'GET',
+          path: paths.regulators.notAuthorised,
           options: {
             auth: { mode: 'try' }
           }
