@@ -29,6 +29,7 @@ import organisationData from '#fixtures/organisation/organisationData.json' with
 import { fetchPrnListDetails } from './helpers/fetch-prn-list-details.js'
 
 /**
+ * @import { TonnageBand } from '#domain/organisations/model.js'
  * @import { PrnListDetails } from './helpers/fetch-prn-list-details.js'
  */
 
@@ -295,6 +296,107 @@ describe('the regulator PRNs detailed view', () => {
     const { body } = await visit(server, regulator)
 
     expect(body).toContain(`${path}/note-accepted/view`)
+  })
+
+  describe('the tonnage summary', () => {
+    /**
+     * @param {string} body
+     * @returns {string[][]}
+     */
+    const summaryOf = (body) =>
+      [
+        ...documentOf(body).querySelectorAll(
+          '[data-testid="tonnage-summary"] .govuk-summary-list__row'
+        )
+      ].map((row) => [
+        row.querySelector('dt')?.textContent?.trim() ?? '',
+        row.querySelector('dd')?.textContent?.trim() ?? ''
+      ])
+
+    /**
+     * @param {TonnageBand} tonnageBand
+     */
+    const withNotesInBand = (tonnageBand) => ({
+      ...details,
+      accreditation: {
+        ...details.accreditation,
+        prnIssuance: { tonnageBand }
+      },
+      packagingRecyclingNotes: [
+        aNote({ status: 'awaiting_authorisation', tonnage: 10 }),
+        aNote({ status: 'awaiting_cancellation', tonnage: 20 }),
+        aNote({ status: 'awaiting_acceptance', tonnage: 30 }),
+        aNote({ status: 'accepted', tonnage: 40 }),
+        aNote({ status: 'cancelled', tonnage: 50 }),
+        aNote({ status: 'draft', tonnage: 60 }),
+        aNote({ status: 'discarded', tonnage: 70 })
+      ]
+    })
+
+    it('counts issued notes and those awaiting cancellation as issued, and adds what awaits authorisation', async ({
+      server
+    }) => {
+      vi.mocked(fetchPrnListDetails).mockResolvedValue(
+        withNotesInBand('up_to_500')
+      )
+
+      const { body } = await visit(server, regulator)
+
+      expect(summaryOf(body)).toStrictEqual([
+        ['Current tonnage band', 'Up to 500 tonnes'],
+        ['Tonnage issued subtotal', '90'],
+        ['Awaiting authorisation', '10'],
+        ['Potential issued total', '100 (Remaining: 400)']
+      ])
+    })
+
+    it('shows how far a band has been overshot', async ({ server }) => {
+      vi.mocked(fetchPrnListDetails).mockResolvedValue({
+        ...withNotesInBand('up_to_500'),
+        packagingRecyclingNotes: [aNote({ status: 'accepted', tonnage: 520 })]
+      })
+
+      const { body } = await visit(server, regulator)
+
+      expect(summaryOf(body).at(3)).toStrictEqual([
+        'Potential issued total',
+        '520 (Remaining: -20)'
+      ])
+    })
+
+    it('shows no remaining tonnage for the band without a limit', async ({
+      server
+    }) => {
+      vi.mocked(fetchPrnListDetails).mockResolvedValue(
+        withNotesInBand('over_10000')
+      )
+
+      const { body } = await visit(server, regulator)
+
+      expect(summaryOf(body)).toStrictEqual([
+        ['Current tonnage band', 'Over 10,000 tonnes'],
+        ['Tonnage issued subtotal', '90'],
+        ['Awaiting authorisation', '10'],
+        ['Potential issued total', '100']
+      ])
+    })
+
+    it('shows zeros where the accreditation has issued nothing', async ({
+      server
+    }) => {
+      vi.mocked(fetchPrnListDetails).mockResolvedValue({
+        ...details,
+        packagingRecyclingNotes: []
+      })
+
+      const { body } = await visit(server, regulator)
+
+      expect(summaryOf(body).slice(1)).toStrictEqual([
+        ['Tonnage issued subtotal', '0'],
+        ['Awaiting authorisation', '0'],
+        ['Potential issued total', '0 (Remaining: 500)']
+      ])
+    })
   })
 
   it('offers none of the operator furniture', async ({ server }) => {

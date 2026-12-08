@@ -235,6 +235,7 @@ describe('who an accreditation renders for', () => {
   const accreditationPath = `/organisations/500118/registrations/${registrationNumber}/accreditations/2026`
   const accreditation = {
     accreditationNumber,
+    prnIssuance: { tonnageBand: 'up_to_500' },
     status: {
       current: 'approved',
       timeline: [{ status: 'approved', at: '2026-01-01T09:00:00.000Z' }]

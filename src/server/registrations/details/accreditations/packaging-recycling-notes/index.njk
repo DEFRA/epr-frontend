@@ -1,5 +1,7 @@
 {% extends 'layouts/page.njk' %}
 
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+
 {% block content %}
   <div class="govuk-grid-row">
     <div class="govuk-grid-column-full">
@@ -9,6 +11,16 @@
           <span class="govuk-caption-m govuk-!-margin-bottom-4">{{ caption }}</span>
           {{ heading }}
         </h1>
+
+        {% set tonnageSummaryListRows = [] %}
+        {% for row in tonnageSummaryRows %}
+          {% set tonnageSummaryListRows = tonnageSummaryListRows.concat([{ key: { text: row.key }, value: { text: row.value } }]) %}
+        {% endfor %}
+
+        {{ govukSummaryList({
+          attributes: { "data-testid": "tonnage-summary" },
+          rows: tonnageSummaryListRows
+        }) }}
 
         {% include "partials/prns/note-tables.njk" %}
 

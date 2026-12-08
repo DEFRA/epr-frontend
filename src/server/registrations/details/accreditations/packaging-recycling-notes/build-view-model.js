@@ -1,6 +1,8 @@
+import { TONNAGE_BAND_LIMIT } from '#domain/organisations/model.js'
 import { getNoteTypeDisplayNames } from '#server/common/helpers/prns/registration-helpers.js'
 import { isYearOpen } from '#server/prns/helpers/closed-year.js'
 import { toNoteRows } from '#server/prns/helpers/note-rows.js'
+import { toPrnGroups } from '#server/prns/helpers/prn-groups.js'
 import { buildListViewData } from '#server/prns/list-view-data.js'
 import {
   accreditationPath,
@@ -9,15 +11,67 @@ import {
 } from '#server/reports/helpers/report-paths.js'
 
 import { toAccreditationChildPage } from '../../helpers/accreditation-child-page.js'
+import { toTonnageBandRow } from '../helpers/tonnage-band-row.js'
 
 /**
  * @import { Accreditation, OrganisationView, RegistrationView } from '#server/common/helpers/organisations/organisation-view.js'
  * @import { HapiRequest } from '#server/common/hapi-types.js'
  * @import { PackagingRecyclingNote } from '#server/prns/helpers/prn-resource.js'
  * @import { AccreditationKeys } from '#server/reports/helpers/report-paths.js'
+ * @import { Localise } from '../../helpers/types.js'
  */
 
 const KEY = 'registrations:details:accreditation:prns'
+
+/**
+ * @param {PackagingRecyclingNote[]} notes
+ * @returns {number}
+ */
+const totalTonnage = (notes) =>
+  notes.reduce((sum, note) => sum + note.tonnage, 0)
+
+/**
+ * The band, and the tonnage counted against it. A note awaiting cancellation
+ * still counts as issued until the cancellation is authorised.
+ * @param {{
+ *   accreditation: Accreditation,
+ *   localise: Localise,
+ *   notes: PackagingRecyclingNote[]
+ * }} params
+ * @returns {Array<{ key: string, value: string }>}
+ */
+const toTonnageSummaryRows = ({ accreditation, localise, notes }) => {
+  const groups = toPrnGroups(notes)
+  const issued = totalTonnage([
+    ...groups.issued,
+    ...groups.awaitingCancellation
+  ])
+  const awaiting = totalTonnage(groups.awaitingAuthorisation)
+  const total = issued + awaiting
+  const limit = TONNAGE_BAND_LIMIT[accreditation.prnIssuance.tonnageBand]
+
+  return [
+    toTonnageBandRow({ accreditation, localise }),
+    {
+      key: localise(`${KEY}:tonnageSummary:issuedSubtotal`),
+      value: String(issued)
+    },
+    {
+      key: localise(`${KEY}:tonnageSummary:awaitingAuthorisation`),
+      value: String(awaiting)
+    },
+    {
+      key: localise(`${KEY}:tonnageSummary:potentialTotal`),
+      value:
+        limit === null
+          ? String(total)
+          : localise(`${KEY}:tonnageSummary:potentialTotalWithRemaining`, {
+              total: String(total),
+              remaining: String(limit - total)
+            })
+    }
+  ]
+}
 
 /**
  * An accreditation's notes, read-only.
@@ -79,6 +133,11 @@ export const buildViewModel = ({
     // notes, so a regulator gets their own. Everything else is shared.
     cancelHint: null,
     noPrnsCreatedText: localise(`${KEY}:none`, { noteTypePlural }),
-    noCancelledText: localise(`${KEY}:noneCancelled`, { noteTypePlural })
+    noCancelledText: localise(`${KEY}:noneCancelled`, { noteTypePlural }),
+    tonnageSummaryRows: toTonnageSummaryRows({
+      accreditation,
+      localise,
+      notes: packagingRecyclingNotes
+    })
   }
 }
