@@ -8,6 +8,7 @@ import { it } from '#vite/fixtures/server.js'
 import {
   getByRole,
   getByText,
+  queryAllByRole,
   queryByRole,
   queryByTestId,
   queryByText
@@ -1131,6 +1132,19 @@ describe('registration and accreditation box', () => {
   const configuredShowFrom = config.get('manageLink.showFrom')
   const nextYearsApplyLink = `apply for ${thisYear + 1} accreditation`
   const nextYearsApplyHref = `https://ws2.example/operator-accreditation/${organisationId}/${registrationId}/glass/${thisYear + 1}`
+  const manageLink = 'Manage your registration and accreditation'
+  const notYetAvailable =
+    'Registration and accreditation management is not yet available.'
+
+  /**
+   * @param {InstanceType<DOMWindow['HTMLElement']>} body
+   */
+  const box = (body) =>
+    /** @type {InstanceType<DOMWindow['HTMLElement']>} */ (
+      getByRole(body, 'heading', {
+        name: 'Registration and accreditation'
+      }).closest('.govuk-summary-card')
+    )
 
   /**
    * @param {string} ukDateTime
@@ -1168,5 +1182,250 @@ describe('registration and accreditation box', () => {
         expect(hrefOf(body, nextYearsApplyLink)).toBe(nextYearsApplyHref)
       }
     )
+
+    it('should not offer the manage link on the accredited page', async ({
+      server,
+      msw
+    }) => {
+      itIsNow(`${year}-06-15T12:00:00Z`)
+      backendHolds(msw)
+
+      const { body } = await visit(server)
+
+      expect(queryByRole(body, 'link', { name: manageLink })).toBeNull()
+    })
+
+    it('should say management is not yet available on the registered-only page', async ({
+      server,
+      msw
+    }) => {
+      itIsNow(`${year}-06-15T12:00:00Z`)
+      backendHolds(msw, { registration: registeredOnly })
+
+      const { body } = await visit(server, { url: registeredOnlyPath })
+
+      expect(queryByRole(body, 'link', { name: manageLink })).toBeNull()
+      expect(box(body).textContent).toContain(notYetAvailable)
+    })
+  })
+
+  describe('from the switch-over', () => {
+    beforeEach(() => {
+      config.set('manageLink.showFrom', `${year}-01-01T00:00`)
+      itIsNow(`${year}-06-15T12:00:00Z`)
+    })
+
+    it('should offer the manage link on the accredited page instead of the apply link', async ({
+      server,
+      msw
+    }) => {
+      backendHolds(msw)
+
+      const { body } = await visit(server)
+
+      expect(getByRole(box(body), 'link', { name: manageLink })).toBeDefined()
+      expect(queryByRole(body, 'link', { name: nextYearsApplyLink })).toBeNull()
+    })
+
+    it('should offer the manage link on the registered-only page instead of the not-yet-available text', async ({
+      server,
+      msw
+    }) => {
+      backendHolds(msw, { registration: registeredOnly })
+
+      const { body } = await visit(server, { url: registeredOnlyPath })
+
+      expect(getByRole(box(body), 'link', { name: manageLink })).toBeDefined()
+      expect(box(body).textContent).not.toContain(notYetAvailable)
+    })
+
+    it('should leave contact your regulator as the only other link in the box', async ({
+      server,
+      msw
+    }) => {
+      backendHolds(msw)
+
+      const { body } = await visit(server)
+
+      expect(
+        queryAllByRole(box(body), 'link').map((link) => link.textContent)
+      ).toStrictEqual([manageLink, 'contact your regulator'])
+    })
+
+    it('should link to /manage/{organisation-number}/{registration-number}/{material} on the ws2 base url', async ({
+      server,
+      msw
+    }) => {
+      backendHolds(msw)
+
+      const { body } = await visit(server)
+
+      expect(hrefOf(body, manageLink)).toBe(
+        `https://ws2.example/manage/500118/${registrationNumber}/glass_re_melt`
+      )
+    })
+
+    it.for([
+      { material: 'aluminium', urlMaterial: 'aluminium' },
+      { material: 'fibre', urlMaterial: 'fibre' },
+      { material: 'glass_re_melt', urlMaterial: 'glass_re_melt' },
+      { material: 'glass_other', urlMaterial: 'glass_other' },
+      { material: 'paper', urlMaterial: 'paper' },
+      { material: 'plastic', urlMaterial: 'plastic' },
+      { material: 'steel', urlMaterial: 'steel' },
+      { material: 'wood', urlMaterial: 'wood' }
+    ])(
+      'should pass $material through to the link as $urlMaterial',
+      async ({ material, urlMaterial }, { server, msw }) => {
+        backendHolds(msw, { registration: { ...reprocessor, material } })
+
+        const { body } = await visit(server)
+
+        expect(hrefOf(body, manageLink)).toBe(
+          `https://ws2.example/manage/500118/${registrationNumber}/${urlMaterial}`
+        )
+      }
+    )
+
+    it.for(['cancelled', 'suspended'])(
+      'should still offer the manage link when the accreditation is %s but the registration is approved',
+      async (status, { server, msw }) => {
+        backendHolds(msw, {
+          registration: {
+            ...reprocessor,
+            accreditations: {
+              [year]: accreditationWith(status, ['approved', status])
+            }
+          }
+        })
+
+        const { body } = await visit(server)
+
+        expect(getByRole(box(body), 'link', { name: manageLink })).toBeDefined()
+      }
+    )
+
+    it.for([
+      { page: 'previous year', now: `${thisYear + 1}-06-15T12:00:00Z` },
+      { page: 'current year', now: `${year}-06-15T12:00:00Z` },
+      { page: 'next year', now: `${thisYear - 1}-06-15T12:00:00Z` }
+    ])(
+      'should offer the manage link on the $page page',
+      async ({ now }, { server, msw }) => {
+        config.set('manageLink.showFrom', `${thisYear - 1}-01-01T00:00`)
+        itIsNow(now)
+        backendHolds(msw)
+
+        const { body } = await visit(server)
+
+        expect(getByRole(box(body), 'link', { name: manageLink })).toBeDefined()
+      }
+    )
+
+    it.for([
+      {
+        when: 'for a registration that is not approved',
+        registration: {
+          ...registeredOnly,
+          status: {
+            current: 'cancelled',
+            timeline: [
+              { status: 'cancelled', at: `${year}-01-01T09:00:00.000Z` }
+            ]
+          }
+        },
+        auth: operator,
+        baseUrl: 'https://ws2.example'
+      },
+      {
+        when: 'to a session holding no write scope',
+        registration: reprocessor,
+        auth: buildMockAuth({
+          linkedOrganisationId: organisationId,
+          scope: []
+        }),
+        baseUrl: 'https://ws2.example'
+      },
+      {
+        when: 'where no ws2 base url is configured',
+        registration: reprocessor,
+        auth: operator,
+        baseUrl: ''
+      }
+    ])(
+      'should not offer the manage link $when',
+      async ({ registration, auth, baseUrl }, { server, msw }) => {
+        config.set('reapplyAccreditation.baseUrl', baseUrl)
+        backendHolds(msw, { registration })
+        const url =
+          registration === reprocessor ? accreditationPath : registeredOnlyPath
+
+        const { statusCode, body } = await visit(server, { url, auth })
+
+        expect(statusCode).toBe(statusCodes.ok)
+        expect(queryByRole(body, 'link', { name: manageLink })).toBeNull()
+      }
+    )
+  })
+
+  describe('at the switch-over boundary', () => {
+    beforeEach(() => {
+      config.set('manageLink.showFrom', `${thisYear + 1}-01-01T00:00`)
+    })
+
+    const pages = [
+      { page: 'accredited', url: accreditationPath, registration: reprocessor },
+      {
+        page: 'registered-only',
+        url: registeredOnlyPath,
+        registration: registeredOnly
+      }
+    ]
+
+    it.for(pages)(
+      'should show the $page page as before at 23:59 on 31 december uk time',
+      async ({ url, registration }, { server, msw }) => {
+        itIsNow(`${year}-12-31T23:59:00Z`)
+        backendHolds(msw, { registration })
+
+        const { body } = await visit(server, { url })
+
+        expect(queryByRole(body, 'link', { name: manageLink })).toBeNull()
+      }
+    )
+
+    it.for(pages)(
+      'should offer the manage link on the $page page at 00:00 on 1 january uk time',
+      async ({ url, registration }, { server, msw }) => {
+        itIsNow(`${thisYear + 1}-01-01T00:00:00Z`)
+        backendHolds(msw, { registration })
+
+        const { body } = await visit(server, { url })
+
+        expect(getByRole(box(body), 'link', { name: manageLink })).toBeDefined()
+      }
+    )
+
+    it('should switch over at the configured time of day, e.g. the apply link at 09:04 and the manage link at 09:05 for a 09:05 switch-over', async ({
+      server,
+      msw
+    }) => {
+      config.set('manageLink.showFrom', `${year}-07-01T09:05`)
+      backendHolds(msw)
+
+      itIsNow(`${year}-07-01T08:04:00Z`)
+      const before = await visit(server)
+      itIsNow(`${year}-07-01T08:05:00Z`)
+      const after = await visit(server)
+
+      expect(hrefOf(before.body, nextYearsApplyLink)).toBe(nextYearsApplyHref)
+      expect(queryByRole(before.body, 'link', { name: manageLink })).toBeNull()
+      expect(
+        getByRole(box(after.body), 'link', { name: manageLink })
+      ).toBeDefined()
+      expect(
+        queryByRole(after.body, 'link', { name: nextYearsApplyLink })
+      ).toBeNull()
+    })
   })
 })

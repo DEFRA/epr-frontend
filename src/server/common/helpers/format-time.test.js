@@ -38,23 +38,37 @@ describe(formatTime, () => {
 
 describe(formatUkDateTime, () => {
   it('resolves a BST instant to the UK offset (UTC+1)', () => {
-    expect(formatUkDateTime('2026-09-01T08:30:00.000Z')).toBe('09-01T09:30')
+    expect(formatUkDateTime('2026-09-01T08:30:00.000Z')).toBe(
+      '2026-09-01T09:30'
+    )
   })
 
   it('resolves a GMT instant with no offset', () => {
-    expect(formatUkDateTime('2026-12-31T23:59:00.000Z')).toBe('12-31T23:59')
+    expect(formatUkDateTime('2026-12-31T23:59:00.000Z')).toBe(
+      '2026-12-31T23:59'
+    )
   })
 
   it('crosses into the next UK day when UTC has not yet reached it (BST)', () => {
-    expect(formatUkDateTime('2026-08-31T23:59:00.000Z')).toBe('09-01T00:59')
+    expect(formatUkDateTime('2026-08-31T23:59:00.000Z')).toBe(
+      '2026-09-01T00:59'
+    )
+  })
+
+  it('crosses into the next UK year at midnight GMT', () => {
+    expect(formatUkDateTime('2027-01-01T00:00:00.000Z')).toBe(
+      '2027-01-01T00:00'
+    )
   })
 
   it('accepts Date, epoch-ms and offset ISO string inputs equally', () => {
     const date = new Date('2026-09-01T08:30:00.000Z')
 
-    expect(formatUkDateTime(date)).toBe('09-01T09:30')
-    expect(formatUkDateTime(date.getTime())).toBe('09-01T09:30')
-    expect(formatUkDateTime('2026-09-01T14:00:00+05:30')).toBe('09-01T09:30')
+    expect(formatUkDateTime(date)).toBe('2026-09-01T09:30')
+    expect(formatUkDateTime(date.getTime())).toBe('2026-09-01T09:30')
+    expect(formatUkDateTime('2026-09-01T14:00:00+05:30')).toBe(
+      '2026-09-01T09:30'
+    )
   })
 
   it.each([null, undefined, '', 'not a date'])(

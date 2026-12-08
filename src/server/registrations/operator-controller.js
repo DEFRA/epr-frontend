@@ -12,6 +12,10 @@ import {
   defaultMaterialsHomepagePath,
   materialsHomepage
 } from '#server/common/helpers/organisations/registration-in-view.js'
+import {
+  buildManageLink,
+  hasSwitchedOver
+} from '#server/common/helpers/manage-link/build-manage-link.js'
 import { getNoteTypeDisplayNames } from '#server/common/helpers/prns/registration-helpers.js'
 import { buildReapplyAccreditation } from '#server/common/helpers/reapply-accreditation/build-reapply-accreditation.js'
 import { redirectPreservingMethod } from '#server/common/helpers/redirect-preserving-method.js'
@@ -37,6 +41,7 @@ import capitalize from 'lodash-es/capitalize.js'
  * @import { HapiRequest, HapiServerRoute } from '#server/common/hapi-types.js'
  * @import { Year } from '#server/common/helpers/year.js'
  * @import { Accreditation, RegistrationView } from '#server/common/helpers/organisations/organisation-view.js'
+ * @import { ManageLink } from '#server/common/helpers/manage-link/build-manage-link.js'
  * @import { ReapplyLink } from '#server/common/helpers/reapply-accreditation/build-reapply-accreditation.js'
  * @import { DecemberBalanceBreakdown } from '#server/common/helpers/waste-balance/december-balance.js'
  * @import { WasteBalance } from '#server/common/helpers/waste-balance/types.js'
@@ -70,6 +75,7 @@ const VIEW = 'registrations/index'
  *   hasSiteName: boolean;
  *   heading: string;
  *   isExporter: boolean;
+ *   manageLink: ManageLink | null;
  *   pageTitle: string;
  *   prns: { description: string; link: Link; manageLink: Link; title: string } | null;
  *   reapplyAccreditation: ReapplyLink | null;
@@ -186,6 +192,25 @@ const toPrns = (request, { noteType, noteTypePlural }, notesPath) => {
 }
 
 /**
+ * The manage link for this registration, once the switch-over has passed.
+ * @param {{ keys: RegistrationKeys, registration: RegistrationView, switchedOver: boolean }} params
+ * @returns {ManageLink | null}
+ */
+const toManageLink = ({ keys, registration, switchedOver }) =>
+  switchedOver
+    ? buildManageLink({
+        baseUrl: config.get('reapplyAccreditation.baseUrl'),
+        organisationNumber: keys.organisationNumber,
+        registrationNumber: keys.registrationNumber,
+        material: registration.material,
+        registrationStatus: registration.status.current
+      })
+    : null
+
+const manageLinkHasSwitchedOver = () =>
+  hasSwitchedOver(new Date(), config.get('manageLink.showFrom'))
+
+/**
  * The page's registration content, the same with or without an accreditation.
  * @param {{
  *   request: HapiRequest,
@@ -194,7 +219,7 @@ const toPrns = (request, { noteType, noteTypePlural }, notesPath) => {
  *   year: Year,
  *   homepagePath: string
  * }} params
- * @returns {Omit<RegistrationViewModel, 'accreditation' | 'prns' | 'reapplyAccreditation'>}
+ * @returns {Omit<RegistrationViewModel, 'accreditation' | 'manageLink' | 'prns' | 'reapplyAccreditation'>}
  */
 const buildRegistrationViewModel = ({
   request,
@@ -250,6 +275,7 @@ const buildRegistrationViewModel = ({
  *   accreditation: Accreditation,
  *   wasteBalance: WasteBalance | null,
  *   showsDecember: boolean,
+ *   manageLink: ManageLink | null,
  *   reapplyAccreditation: ReapplyLink | null
  * }} params
  * @returns {RegistrationViewModel}
@@ -262,6 +288,7 @@ const buildViewModel = ({
   accreditation,
   wasteBalance,
   showsDecember,
+  manageLink,
   reapplyAccreditation
 }) => {
   const { noteType, noteTypePlural } = getNoteTypeDisplayNames(registration)
@@ -278,6 +305,7 @@ const buildViewModel = ({
         : registeredOnlyPath({ ...keys, year })
     }),
     accreditation: toAccreditationTag(accreditation),
+    manageLink,
     prns: toPrns(
       request,
       { noteType, noteTypePlural },
@@ -298,7 +326,8 @@ const buildViewModel = ({
  *   request: HapiRequest,
  *   keys: RegistrationKeys,
  *   registration: RegistrationView,
- *   year: Year
+ *   year: Year,
+ *   manageLink: ManageLink | null
  * }} params
  * @returns {RegistrationViewModel}
  */
@@ -306,7 +335,8 @@ const buildRegisteredOnlyViewModel = ({
   request,
   keys,
   registration,
-  year
+  year,
+  manageLink
 }) => ({
   ...buildRegistrationViewModel({
     request,
@@ -316,6 +346,7 @@ const buildRegisteredOnlyViewModel = ({
     homepagePath: registeredOnlyPath({ ...keys, year })
   }),
   accreditation: { exists: false },
+  manageLink,
   prns: null,
   reapplyAccreditation: null
 })
@@ -381,7 +412,17 @@ export const registeredOnlyYearController = {
 
     return h.view(
       VIEW,
-      buildRegisteredOnlyViewModel({ request, keys, registration, year })
+      buildRegisteredOnlyViewModel({
+        request,
+        keys,
+        registration,
+        year,
+        manageLink: toManageLink({
+          keys,
+          registration,
+          switchedOver: manageLinkHasSwitchedOver()
+        })
+      })
     )
   }
 }
@@ -419,16 +460,20 @@ export const controller = {
       showsDecemberBalance({ keys, backendToken, logger: request.logger })
     ])
 
+    // One reading of the clock, so the page offers one link or the other.
+    const switchedOver = manageLinkHasSwitchedOver()
     // The ids stay until the registration service accepts numbers.
-    const reapplyAccreditation = buildReapplyAccreditation({
-      now: new Date(),
-      baseUrl: config.get('reapplyAccreditation.baseUrl'),
-      organisationId: ids.organisationId,
-      registrationId: ids.registrationId,
-      material: ids.material,
-      registrationStatus: registration.status.current,
-      year
-    })
+    const reapplyAccreditation = switchedOver
+      ? null
+      : buildReapplyAccreditation({
+          now: new Date(),
+          baseUrl: config.get('reapplyAccreditation.baseUrl'),
+          organisationId: ids.organisationId,
+          registrationId: ids.registrationId,
+          material: ids.material,
+          registrationStatus: registration.status.current,
+          year
+        })
 
     return h.view(
       VIEW,
@@ -440,6 +485,7 @@ export const controller = {
         accreditation,
         wasteBalance,
         showsDecember,
+        manageLink: toManageLink({ keys, registration, switchedOver }),
         reapplyAccreditation
       })
     )

@@ -28,6 +28,7 @@ export function formatTime(isoString) {
 const ukDateTimeParts = new Intl.DateTimeFormat('en-GB', {
   timeZone: UK_TIME_ZONE,
   hour12: false,
+  year: 'numeric',
   month: '2-digit',
   day: '2-digit',
   hour: '2-digit',
@@ -35,11 +36,11 @@ const ukDateTimeParts = new Intl.DateTimeFormat('en-GB', {
 })
 
 /**
- * Format a moment as a UK local `MM-DDTHH:mm` stamp - zero-padded and
+ * Format a moment as a UK local `YYYY-MM-DDTHH:mm` stamp - zero-padded and
  * machine-comparable, not for display (use formatDate/formatTime for that).
  * `date` must be unambiguous (Date, epoch ms, or an ISO string with a
  * zone/offset) - a zoneless ISO string is parsed in the runtime's zone first.
- * e.g. "2026-09-01T08:30:00Z" (BST) → "09-01T09:30"
+ * e.g. "2026-09-01T08:30:00Z" (BST) → "2026-09-01T09:30"
  * @param {Date | string | number | null | undefined} date
  * @returns {string} empty string when `date` is not a valid date
  */
@@ -59,5 +60,5 @@ export function formatUkDateTime(date) {
     .formatToParts(asDate)
     .reduce((acc, { type, value }) => ({ ...acc, [type]: value }), {})
 
-  return `${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`
 }
