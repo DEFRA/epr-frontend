@@ -4,7 +4,10 @@ import {
 } from '#server/common/constants/validation-codes.js'
 import { VALIDATION_CODE } from '#server/common/enums/validation.js'
 import { isCalendarDate } from '#server/common/helpers/calendar-date.js'
-import { formatDate } from '#server/common/helpers/format-date.js'
+import {
+  formatDate,
+  formatDateShort
+} from '#server/common/helpers/format-date.js'
 import { isYear, yearOf } from '#server/common/helpers/year.js'
 import { LEDGER_KINDS } from '#domain/ledger-kinds.js'
 import { rowIdSchema } from '#domain/summary-logs/loads-schema.js'
@@ -322,7 +325,7 @@ const laterYearProblem = (failure, localise) =>
 const earlierYearProblem = (failure, localise) =>
   isEarlierDateFailure(failure)
     ? localise(`summary-log:cellReason.${failure.errorCode}`, {
-        deadline: formatDate(failure.deadline),
+        deadline: formatDateShort(failure.deadline),
         loadYear: yearOf(failure.actual),
         year: failure.expected
       })
@@ -376,7 +379,7 @@ const previousYearRowProblem = (failure, localise, { kind, year }) =>
 const previousYearRowMissingDataProblem = (failure, localise, { year }) =>
   isMissingDataFailure(failure)
     ? localise(`summary-log:cellReason.${failure.errorCode}`, {
-        deadline: formatDate(failure.deadline),
+        deadline: formatDateShort(failure.deadline),
         previousYear: failure.expected,
         previousYearRowId: failure.previousYearRowId,
         year
@@ -398,7 +401,7 @@ const previousYearRowAlreadyLinkedProblem = (failure, localise, { year }) =>
 const previousYearRowValueDiffersProblem = (failure, localise) =>
   isValueDiffersFailure(failure)
     ? localise(`summary-log:cellReason.${failure.errorCode}`, {
-        deadline: formatDate(failure.deadline),
+        deadline: formatDateShort(failure.deadline),
         previousYear: failure.expected
       })
     : undefined
