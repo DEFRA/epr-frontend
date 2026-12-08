@@ -199,14 +199,14 @@ const visit = async (
 const hrefOf = (body, name) =>
   getByRole(body, 'link', { name }).getAttribute('href')
 
-const configuredWs2BaseUrl = config.get('reapplyAccreditation.baseUrl')
+const configuredWs2BaseUrl = config.get('regAccred.baseUrl')
 
 const pointAtWs2 = () => {
-  config.set('reapplyAccreditation.baseUrl', 'https://ws2.example')
+  config.set('regAccred.baseUrl', 'https://ws2.example')
 }
 
 const restoreTheWs2BaseUrl = () => {
-  config.set('reapplyAccreditation.baseUrl', configuredWs2BaseUrl)
+  config.set('regAccred.baseUrl', configuredWs2BaseUrl)
 }
 
 describe("the operator's registration page for a year", () => {
@@ -1129,7 +1129,7 @@ describe("the operator's registration page with no year", () => {
 })
 
 describe('registration and accreditation box', () => {
-  const configuredShowFrom = config.get('manageLink.showFrom')
+  const configuredShowFrom = config.get('regAccred.manageLinkShowFrom')
   const nextYearsApplyLink = `apply for ${thisYear + 1} accreditation`
   const nextYearsApplyHref = `https://ws2.example/operator-accreditation/${organisationId}/${registrationId}/glass/${thisYear + 1}`
   const manageLink = 'Manage your registration and accreditation'
@@ -1159,12 +1159,12 @@ describe('registration and accreditation box', () => {
   afterEach(() => {
     vi.useRealTimers()
     restoreTheWs2BaseUrl()
-    config.set('manageLink.showFrom', configuredShowFrom)
+    config.set('regAccred.manageLinkShowFrom', configuredShowFrom)
   })
 
   describe('before the switch-over', () => {
     beforeEach(() => {
-      config.set('manageLink.showFrom', `${thisYear + 1}-01-01T00:00`)
+      config.set('regAccred.manageLinkShowFrom', `${thisYear + 1}-01-01T00:00`)
     })
 
     it.for([
@@ -1211,7 +1211,7 @@ describe('registration and accreditation box', () => {
 
   describe('from the switch-over', () => {
     beforeEach(() => {
-      config.set('manageLink.showFrom', `${year}-01-01T00:00`)
+      config.set('regAccred.manageLinkShowFrom', `${year}-01-01T00:00`)
       itIsNow(`${year}-06-15T12:00:00Z`)
     })
 
@@ -1312,7 +1312,10 @@ describe('registration and accreditation box', () => {
     ])(
       'should offer the manage link on the $page page',
       async ({ now }, { server, msw }) => {
-        config.set('manageLink.showFrom', `${thisYear - 1}-01-01T00:00`)
+        config.set(
+          'regAccred.manageLinkShowFrom',
+          `${thisYear - 1}-01-01T00:00`
+        )
         itIsNow(now)
         backendHolds(msw)
 
@@ -1355,7 +1358,7 @@ describe('registration and accreditation box', () => {
     ])(
       'should not offer the manage link $when',
       async ({ registration, auth, baseUrl }, { server, msw }) => {
-        config.set('reapplyAccreditation.baseUrl', baseUrl)
+        config.set('regAccred.baseUrl', baseUrl)
         backendHolds(msw, { registration })
         const url =
           registration === reprocessor ? accreditationPath : registeredOnlyPath
@@ -1370,7 +1373,7 @@ describe('registration and accreditation box', () => {
 
   describe('at the switch-over boundary', () => {
     beforeEach(() => {
-      config.set('manageLink.showFrom', `${thisYear + 1}-01-01T00:00`)
+      config.set('regAccred.manageLinkShowFrom', `${thisYear + 1}-01-01T00:00`)
     })
 
     const pages = [
@@ -1410,7 +1413,7 @@ describe('registration and accreditation box', () => {
       server,
       msw
     }) => {
-      config.set('manageLink.showFrom', `${year}-07-01T09:05`)
+      config.set('regAccred.manageLinkShowFrom', `${year}-07-01T09:05`)
       backendHolds(msw)
 
       itIsNow(`${year}-07-01T08:04:00Z`)

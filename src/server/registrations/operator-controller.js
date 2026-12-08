@@ -199,7 +199,7 @@ const toPrns = (request, { noteType, noteTypePlural }, notesPath) => {
 const toManageLink = ({ keys, registration, switchedOver }) =>
   switchedOver
     ? buildManageLink({
-        baseUrl: config.get('reapplyAccreditation.baseUrl'),
+        baseUrl: config.get('regAccred.baseUrl'),
         organisationNumber: keys.organisationNumber,
         registrationNumber: keys.registrationNumber,
         material: registration.material,
@@ -208,7 +208,7 @@ const toManageLink = ({ keys, registration, switchedOver }) =>
     : null
 
 const manageLinkHasSwitchedOver = () =>
-  hasSwitchedOver(new Date(), config.get('manageLink.showFrom'))
+  hasSwitchedOver(new Date(), config.get('regAccred.manageLinkShowFrom'))
 
 /**
  * The page's registration content, the same with or without an accreditation.
@@ -467,7 +467,7 @@ export const controller = {
       ? null
       : buildReapplyAccreditation({
           now: new Date(),
-          baseUrl: config.get('reapplyAccreditation.baseUrl'),
+          baseUrl: config.get('regAccred.baseUrl'),
           organisationId: ids.organisationId,
           registrationId: ids.registrationId,
           material: ids.material,

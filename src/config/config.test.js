@@ -71,13 +71,15 @@ describe('#config', () => {
       'should reject a switch-over that is not a uk wall-clock date-time (%s)',
       (value) => {
         expect(() => assertValidManageLinkShowFrom(value)).toThrow(
-          `manageLink.showFrom must be a UK date-time such as 2027-01-01T00:00, got "${value}"`
+          `regAccred.manageLinkShowFrom must be a UK date-time such as 2027-01-01T00:00, got "${value}"`
         )
       }
     )
 
     it('should default the switch-over to midnight on 1 january 2027 uk time', () => {
-      expect(config.get('manageLink.showFrom')).toBe('2027-01-01T00:00')
+      expect(config.get('regAccred.manageLinkShowFrom')).toBe(
+        '2027-01-01T00:00'
+      )
     })
   })
 
@@ -106,8 +108,12 @@ describe('#config', () => {
         ['satisfactionSurvey.prnUrl', 'not a url', /http\(s\) URL/],
         ['satisfactionSurvey.reportUrl', 'not a url', /http\(s\) URL/],
         ['satisfactionSurvey.summaryLogUrl', 'not a url', /http\(s\) URL/],
-        ['reapplyAccreditation.baseUrl', 'not a url', /http\(s\) URL/],
-        ['manageLink.showFrom', '2027-02-29T00:00', /must be a UK date-time/]
+        ['regAccred.baseUrl', 'not a url', /http\(s\) URL/],
+        [
+          'regAccred.manageLinkShowFrom',
+          '2027-02-29T00:00',
+          /must be a UK date-time/
+        ]
       ])
     )('should reject %s = "%s" at startup', (key, value, message) => {
       config.set(key, value)

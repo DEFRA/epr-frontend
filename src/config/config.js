@@ -447,20 +447,18 @@ export const config = convict({
       env: 'FEATURE_FLAG_WASTE_RECORDS_DOWNLOAD'
     }
   },
-  reapplyAccreditation: {
+  regAccred: {
     baseUrl: {
-      doc: 'WS2 register/enrol frontend base URL the reapply link points at',
+      doc: 'Base URL of the Reg Accred (epr-register-enrol-frontend) service the reapply and manage links point at',
       format: assertOptionalHttpUrl,
       default: '',
-      env: 'REAPPLY_ACCREDITATION_BASE_URL'
-    }
-  },
-  manageLink: {
-    showFrom: {
+      env: 'REG_ACCRED_BASE_URL'
+    },
+    manageLinkShowFrom: {
       doc: 'When the manage registration and accreditation link replaces the reapply link, as YYYY-MM-DDTHH:mm in UK local time (Europe/London), inclusive. Defaults to the prod switch-over, so a missing value behaves like prod',
       format: assertValidManageLinkShowFrom,
       default: '2027-01-01T00:00',
-      env: 'MANAGE_LINK_SHOW_FROM'
+      env: 'REG_ACCRED_MANAGE_LINK_SHOW_FROM'
     }
   }
 })
@@ -468,7 +466,7 @@ export const config = convict({
 config.validate({ allowed: 'strict' })
 
 /**
- * Convict format for `manageLink.showFrom`: a wall-clock date-time with no
+ * Convict format for `regAccred.manageLinkShowFrom`: a wall-clock date-time with no
  * offset, read as UK time. Declared as a function so it is hoisted for the
  * schema above.
  * @param {string} value
@@ -478,7 +476,7 @@ export function assertValidManageLinkShowFrom(value) {
     Temporal.PlainDateTime.from(value)
   } catch {
     throw new Error(
-      `manageLink.showFrom must be a UK date-time such as 2027-01-01T00:00, got "${value}"`
+      `regAccred.manageLinkShowFrom must be a UK date-time such as 2027-01-01T00:00, got "${value}"`
     )
   }
 }
