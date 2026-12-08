@@ -1,4 +1,5 @@
-import { backend, path } from '#server/common/helpers/backend-client.js'
+import { backend } from '#server/common/helpers/backend-client.js'
+import { path } from '#server/common/helpers/url-path.js'
 
 /** @import { BackendToken } from '#server/common/helpers/backend-token.js' */
 /** @import { OrganisationById } from '#server/common/helpers/natural-keys/types.js' */

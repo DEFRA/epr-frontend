@@ -5,7 +5,7 @@ import { describe, expect, expectTypeOf, vi } from 'vitest'
 import { config } from '#config/config.js'
 import { it } from '#vite/fixtures/server.js'
 
-import { backend, path, strictly } from './backend-client.js'
+import { backend, strictly } from './backend-client.js'
 import { toBackendToken } from './backend-token.js'
 
 /**
@@ -684,17 +684,6 @@ describe('backend-client', () => {
         ])
       }
     )
-  })
-
-  describe(path, () => {
-    it('should encode each interpolated value and leave the literal parts alone', () => {
-      const organisationId = 'org/1'
-      const year = 2026
-
-      expect(path`/v1/organisations/${organisationId}/reports/${year}`).toBe(
-        '/v1/organisations/org%2F1/reports/2026'
-      )
-    })
   })
 
   describe(strictly, () => {
