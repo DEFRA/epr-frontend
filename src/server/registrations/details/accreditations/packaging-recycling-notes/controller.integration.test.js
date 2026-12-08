@@ -364,6 +364,24 @@ describe('the regulator PRNs detailed view', () => {
       ])
     })
 
+    it('separates thousands in every figure', async ({ server }) => {
+      vi.mocked(fetchPrnListDetails).mockResolvedValue({
+        ...withNotesInBand('up_to_10000'),
+        packagingRecyclingNotes: [
+          aNote({ status: 'accepted', tonnage: 7500 }),
+          aNote({ status: 'awaiting_authorisation', tonnage: 1250 })
+        ]
+      })
+
+      const { body } = await visit(server, regulator)
+
+      expect(summaryOf(body).slice(1)).toStrictEqual([
+        ['Tonnage issued subtotal', '7,500'],
+        ['Awaiting authorisation', '1,250'],
+        ['Potential issued total', '8,750 (Remaining: 1,250)']
+      ])
+    })
+
     it('shows no remaining tonnage for the band without a limit', async ({
       server
     }) => {

@@ -1,3 +1,4 @@
+import { formatWholeNumberTonnage } from '#config/nunjucks/filters/format-tonnage.js'
 import { TONNAGE_BAND_LIMIT } from '#domain/organisations/model.js'
 import { getNoteTypeDisplayNames } from '#server/common/helpers/prns/registration-helpers.js'
 import { isYearOpen } from '#server/prns/helpers/closed-year.js'
@@ -54,20 +55,20 @@ const toTonnageSummaryRows = ({ accreditation, localise, notes }) => {
     toTonnageBandRow({ accreditation, localise }),
     {
       key: localise(`${KEY}:tonnageSummary:issuedSubtotal`),
-      value: String(issued)
+      value: formatWholeNumberTonnage(issued)
     },
     {
       key: localise(`${KEY}:tonnageSummary:awaitingAuthorisation`),
-      value: String(awaiting)
+      value: formatWholeNumberTonnage(awaiting)
     },
     {
       key: localise(`${KEY}:tonnageSummary:potentialTotal`),
       value:
         limit === null
-          ? String(total)
+          ? formatWholeNumberTonnage(total)
           : localise(`${KEY}:tonnageSummary:potentialTotalWithRemaining`, {
-              total: String(total),
-              remaining: String(limit - total)
+              total: formatWholeNumberTonnage(total),
+              remaining: formatWholeNumberTonnage(limit - total)
             })
     }
   ]
