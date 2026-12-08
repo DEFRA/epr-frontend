@@ -51,9 +51,6 @@ const hasSwitchedOver = (now, showFrom) =>
     showFrom.toZonedDateTime(UK_TIME_ZONE).toInstant()
   ) >= 0
 
-/** @type {RegAccredOffer} */
-const NOT_YET_AVAILABLE = Object.freeze({ kind: 'notYetAvailable' })
-
 /**
  * @param {URL} baseUrl
  * @param {RegAccredOfferParams['manage']} manage
@@ -92,11 +89,8 @@ const reapplyOffer = (
 }
 
 /**
- * What a registration page offers the operator in Reg Accred. From the
- * switch-over it is the manage page, from any year's page - Reg Accred shows
- * the current year whichever page links to it - or nothing. Before, it is
- * reapplying for next year from a current-year accredited page, or word that
- * management is not yet available.
+ * From the switch-over, the manage link or nothing. Before, the reapply link
+ * from a current-year page, or "not yet available".
  * @param {RegAccredOfferParams} params
  * @returns {RegAccredOffer | null}
  */
@@ -119,5 +113,5 @@ export const buildRegAccredOffer = ({
 
   return canLink && reapply?.year === getYear(now)
     ? reapplyOffer(baseUrl, reapply)
-    : NOT_YET_AVAILABLE
+    : { kind: 'notYetAvailable' }
 }

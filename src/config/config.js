@@ -455,7 +455,7 @@ export const config = convict({
       env: 'REG_ACCRED_BASE_URL'
     },
     manageLinkShowFrom: {
-      doc: 'When the manage registration and accreditation link replaces the reapply link, as YYYY-MM-DDTHH:mm in UK local time (Europe/London), inclusive. Defaults to the prod switch-over, so a missing value behaves like prod',
+      doc: 'When the manage link replaces the reapply link: YYYY-MM-DDTHH:mm, UK local time, inclusive. Defaults to prod',
       format: assertValidManageLinkShowFrom,
       default: '2027-01-01T00:00',
       env: 'REG_ACCRED_MANAGE_LINK_SHOW_FROM'
