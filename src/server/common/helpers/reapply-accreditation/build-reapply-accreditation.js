@@ -1,7 +1,6 @@
 import { getYear } from 'date-fns'
 
 import { REGISTRATION_STATUS } from '#domain/organisations/model.js'
-import { isWithinReapplyWindow } from '#server/common/helpers/reapply-accreditation/is-within-reapply-window.js'
 
 /**
  * @import { AppliedForMaterial, RegistrationStatus } from '#domain/organisations/model.js'
@@ -19,10 +18,6 @@ import { isWithinReapplyWindow } from '#server/common/helpers/reapply-accreditat
  * of presentation concerns.
  * @param {{
  *   now: Date;
- *   window: {
- *     windowStart: string;
- *     windowEnd: string;
- *   };
  *   baseUrl: string;
  *   organisationId: string;
  *   registrationId: string;
@@ -34,7 +29,6 @@ import { isWithinReapplyWindow } from '#server/common/helpers/reapply-accreditat
  */
 export const buildReapplyAccreditation = ({
   now,
-  window,
   baseUrl,
   organisationId,
   registrationId,
@@ -46,7 +40,6 @@ export const buildReapplyAccreditation = ({
     // No base URL means WS2 is not wired up for this environment yet: hide the
     // link rather than render a broken same-origin relative href.
     !baseUrl ||
-    !isWithinReapplyWindow(now, window) ||
     registrationStatus !== REGISTRATION_STATUS.APPROVED ||
     // Phase 1 only renews a CURRENT-YEAR accreditation (PAE-1791 AC 5/6).
     // Not-accredited-this-year is deferred to Phase 2 / PAE-1801.

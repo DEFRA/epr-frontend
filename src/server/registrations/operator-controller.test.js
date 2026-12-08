@@ -14,7 +14,7 @@ import {
 } from '@testing-library/dom'
 import { JSDOM } from 'jsdom'
 import { http, HttpResponse } from 'msw'
-import { afterEach, beforeEach, describe, expect } from 'vitest'
+import { afterEach, beforeEach, describe, expect, vi } from 'vitest'
 
 /**
  * @import { DOMWindow } from 'jsdom'
@@ -198,24 +198,20 @@ const visit = async (
 const hrefOf = (body, name) =>
   getByRole(body, 'link', { name }).getAttribute('href')
 
-const configuredWindow = config.get('reapplyAccreditation')
+const configuredWs2BaseUrl = config.get('reapplyAccreditation.baseUrl')
 
-const openTheReapplyWindow = () => {
-  config.set('reapplyAccreditation.windowStart', '01-01T00:00')
-  config.set('reapplyAccreditation.windowEnd', '12-31T23:59')
+const pointAtWs2 = () => {
   config.set('reapplyAccreditation.baseUrl', 'https://ws2.example')
 }
 
-const restoreTheReapplyWindow = () => {
-  config.set('reapplyAccreditation.windowStart', configuredWindow.windowStart)
-  config.set('reapplyAccreditation.windowEnd', configuredWindow.windowEnd)
-  config.set('reapplyAccreditation.baseUrl', configuredWindow.baseUrl)
+const restoreTheWs2BaseUrl = () => {
+  config.set('reapplyAccreditation.baseUrl', configuredWs2BaseUrl)
 }
 
 describe("the operator's registration page for a year", () => {
-  beforeEach(openTheReapplyWindow)
+  beforeEach(pointAtWs2)
 
-  afterEach(restoreTheReapplyWindow)
+  afterEach(restoreTheWs2BaseUrl)
 
   it("shows the year's accreditation and the site and material", async ({
     server,
@@ -660,9 +656,9 @@ describe("the operator's registration page for a year", () => {
 const registeredOnly = { ...reprocessor, accreditations: {} }
 
 describe("the operator's registered-only page for a year", () => {
-  beforeEach(openTheReapplyWindow)
+  beforeEach(pointAtWs2)
 
-  afterEach(restoreTheReapplyWindow)
+  afterEach(restoreTheWs2BaseUrl)
 
   it('shows a registered-only operator their registration', async ({
     server,
@@ -1128,5 +1124,49 @@ describe("the operator's registration page with no year", () => {
     })
 
     expect(statusCode).toBe(statusCodes.notFound)
+  })
+})
+
+describe('registration and accreditation box', () => {
+  const configuredShowFrom = config.get('manageLink.showFrom')
+  const nextYearsApplyLink = `apply for ${thisYear + 1} accreditation`
+  const nextYearsApplyHref = `https://ws2.example/operator-accreditation/${organisationId}/${registrationId}/glass/${thisYear + 1}`
+
+  /**
+   * @param {string} ukDateTime
+   */
+  const itIsNow = (ukDateTime) => vi.setSystemTime(new Date(ukDateTime))
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    pointAtWs2()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    restoreTheWs2BaseUrl()
+    config.set('manageLink.showFrom', configuredShowFrom)
+  })
+
+  describe('before the switch-over', () => {
+    beforeEach(() => {
+      config.set('manageLink.showFrom', `${thisYear + 1}-01-01T00:00`)
+    })
+
+    it.for([
+      `${year}-01-15T12:00:00Z`,
+      `${year}-05-15T12:00:00Z`,
+      `${year}-08-31T12:00:00Z`
+    ])(
+      'should offer the apply-for-next-year link on the accredited page in any month, not only september to december (%s)',
+      async (now, { server, msw }) => {
+        itIsNow(now)
+        backendHolds(msw)
+
+        const { body } = await visit(server)
+
+        expect(hrefOf(body, nextYearsApplyLink)).toBe(nextYearsApplyHref)
+      }
+    )
   })
 })

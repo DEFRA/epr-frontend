@@ -419,14 +419,10 @@ export const controller = {
       showsDecemberBalance({ keys, backendToken, logger: request.logger })
     ])
 
-    const { windowStart, windowEnd, baseUrl } = config.get(
-      'reapplyAccreditation'
-    )
     // The ids stay until the registration service accepts numbers.
     const reapplyAccreditation = buildReapplyAccreditation({
       now: new Date(),
-      window: { windowStart, windowEnd },
-      baseUrl,
+      baseUrl: config.get('reapplyAccreditation.baseUrl'),
       organisationId: ids.organisationId,
       registrationId: ids.registrationId,
       material: ids.material,

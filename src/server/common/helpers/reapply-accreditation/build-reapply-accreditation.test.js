@@ -7,7 +7,6 @@ import { buildReapplyAccreditation } from '#server/common/helpers/reapply-accred
 
 const baseParams = {
   now: new Date('2026-10-01T12:00:00'),
-  window: { windowStart: '09-01T09:00', windowEnd: '12-31T23:59' },
   baseUrl: 'https://ws2.example',
   organisationId: 'org1',
   registrationId: 'reg1',
@@ -17,7 +16,7 @@ const baseParams = {
 }
 
 describe('#buildReapplyAccreditation', () => {
-  test('is visible and builds the link for the current year in-window', () => {
+  test('is visible and builds the link for the current year', () => {
     const result = buildReapplyAccreditation(baseParams)
 
     expect(result).toStrictEqual({
@@ -78,23 +77,19 @@ describe('#buildReapplyAccreditation', () => {
     expect(result).toBeNull()
   })
 
-  test('is not visible when outside the window', () => {
-    const result = buildReapplyAccreditation({
-      ...baseParams,
-      now: new Date('2026-08-31T12:00:00')
-    })
+  test.for(['2026-01-01T00:00:00Z', '2026-08-31T12:00:00Z'])(
+    'is visible in any month of the current year (%s)',
+    (now) => {
+      const result = buildReapplyAccreditation({
+        ...baseParams,
+        now: new Date(now)
+      })
 
-    expect(result).toBeNull()
-  })
-
-  test('is not visible before the configured window opening time', () => {
-    const result = buildReapplyAccreditation({
-      ...baseParams,
-      now: new Date('2026-09-01T07:00:00Z')
-    })
-
-    expect(result).toBeNull()
-  })
+      expect(result?.href).toBe(
+        'https://ws2.example/operator-accreditation/org1/reg1/plastic/2027'
+      )
+    }
+  )
 
   test('is not visible when the registration is not approved', () => {
     const result = buildReapplyAccreditation({

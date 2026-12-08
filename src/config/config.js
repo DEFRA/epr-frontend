@@ -19,16 +19,6 @@ const oneWeekMs = 604800000
 const SHOW_FROM_FORMAT = "yyyy-MM-dd'T'HH:mm"
 
 /**
- * The highest valid day-of-month to accept, for the current year.
- * @param {number} month 1-12
- * @returns {number}
- */
-function maxDayOfMonth(month) {
-  const currentYear = new Date().getFullYear()
-  return new Date(currentYear, month, 0).getDate()
-}
-
-/**
  * @param {string} value
  */
 export const assertOptionalHttpUrl = (value) =>
@@ -460,18 +450,6 @@ export const config = convict({
     }
   },
   reapplyAccreditation: {
-    windowStart: {
-      doc: 'Recurring annual start (inclusive) of the reapply-for-accreditation window, as MM-DDTHH:mm in UK local time (Europe/London)',
-      format: assertValidReapplyWindowBound,
-      default: '09-01T09:05',
-      env: 'REAPPLY_ACCREDITATION_WINDOW_START'
-    },
-    windowEnd: {
-      doc: 'Recurring annual end (inclusive) of the reapply-for-accreditation window, as MM-DDTHH:mm in UK local time (Europe/London)',
-      format: assertValidReapplyWindowBound,
-      default: '12-31T23:59',
-      env: 'REAPPLY_ACCREDITATION_WINDOW_END'
-    },
     baseUrl: {
       doc: 'WS2 register/enrol frontend base URL the reapply link points at',
       format: assertOptionalHttpUrl,
@@ -492,52 +470,6 @@ export const config = convict({
 config.validate({ allowed: 'strict' })
 
 /**
- * Fail fast on a misconfigured reapply window. The feature has no flag and is
- * gated entirely on this config, so a silent bad value is a silent kill switch.
- * Both bounds are validated for shape by `assertValidReapplyWindowBound`
- * (invalid dates such as 02-30 are already unrepresentable by the time this
- * runs); this guard covers the one thing a single bound cannot check on its
- * own - the start being after the end. Because both are zero-padded
- * `MM-DDTHH:mm`, a plain string comparison orders them correctly and stays
- * year-independent, so the annual recurrence still holds.
- * @param {{ windowStart: string; windowEnd: string }} window
- */
-export const assertValidReapplyWindow = ({ windowStart, windowEnd }) => {
-  if (windowStart > windowEnd) {
-    throw new Error(
-      `reapplyAccreditation.windowStart (${windowStart}) must not be after windowEnd (${windowEnd})`
-    )
-  }
-}
-
-/**
- * Convict format for `reapplyAccreditation.windowStart` / `windowEnd`. Must be
- * `MM-DDTHH:mm` (year omitted - the window recurs annually) naming a real UK
- * wall-clock date and time, so an invalid date stays unrepresentable rather
- * than silently rolling over at resolution time. Declared as a function so it
- * is hoisted for the schema above.
- * @param {string} value
- */
-export function assertValidReapplyWindowBound(value) {
-  const match = /^(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d)$/.exec(value)
-
-  if (!match) {
-    throw new Error(
-      `reapplyAccreditation window bound must be MM-DDTHH:mm (24-hour), got "${value}"`
-    )
-  }
-
-  const month = Number(match[1])
-  const day = Number(match[2])
-
-  if (month < 1 || month > 12 || day < 1 || day > maxDayOfMonth(month)) {
-    throw new Error(
-      `reapplyAccreditation window bound must name a real UK date, got "${value}"`
-    )
-  }
-}
-
-/**
  * Convict format for `manageLink.showFrom`. It is compared as a string against
  * the UK time now, so it must round-trip exactly: parse accepts unpadded
  * fields that would then sort wrongly. Declared as a function so it is hoisted
@@ -553,8 +485,6 @@ export function assertValidManageLinkShowFrom(value) {
     )
   }
 }
-
-assertValidReapplyWindow(config.get('reapplyAccreditation'))
 
 export const isProductionEnvironment = () =>
   config.get('cdpEnvironment') === 'prod'
