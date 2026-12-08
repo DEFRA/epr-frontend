@@ -8,6 +8,7 @@ import { path } from '#server/common/helpers/url-path.js'
  * @import { AppliedForMaterial, Material, RegistrationStatus } from '#domain/organisations/model.js'
  * @import { OrganisationNumber } from '#server/common/helpers/organisation-number.js'
  * @import { RegistrationNumber } from '#server/common/helpers/registration-number.js'
+ * @import { Year } from '#server/common/helpers/year.js'
  */
 
 /**
@@ -31,9 +32,9 @@ import { path } from '#server/common/helpers/url-path.js'
  *     material: AppliedForMaterial;
  *     organisationId: string;
  *     registrationId: string;
- *     year: number;
+ *     year: Year;
  *   } | null;
- *   regAccred: { baseUrl: string; manageLinkShowFrom: Temporal.PlainDateTime };
+ *   regAccred: { baseUrl: URL | null; manageLinkShowFrom: Temporal.PlainDateTime };
  *   registrationStatus: RegistrationStatus;
  * }} RegAccredOfferParams
  */
@@ -54,7 +55,7 @@ const hasSwitchedOver = (now, showFrom) =>
 const NOT_YET_AVAILABLE = Object.freeze({ kind: 'notYetAvailable' })
 
 /**
- * @param {string} baseUrl
+ * @param {URL} baseUrl
  * @param {RegAccredOfferParams['manage']} manage
  * @returns {RegAccredOffer}
  */
@@ -70,7 +71,7 @@ const manageOffer = (
 })
 
 /**
- * @param {string} baseUrl
+ * @param {URL} baseUrl
  * @param {NonNullable<RegAccredOfferParams['reapply']>} reapply
  * @returns {RegAccredOffer}
  */
@@ -108,7 +109,7 @@ export const buildRegAccredOffer = ({
   reapply
 }) => {
   const canLink =
-    !!baseUrl &&
+    baseUrl !== null &&
     hasWriteScope &&
     registrationStatus === REGISTRATION_STATUS.APPROVED
 

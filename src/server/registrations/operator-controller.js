@@ -194,11 +194,13 @@ const toPrns = (request, { noteType, noteTypePlural }, notesPath) => {
  * }} params
  * @returns {RegAccredOffer | null}
  */
-const toRegAccredOffer = ({ request, keys, registration, reapply }) =>
-  buildRegAccredOffer({
+const toRegAccredOffer = ({ request, keys, registration, reapply }) => {
+  const baseUrl = config.get('regAccred.baseUrl')
+
+  return buildRegAccredOffer({
     now: new Date(),
     regAccred: {
-      baseUrl: config.get('regAccred.baseUrl'),
+      baseUrl: baseUrl ? new URL(baseUrl) : null,
       manageLinkShowFrom: Temporal.PlainDateTime.from(
         config.get('regAccred.manageLinkShowFrom')
       )
@@ -212,6 +214,7 @@ const toRegAccredOffer = ({ request, keys, registration, reapply }) =>
     },
     reapply
   })
+}
 
 /**
  * The page's registration content, the same with or without an accreditation.

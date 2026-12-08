@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { toOrganisationNumber } from '#server/common/helpers/organisation-number.js'
 import { toRegistrationNumber } from '#server/common/helpers/registration-number.js'
+import { toYear } from '#server/common/helpers/year.js'
 import { buildRegAccredOffer } from './build-reg-accred-offer.js'
 
 /**
@@ -13,14 +14,14 @@ const currentYearReapply = {
   organisationId: 'org1',
   registrationId: 'reg1',
   material: 'plastic',
-  year: 2026
+  year: toYear(2026)
 }
 
 /** @type {RegAccredOfferParams} */
 const beforeSwitchOver = {
   now: new Date('2026-10-01T12:00:00Z'),
   regAccred: {
-    baseUrl: 'https://ws2.example',
+    baseUrl: new URL('https://ws2.example'),
     manageLinkShowFrom: Temporal.PlainDateTime.from('2027-01-01T00:00')
   },
   hasWriteScope: true,
@@ -94,7 +95,7 @@ describe(buildRegAccredOffer, () => {
         expect(
           buildRegAccredOffer({
             ...beforeSwitchOver,
-            reapply: { ...currentYearReapply, year }
+            reapply: { ...currentYearReapply, year: toYear(year) }
           })
         ).toStrictEqual(notYetAvailable)
       }
@@ -129,7 +130,7 @@ describe(buildRegAccredOffer, () => {
         expect(
           buildRegAccredOffer({
             ...fromSwitchOver,
-            reapply: { ...currentYearReapply, year }
+            reapply: { ...currentYearReapply, year: toYear(year) }
           })
         ).toStrictEqual(manage)
       }
@@ -166,18 +167,6 @@ describe(buildRegAccredOffer, () => {
         href: 'https://ws2.example/manage/500118/R26%2F1/plastic'
       })
     })
-
-    it('should not double the slash after a base url ending in one', () => {
-      expect(
-        buildRegAccredOffer({
-          ...fromSwitchOver,
-          regAccred: {
-            ...fromSwitchOver.regAccred,
-            baseUrl: 'https://ws2.example/'
-          }
-        })
-      ).toStrictEqual(manage)
-    })
   })
 
   it.for([
@@ -189,7 +178,7 @@ describe(buildRegAccredOffer, () => {
       expect(
         buildRegAccredOffer({
           ...params,
-          regAccred: { ...params.regAccred, baseUrl: '' }
+          regAccred: { ...params.regAccred, baseUrl: null }
         })
       ).toStrictEqual(offer)
     }
