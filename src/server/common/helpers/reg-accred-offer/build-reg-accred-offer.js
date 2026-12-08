@@ -52,6 +52,46 @@ const hasSwitchedOver = (now, showFrom) =>
       .toInstant()
   ) >= 0
 
+/** @type {RegAccredOffer} */
+const NOT_YET_AVAILABLE = Object.freeze({ kind: 'notYetAvailable' })
+
+/**
+ * @param {string} baseUrl
+ * @param {RegAccredOfferParams['manage']} manage
+ * @returns {RegAccredOffer}
+ */
+const manageOffer = (
+  baseUrl,
+  { organisationNumber, registrationNumber, material }
+) => ({
+  kind: 'manage',
+  href: new URL(
+    path`/manage/${organisationNumber}/${registrationNumber}/${material}`,
+    baseUrl
+  ).href
+})
+
+/**
+ * @param {string} baseUrl
+ * @param {NonNullable<RegAccredOfferParams['reapply']>} reapply
+ * @returns {RegAccredOffer}
+ */
+const reapplyOffer = (
+  baseUrl,
+  { organisationId, registrationId, material, year }
+) => {
+  const nextYear = year + 1
+
+  return {
+    kind: 'reapply',
+    href: new URL(
+      path`/operator-accreditation/${organisationId}/${registrationId}/${material}/${nextYear}`,
+      baseUrl
+    ).href,
+    year: nextYear
+  }
+}
+
 /**
  * What a registration page offers the operator in Reg Accred. From the
  * switch-over it is the manage page, from any year's page - Reg Accred shows
@@ -75,32 +115,10 @@ export const buildRegAccredOffer = ({
     registrationStatus === REGISTRATION_STATUS.APPROVED
 
   if (hasSwitchedOver(now, manageLinkShowFrom)) {
-    if (!canLink) {
-      return null
-    }
-
-    return {
-      kind: 'manage',
-      href: new URL(
-        path`/manage/${manage.organisationNumber}/${manage.registrationNumber}/${manage.material}`,
-        baseUrl
-      ).href
-    }
+    return canLink ? manageOffer(baseUrl, manage) : null
   }
 
-  if (!canLink || reapply?.year !== getYear(now)) {
-    return { kind: 'notYetAvailable' }
-  }
-
-  const { organisationId, registrationId, material } = reapply
-  const year = reapply.year + 1
-
-  return {
-    kind: 'reapply',
-    href: new URL(
-      path`/operator-accreditation/${organisationId}/${registrationId}/${material}/${year}`,
-      baseUrl
-    ).href,
-    year
-  }
+  return canLink && reapply?.year === getYear(now)
+    ? reapplyOffer(baseUrl, reapply)
+    : NOT_YET_AVAILABLE
 }
