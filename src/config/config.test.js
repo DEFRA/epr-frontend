@@ -105,15 +105,15 @@ describe('#config', () => {
   describe('custom formats wired into the schema', () => {
     it.each(
       /** @type {[Parameters<typeof config.reset>[0], string, RegExp][]} */ ([
-        ['satisfactionSurvey.prnUrl', 'not a url', /http\(s\) URL/],
-        ['satisfactionSurvey.reportUrl', 'not a url', /http\(s\) URL/],
-        ['satisfactionSurvey.summaryLogUrl', 'not a url', /http\(s\) URL/],
         ['regAccred.baseUrl', 'not a url', /http\(s\) URL/],
         [
           'regAccred.manageLinkShowFrom',
           '2027-02-29T00:00',
           /must be a UK date-time/
-        ]
+        ],
+        ['satisfactionSurvey.prnUrl', 'not a url', /http\(s\) URL/],
+        ['satisfactionSurvey.reportUrl', 'not a url', /http\(s\) URL/],
+        ['satisfactionSurvey.summaryLogUrl', 'not a url', /http\(s\) URL/]
       ])
     )('should reject %s = "%s" at startup', (key, value, message) => {
       config.set(key, value)
