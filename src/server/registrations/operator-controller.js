@@ -197,7 +197,12 @@ const toPrns = (request, { noteType, noteTypePlural }, notesPath) => {
 const toRegAccredOffer = ({ request, keys, registration, reapply }) =>
   buildRegAccredOffer({
     now: new Date(),
-    regAccred: config.get('regAccred'),
+    regAccred: {
+      baseUrl: config.get('regAccred.baseUrl'),
+      manageLinkShowFrom: Temporal.PlainDateTime.from(
+        config.get('regAccred.manageLinkShowFrom')
+      )
+    },
     hasWriteScope: hasWriteScope(request.auth.credentials),
     registrationStatus: registration.status.current,
     manage: {

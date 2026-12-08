@@ -21,7 +21,7 @@ const beforeSwitchOver = {
   now: new Date('2026-10-01T12:00:00Z'),
   regAccred: {
     baseUrl: 'https://ws2.example',
-    manageLinkShowFrom: '2027-01-01T00:00'
+    manageLinkShowFrom: Temporal.PlainDateTime.from('2027-01-01T00:00')
   },
   hasWriteScope: true,
   registrationStatus: 'approved',
@@ -77,7 +77,7 @@ describe(buildRegAccredOffer, () => {
             now: new Date(now),
             regAccred: {
               ...beforeSwitchOver.regAccred,
-              manageLinkShowFrom: showFrom
+              manageLinkShowFrom: Temporal.PlainDateTime.from(showFrom)
             }
           })
         ).toStrictEqual({
@@ -146,7 +146,7 @@ describe(buildRegAccredOffer, () => {
           now: new Date('2026-07-01T08:05:00Z'),
           regAccred: {
             ...beforeSwitchOver.regAccred,
-            manageLinkShowFrom: '2026-07-01T09:05'
+            manageLinkShowFrom: Temporal.PlainDateTime.from('2026-07-01T09:05')
           }
         })
       ).toStrictEqual(manage)

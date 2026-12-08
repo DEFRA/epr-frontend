@@ -33,7 +33,7 @@ import { path } from '#server/common/helpers/url-path.js'
  *     registrationId: string;
  *     year: number;
  *   } | null;
- *   regAccred: { baseUrl: string; manageLinkShowFrom: string };
+ *   regAccred: { baseUrl: string; manageLinkShowFrom: Temporal.PlainDateTime };
  *   registrationStatus: RegistrationStatus;
  * }} RegAccredOfferParams
  */
@@ -42,14 +42,12 @@ import { path } from '#server/common/helpers/url-path.js'
  * `showFrom` is a UK wall-clock date-time, so it names a different instant in
  * GMT and BST.
  * @param {Date} now
- * @param {string} showFrom
+ * @param {Temporal.PlainDateTime} showFrom
  */
 const hasSwitchedOver = (now, showFrom) =>
   Temporal.Instant.compare(
     now.toTemporalInstant(),
-    Temporal.PlainDateTime.from(showFrom)
-      .toZonedDateTime(UK_TIME_ZONE)
-      .toInstant()
+    showFrom.toZonedDateTime(UK_TIME_ZONE).toInstant()
   ) >= 0
 
 /** @type {RegAccredOffer} */
