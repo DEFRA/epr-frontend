@@ -65,6 +65,29 @@ describe(buildRegAccredOffer, () => {
       })
     })
 
+    it.for([
+      { now: '2026-12-31T23:59:00Z', showFrom: '2027-01-01T00:00' },
+      { now: '2026-07-01T08:04:00Z', showFrom: '2026-07-01T09:05' }
+    ])(
+      'should still offer reapplying a minute before a $showFrom switch-over',
+      ({ now, showFrom }) => {
+        expect(
+          buildRegAccredOffer({
+            ...beforeSwitchOver,
+            now: new Date(now),
+            regAccred: {
+              ...beforeSwitchOver.regAccred,
+              manageLinkShowFrom: showFrom
+            }
+          })
+        ).toStrictEqual({
+          kind: 'reapply',
+          href: 'https://ws2.example/operator-accreditation/org1/reg1/plastic/2027',
+          year: 2027
+        })
+      }
+    )
+
     it.for([2025, 2027])(
       'should say management is not yet available from a %i page',
       (year) => {
@@ -94,11 +117,23 @@ describe(buildRegAccredOffer, () => {
   })
 
   describe('from the switch-over', () => {
-    it('should offer managing the registration from any page', () => {
+    it('should offer managing the registration from a registered-only page', () => {
       expect(
         buildRegAccredOffer({ ...fromSwitchOver, reapply: null })
       ).toStrictEqual(manage)
     })
+
+    it.for([2026, 2027, 2028])(
+      'should offer managing the registration from a %i page',
+      (year) => {
+        expect(
+          buildRegAccredOffer({
+            ...fromSwitchOver,
+            reapply: { ...currentYearReapply, year }
+          })
+        ).toStrictEqual(manage)
+      }
+    )
 
     it.for(notOffered)('should offer nothing when $when', ({ params }) => {
       expect(buildRegAccredOffer({ ...fromSwitchOver, ...params })).toBeNull()
