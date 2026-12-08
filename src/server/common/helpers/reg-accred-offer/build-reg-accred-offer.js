@@ -79,18 +79,16 @@ export const buildRegAccredOffer = ({
       return null
     }
 
-    const { organisationNumber, registrationNumber, material } = manage
-
     return {
       kind: 'manage',
       href: new URL(
-        path`/manage/${organisationNumber}/${registrationNumber}/${material}`,
+        path`/manage/${manage.organisationNumber}/${manage.registrationNumber}/${manage.material}`,
         baseUrl
       ).href
     }
   }
 
-  if (!canLink || !reapply || reapply.year !== getYear(now)) {
+  if (!canLink || reapply?.year !== getYear(now)) {
     return { kind: 'notYetAvailable' }
   }
 
