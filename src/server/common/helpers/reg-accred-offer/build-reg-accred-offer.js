@@ -46,7 +46,7 @@ import { path } from '#server/common/helpers/url-path.js'
  */
 const hasSwitchedOver = (now, showFrom) =>
   Temporal.Instant.compare(
-    Temporal.Instant.fromEpochMilliseconds(now.getTime()),
+    now.toTemporalInstant(),
     Temporal.PlainDateTime.from(showFrom)
       .toZonedDateTime(UK_TIME_ZONE)
       .toInstant()
