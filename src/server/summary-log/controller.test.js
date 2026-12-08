@@ -1768,7 +1768,41 @@ describe('#summaryLogUploadProgressController', () => {
           expected: ['Date of export', 'No data entered', 'Check this value']
         },
         {
-          name: 'a refusal on a linked 2027 row for a load the 2026 row has as exported',
+          name: 'a refusal on a linked 2027 row for a load the 2026 row has as exported, naming the month to resubmit',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_MISSING_REFUSED_OR_STOPPED',
+            actual: 'Yes',
+            previousYearRowId: '1000',
+            deadline: '2027-02-27',
+            affectedReport: { year: 2026, cadence: 'monthly', period: 12 },
+            header: 'WAS_THE_WASTE_REFUSED'
+          },
+          expected: [
+            'Was the waste refused',
+            'Yes',
+            'Answer Yes in row 1000 of your 2026 summary log, as it needs to link directly to the date of export. You may also need to resubmit a report for December 2026.'
+          ]
+        },
+        {
+          name: 'a registered-only stop on a linked 2027 row for a load the 2026 row has as exported, naming the quarter to resubmit',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_MISSING_REFUSED_OR_STOPPED',
+            actual: 'Yes',
+            previousYearRowId: '1000',
+            deadline: '2027-03-20',
+            affectedReport: { year: 2026, cadence: 'quarterly', period: 4 },
+            header: 'WAS_THE_WASTE_STOPPED'
+          },
+          ledgerAccreditation: registeredOnlyLedger,
+          location: REGISTERED_ONLY_LOCATION,
+          expected: [
+            'Was the waste stopped',
+            'Yes',
+            'Answer Yes in row 1000 of your 2026 summary log, as it needs to link directly to the date of export. You may also need to resubmit a report for Quarter 4 2026.'
+          ]
+        },
+        {
+          name: 'a refusal on a linked 2027 row for a load the 2026 row has as exported, without the report to resubmit',
           failure: {
             errorCode: 'PREVIOUS_YEAR_ROW_MISSING_REFUSED_OR_STOPPED',
             actual: 'Yes',
@@ -1776,11 +1810,7 @@ describe('#summaryLogUploadProgressController', () => {
             deadline: '2027-02-27',
             header: 'WAS_THE_WASTE_REFUSED'
           },
-          expected: [
-            'Was the waste refused',
-            'Yes',
-            'Waste exported in 2026 must be recorded as refused or stopped in your 2026 summary log. Add it to row 1000 in your 2026 log by 27 Feb 2027.'
-          ]
+          expected: ['Was the waste refused', 'Yes', 'Check this value']
         },
         ...unshowableMissingDataLinks.map(([kind, link]) => ({
           name: `a link to a 2026 row missing data, ${kind}`,
