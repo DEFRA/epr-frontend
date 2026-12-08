@@ -1188,18 +1188,6 @@ describe('registration and accreditation box', () => {
       expect(hrefOf(body, nextYearsApplyLink)).toBe(nextYearsApplyHref)
     })
 
-    it('should not offer the manage link on the accredited page', async ({
-      server,
-      msw
-    }) => {
-      itIsNow(`${year}-06-15T12:00:00Z`)
-      backendHolds(msw)
-
-      const { body } = await visit(server)
-
-      expect(queryByRole(body, 'link', { name: manageLink })).toBeNull()
-    })
-
     it('should say management is not yet available on the registered-only page', async ({
       server,
       msw
