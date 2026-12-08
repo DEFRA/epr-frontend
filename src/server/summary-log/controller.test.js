@@ -1707,7 +1707,7 @@ describe('#summaryLogUploadProgressController', () => {
           expected: [
             'EWC code',
             'No data entered in 2026',
-            missingDataProblem('27 February 2027')
+            missingDataProblem('27 Feb 2027')
           ]
         },
         {
@@ -1722,7 +1722,7 @@ describe('#summaryLogUploadProgressController', () => {
           expected: [
             'Basel export code',
             'No data entered in 2026',
-            missingDataProblem('27 February 2027')
+            missingDataProblem('27 Feb 2027')
           ]
         },
         {
@@ -1739,7 +1739,7 @@ describe('#summaryLogUploadProgressController', () => {
           expected: [
             'OSR ID',
             'No data entered in 2026',
-            missingDataProblem('20 March 2027')
+            missingDataProblem('20 Mar 2027')
           ]
         },
         {
@@ -1754,7 +1754,7 @@ describe('#summaryLogUploadProgressController', () => {
           expected: [
             'Date of export',
             'No data entered in 2026',
-            exportedWithoutDateProblem('27 February 2027')
+            exportedWithoutDateProblem('27 Feb 2027')
           ]
         },
         {
@@ -1779,7 +1779,7 @@ describe('#summaryLogUploadProgressController', () => {
           expected: [
             'Was the waste refused',
             'Yes',
-            'Waste exported in 2026 must be recorded as refused or stopped in your 2026 summary log. Add it to row 1000 in your 2026 log by 27 February 2027.'
+            'Waste exported in 2026 must be recorded as refused or stopped in your 2026 summary log. Add it to row 1000 in your 2026 log by 27 Feb 2027.'
           ]
         },
         ...unshowableMissingDataLinks.map(([kind, link]) => ({
@@ -1804,7 +1804,7 @@ describe('#summaryLogUploadProgressController', () => {
           expected: [
             'Container number',
             'CONT-2027',
-            "This data does not match your 2026 summary log entry. You'll need to change your 2026 entry by 27 February 2027."
+            "This data does not match your 2026 summary log entry. You'll need to change your 2026 entry by 27 Feb 2027."
           ]
         },
         {
@@ -1819,7 +1819,7 @@ describe('#summaryLogUploadProgressController', () => {
           expected: [
             'OSR site name',
             'Global Recycling SA',
-            "This data does not match your 2026 summary log entry. You'll need to change your 2026 entry by 27 February 2027."
+            "This data does not match your 2026 summary log entry. You'll need to change your 2026 entry by 27 Feb 2027."
           ]
         },
         {
@@ -1836,7 +1836,7 @@ describe('#summaryLogUploadProgressController', () => {
           expected: [
             'Container number',
             'CONT-2027',
-            "This data does not match your 2026 summary log entry. You'll need to change your 2026 entry by 20 March 2027."
+            "This data does not match your 2026 summary log entry. You'll need to change your 2026 entry by 20 Mar 2027."
           ]
         },
         ...[
@@ -1979,7 +1979,7 @@ describe('#summaryLogUploadProgressController', () => {
           '2026-12-30',
           '2027-02-27',
           '30/12/2026',
-          earlierYear('27 February 2027')
+          earlierYear('27 Feb 2027')
         ],
         [
           'Received',
@@ -1988,7 +1988,7 @@ describe('#summaryLogUploadProgressController', () => {
           '2026-12-01',
           '2027-03-20',
           'Dec-26',
-          earlierYear('20 March 2027')
+          earlierYear('20 Mar 2027')
         ],
         [
           'Exported (sections 1, 2 and 3)',
