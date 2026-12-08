@@ -84,15 +84,13 @@ const periodStatusByChangeSchema = Joi.object({
   adjusted: periodStatusGroupSchema.required()
 })
 
-// periodsRequiringResubmission lists only the closed periods whose reported
-// figures changed, so it drives the resubmission messaging. It is optional and
-// left absent (rather than defaulted) when the backend omits it, so callers can
-// tell "backend has not shipped this field yet" (undefined -> fall back to the
-// raw closed-period counts) apart from "backend shipped it and no figures
-// changed" (empty array -> no resubmission needed).
 export const loadsByReportingPeriodSchema = Joi.object({
   openPeriodLoads: periodStatusByChangeSchema.required(),
   closedPeriodLoads: periodStatusByChangeSchema.required(),
+  // Only the closed periods whose reported figures changed; drives the
+  // resubmission messaging. Left absent (not defaulted) when the backend omits
+  // it, so callers can tell "not shipped yet" (undefined -> fall back to the raw
+  // closed-period counts) from "no figures changed" (empty array).
   periodsRequiringResubmission: Joi.array().items(periodRefSchema)
 })
 
