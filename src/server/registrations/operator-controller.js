@@ -12,12 +12,8 @@ import {
   defaultMaterialsHomepagePath,
   materialsHomepage
 } from '#server/common/helpers/organisations/registration-in-view.js'
-import {
-  buildManageLink,
-  hasSwitchedOver
-} from '#server/common/helpers/manage-link/build-manage-link.js'
 import { getNoteTypeDisplayNames } from '#server/common/helpers/prns/registration-helpers.js'
-import { buildReapplyAccreditation } from '#server/common/helpers/reapply-accreditation/build-reapply-accreditation.js'
+import { buildRegAccredLink } from '#server/common/helpers/reg-accred-link/build-reg-accred-link.js'
 import { redirectPreservingMethod } from '#server/common/helpers/redirect-preserving-method.js'
 import {
   showsDecemberBalance,
@@ -41,8 +37,7 @@ import capitalize from 'lodash-es/capitalize.js'
  * @import { HapiRequest, HapiServerRoute } from '#server/common/hapi-types.js'
  * @import { Year } from '#server/common/helpers/year.js'
  * @import { Accreditation, RegistrationView } from '#server/common/helpers/organisations/organisation-view.js'
- * @import { ManageLink } from '#server/common/helpers/manage-link/build-manage-link.js'
- * @import { ReapplyLink } from '#server/common/helpers/reapply-accreditation/build-reapply-accreditation.js'
+ * @import { RegAccredLink, RegAccredLinkParams } from '#server/common/helpers/reg-accred-link/build-reg-accred-link.js'
  * @import { DecemberBalanceBreakdown } from '#server/common/helpers/waste-balance/december-balance.js'
  * @import { WasteBalance } from '#server/common/helpers/waste-balance/types.js'
  * @import { AccreditationKeys, RegistrationKeys } from '#server/reports/helpers/report-paths.js'
@@ -75,10 +70,9 @@ const VIEW = 'registrations/index'
  *   hasSiteName: boolean;
  *   heading: string;
  *   isExporter: boolean;
- *   manageLink: ManageLink | null;
  *   pageTitle: string;
  *   prns: { description: string; link: Link; manageLink: Link; title: string } | null;
- *   reapplyAccreditation: ReapplyLink | null;
+ *   regAccredLink: RegAccredLink | null;
  *   registration: TaggedReference;
  *   reports: { link: Link };
  *   siteName: string | null;
@@ -192,23 +186,25 @@ const toPrns = (request, { noteType, noteTypePlural }, notesPath) => {
 }
 
 /**
- * The manage link for this registration, once the switch-over has passed.
- * @param {{ keys: RegistrationKeys, registration: RegistrationView, switchedOver: boolean }} params
- * @returns {ManageLink | null}
+ * @param {{
+ *   keys: RegistrationKeys,
+ *   registration: RegistrationView,
+ *   reapply: RegAccredLinkParams['reapply']
+ * }} params
+ * @returns {RegAccredLink | null}
  */
-const toManageLink = ({ keys, registration, switchedOver }) =>
-  switchedOver
-    ? buildManageLink({
-        baseUrl: config.get('regAccred.baseUrl'),
-        organisationNumber: keys.organisationNumber,
-        registrationNumber: keys.registrationNumber,
-        material: registration.material,
-        registrationStatus: registration.status.current
-      })
-    : null
-
-const manageLinkHasSwitchedOver = () =>
-  hasSwitchedOver(new Date(), config.get('regAccred.manageLinkShowFrom'))
+const toRegAccredLink = ({ keys, registration, reapply }) =>
+  buildRegAccredLink({
+    now: new Date(),
+    regAccred: config.get('regAccred'),
+    registrationStatus: registration.status.current,
+    manage: {
+      organisationNumber: keys.organisationNumber,
+      registrationNumber: keys.registrationNumber,
+      material: registration.material
+    },
+    reapply
+  })
 
 /**
  * The page's registration content, the same with or without an accreditation.
@@ -219,7 +215,7 @@ const manageLinkHasSwitchedOver = () =>
  *   year: Year,
  *   homepagePath: string
  * }} params
- * @returns {Omit<RegistrationViewModel, 'accreditation' | 'manageLink' | 'prns' | 'reapplyAccreditation'>}
+ * @returns {Omit<RegistrationViewModel, 'accreditation' | 'prns' | 'regAccredLink'>}
  */
 const buildRegistrationViewModel = ({
   request,
@@ -275,8 +271,7 @@ const buildRegistrationViewModel = ({
  *   accreditation: Accreditation,
  *   wasteBalance: WasteBalance | null,
  *   showsDecember: boolean,
- *   manageLink: ManageLink | null,
- *   reapplyAccreditation: ReapplyLink | null
+ *   regAccredLink: RegAccredLink | null
  * }} params
  * @returns {RegistrationViewModel}
  */
@@ -288,8 +283,7 @@ const buildViewModel = ({
   accreditation,
   wasteBalance,
   showsDecember,
-  manageLink,
-  reapplyAccreditation
+  regAccredLink
 }) => {
   const { noteType, noteTypePlural } = getNoteTypeDisplayNames(registration)
   const path = accreditationPath(keys)
@@ -305,13 +299,12 @@ const buildViewModel = ({
         : registeredOnlyPath({ ...keys, year })
     }),
     accreditation: toAccreditationTag(accreditation),
-    manageLink,
     prns: toPrns(
       request,
       { noteType, noteTypePlural },
       `${path}/packaging-recycling-notes`
     ),
-    reapplyAccreditation,
+    regAccredLink,
     wasteBalance: {
       availableAmount: wasteBalance?.availableAmount ?? null,
       noteTypePlural,
@@ -327,7 +320,7 @@ const buildViewModel = ({
  *   keys: RegistrationKeys,
  *   registration: RegistrationView,
  *   year: Year,
- *   manageLink: ManageLink | null
+ *   regAccredLink: RegAccredLink | null
  * }} params
  * @returns {RegistrationViewModel}
  */
@@ -336,7 +329,7 @@ const buildRegisteredOnlyViewModel = ({
   keys,
   registration,
   year,
-  manageLink
+  regAccredLink
 }) => ({
   ...buildRegistrationViewModel({
     request,
@@ -346,9 +339,8 @@ const buildRegisteredOnlyViewModel = ({
     homepagePath: registeredOnlyPath({ ...keys, year })
   }),
   accreditation: { exists: false },
-  manageLink,
   prns: null,
-  reapplyAccreditation: null
+  regAccredLink
 })
 
 /** @satisfies {Partial<HapiServerRoute<HapiRequest>>} */
@@ -417,11 +409,7 @@ export const registeredOnlyYearController = {
         keys,
         registration,
         year,
-        manageLink: toManageLink({
-          keys,
-          registration,
-          switchedOver: manageLinkHasSwitchedOver()
-        })
+        regAccredLink: toRegAccredLink({ keys, registration, reapply: null })
       })
     )
   }
@@ -460,21 +448,6 @@ export const controller = {
       showsDecemberBalance({ keys, backendToken, logger: request.logger })
     ])
 
-    // One reading of the clock, so the page offers one link or the other.
-    const switchedOver = manageLinkHasSwitchedOver()
-    // The ids stay until the registration service accepts numbers.
-    const reapplyAccreditation = switchedOver
-      ? null
-      : buildReapplyAccreditation({
-          now: new Date(),
-          baseUrl: config.get('regAccred.baseUrl'),
-          organisationId: ids.organisationId,
-          registrationId: ids.registrationId,
-          material: ids.material,
-          registrationStatus: registration.status.current,
-          year
-        })
-
     return h.view(
       VIEW,
       buildViewModel({
@@ -485,8 +458,17 @@ export const controller = {
         accreditation,
         wasteBalance,
         showsDecember,
-        manageLink: toManageLink({ keys, registration, switchedOver }),
-        reapplyAccreditation
+        regAccredLink: toRegAccredLink({
+          keys,
+          registration,
+          // The ids stay until Reg Accred accepts numbers.
+          reapply: {
+            organisationId: ids.organisationId,
+            registrationId: ids.registrationId,
+            material: ids.material,
+            year
+          }
+        })
       })
     )
   }
