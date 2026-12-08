@@ -1,5 +1,4 @@
 import convict from 'convict'
-import { format, isValid, parse } from 'date-fns'
 import Joi from 'joi'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,7 +15,6 @@ const dirname = path.dirname(fileURLToPath(import.meta.url))
 
 const fourHoursMs = 14400000
 const oneWeekMs = 604800000
-const SHOW_FROM_FORMAT = "yyyy-MM-dd'T'HH:mm"
 
 /**
  * @param {string} value
@@ -470,18 +468,17 @@ export const config = convict({
 config.validate({ allowed: 'strict' })
 
 /**
- * Convict format for `manageLink.showFrom`. It is compared as a string against
- * the UK time now, so it must round-trip exactly: parse accepts unpadded
- * fields that would then sort wrongly. Declared as a function so it is hoisted
- * for the schema above.
+ * Convict format for `manageLink.showFrom`: a wall-clock date-time with no
+ * offset, read as UK time. Declared as a function so it is hoisted for the
+ * schema above.
  * @param {string} value
  */
 export function assertValidManageLinkShowFrom(value) {
-  const parsed = parse(value, SHOW_FROM_FORMAT, new Date(0))
-
-  if (!isValid(parsed) || format(parsed, SHOW_FROM_FORMAT) !== value) {
+  try {
+    Temporal.PlainDateTime.from(value)
+  } catch {
     throw new Error(
-      `manageLink.showFrom must be a real UK date-time as YYYY-MM-DDTHH:mm, got "${value}"`
+      `manageLink.showFrom must be a UK date-time such as 2027-01-01T00:00, got "${value}"`
     )
   }
 }

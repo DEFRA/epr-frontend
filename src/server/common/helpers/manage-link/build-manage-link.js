@@ -1,5 +1,5 @@
 import { REGISTRATION_STATUS } from '#domain/organisations/model.js'
-import { formatUkDateTime } from '#server/common/helpers/format-time.js'
+import { UK_TIME_ZONE } from '#server/common/helpers/format-time.js'
 
 /**
  * @import { Material, RegistrationStatus } from '#domain/organisations/model.js'
@@ -11,13 +11,17 @@ import { formatUkDateTime } from '#server/common/helpers/format-time.js'
 
 /**
  * Whether the manage link has replaced the reapply link. `showFrom` is a UK
- * wall-clock `YYYY-MM-DDTHH:mm`, so it compares as a string against now in UK
- * time - both zero-padded - with no parsing and no offset to get wrong.
+ * wall-clock date-time, so it names a different instant in GMT and BST.
  * @param {Date} now
  * @param {string} showFrom
  */
 export const hasSwitchedOver = (now, showFrom) =>
-  formatUkDateTime(now) >= showFrom
+  Temporal.Instant.compare(
+    Temporal.Instant.fromEpochMilliseconds(now.getTime()),
+    Temporal.PlainDateTime.from(showFrom)
+      .toZonedDateTime(UK_TIME_ZONE)
+      .toInstant()
+  ) >= 0
 
 /**
  * The link to WS2's "Manage your registration and accreditation" page, or
