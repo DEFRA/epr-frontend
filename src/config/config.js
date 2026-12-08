@@ -1,4 +1,5 @@
 import convict from 'convict'
+import { format, isValid, parse } from 'date-fns'
 import Joi from 'joi'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -15,6 +16,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url))
 
 const fourHoursMs = 14400000
 const oneWeekMs = 604800000
+const SHOW_FROM_FORMAT = "yyyy-MM-dd'T'HH:mm"
 
 /**
  * The highest valid day-of-month to accept, for the current year.
@@ -476,6 +478,14 @@ export const config = convict({
       default: '',
       env: 'REAPPLY_ACCREDITATION_BASE_URL'
     }
+  },
+  manageLink: {
+    showFrom: {
+      doc: 'When the manage registration and accreditation link replaces the reapply link, as YYYY-MM-DDTHH:mm in UK local time (Europe/London), inclusive. Defaults to the prod switch-over, so a missing value behaves like prod',
+      format: assertValidManageLinkShowFrom,
+      default: '2027-01-01T00:00',
+      env: 'MANAGE_LINK_SHOW_FROM'
+    }
   }
 })
 
@@ -523,6 +533,23 @@ export function assertValidReapplyWindowBound(value) {
   if (month < 1 || month > 12 || day < 1 || day > maxDayOfMonth(month)) {
     throw new Error(
       `reapplyAccreditation window bound must name a real UK date, got "${value}"`
+    )
+  }
+}
+
+/**
+ * Convict format for `manageLink.showFrom`. It is compared as a string against
+ * the UK time now, so it must round-trip exactly: parse accepts unpadded
+ * fields that would then sort wrongly. Declared as a function so it is hoisted
+ * for the schema above.
+ * @param {string} value
+ */
+export function assertValidManageLinkShowFrom(value) {
+  const parsed = parse(value, SHOW_FROM_FORMAT, new Date(0))
+
+  if (!isValid(parsed) || format(parsed, SHOW_FROM_FORMAT) !== value) {
+    throw new Error(
+      `manageLink.showFrom must be a real UK date-time as YYYY-MM-DDTHH:mm, got "${value}"`
     )
   }
 }

@@ -1,6 +1,7 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import {
   assertOptionalHttpUrl,
+  assertValidManageLinkShowFrom,
   assertValidReapplyWindow,
   assertValidReapplyWindowBound,
   config,
@@ -147,6 +148,60 @@ describe('#config', () => {
     )
   })
 
+  describe(assertValidManageLinkShowFrom, () => {
+    it.for(['2027-01-01T00:00', '2026-12-31T23:59', '2028-02-29T09:05'])(
+      'should accept a switch-over at a real uk date-time (%s)',
+      (value) => {
+        expect(() => assertValidManageLinkShowFrom(value)).not.toThrow()
+      }
+    )
+
+    it.for([
+      '2027-02-29T00:00',
+      '2027-04-31T00:00',
+      '2027-13-01T00:00',
+      '2027-00-01T00:00',
+      '2027-01-00T00:00',
+      '2027-01-01T24:00',
+      '2027-01-01T09:60'
+    ])(
+      'should reject a switch-over that is not a real uk date-time (%s)',
+      (value) => {
+        expect(() => assertValidManageLinkShowFrom(value)).toThrow(
+          `manageLink.showFrom must be a real UK date-time as YYYY-MM-DDTHH:mm, got "${value}"`
+        )
+      }
+    )
+
+    it.for(['2027-01-01', '2027-01-01T', '2027-01-01T09'])(
+      'should reject a switch-over without a time (%s)',
+      (value) => {
+        expect(() => assertValidManageLinkShowFrom(value)).toThrow(
+          /must be a real UK date-time as YYYY-MM-DDTHH:mm/
+        )
+      }
+    )
+
+    it.for([
+      '2027-01-01T00:00:00',
+      '2027-01-01T00:00Z',
+      '2027-01-01T00:00+00:00',
+      '2027-1-01T00:00',
+      '2027-01-01T0:00',
+      '01-01T00:00',
+      'abc',
+      ''
+    ])('should reject a malformed switch-over (%s)', (value) => {
+      expect(() => assertValidManageLinkShowFrom(value)).toThrow(
+        /must be a real UK date-time as YYYY-MM-DDTHH:mm/
+      )
+    })
+
+    it('should default the switch-over to midnight on 1 january 2027 uk time', () => {
+      expect(config.get('manageLink.showFrom')).toBe('2027-01-01T00:00')
+    })
+  })
+
   describe(assertOptionalHttpUrl, () => {
     it.each([
       '',
@@ -174,7 +229,8 @@ describe('#config', () => {
         ['satisfactionSurvey.summaryLogUrl', 'not a url', /http\(s\) URL/],
         ['reapplyAccreditation.baseUrl', 'not a url', /http\(s\) URL/],
         ['reapplyAccreditation.windowStart', '09-31T09:00', /real UK date/],
-        ['reapplyAccreditation.windowEnd', 'abc', /MM-DDTHH:mm/]
+        ['reapplyAccreditation.windowEnd', 'abc', /MM-DDTHH:mm/],
+        ['manageLink.showFrom', '2027-02-29T00:00', /real UK date-time/]
       ])
     )('should reject %s = "%s" at startup', (key, value, message) => {
       config.set(key, value)
