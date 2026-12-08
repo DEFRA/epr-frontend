@@ -1356,7 +1356,7 @@ describe('registration and accreditation box', () => {
         baseUrl: ''
       }
     ])(
-      'should not offer the manage link $when',
+      'should offer only contact your regulator $when',
       async ({ registration, auth, baseUrl }, { server, msw }) => {
         config.set('regAccred.baseUrl', baseUrl)
         backendHolds(msw, { registration })
@@ -1366,7 +1366,10 @@ describe('registration and accreditation box', () => {
         const { statusCode, body } = await visit(server, { url, auth })
 
         expect(statusCode).toBe(statusCodes.ok)
-        expect(queryByRole(body, 'link', { name: manageLink })).toBeNull()
+        expect(
+          queryAllByRole(box(body), 'link').map((link) => link.textContent)
+        ).toStrictEqual(['contact your regulator'])
+        expect(box(body).textContent).not.toContain(notYetAvailable)
       }
     )
   })

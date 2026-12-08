@@ -13,12 +13,14 @@ import { path } from '#server/common/helpers/url-path.js'
 /**
  * @typedef {(
  *   { kind: 'manage'; href: string }
+ *   | { kind: 'notYetAvailable' }
  *   | { kind: 'reapply'; href: string; year: number }
- * )} RegAccredLink
+ * )} RegAccredOffer
  */
 
 /**
  * @typedef {{
+ *   hasWriteScope: boolean;
  *   manage: {
  *     material: Material;
  *     organisationNumber: OrganisationNumber;
@@ -33,7 +35,7 @@ import { path } from '#server/common/helpers/url-path.js'
  *   } | null;
  *   regAccred: { baseUrl: string; manageLinkShowFrom: string };
  *   registrationStatus: RegistrationStatus;
- * }} RegAccredLinkParams
+ * }} RegAccredOfferParams
  */
 
 /**
@@ -51,26 +53,32 @@ const hasSwitchedOver = (now, showFrom) =>
   ) >= 0
 
 /**
- * The link into Reg Accred from a registration page, or `null` when the
- * operator should not be offered one. From the switch-over it is the manage
- * page, on any year's page: Reg Accred shows the current year whichever page
- * links to it. Before, it is reapplying for next year, from a current-year
- * accredited page only.
- * @param {RegAccredLinkParams} params
- * @returns {RegAccredLink | null}
+ * What a registration page offers the operator in Reg Accred. From the
+ * switch-over it is the manage page, from any year's page - Reg Accred shows
+ * the current year whichever page links to it - or nothing. Before, it is
+ * reapplying for next year from a current-year accredited page, or word that
+ * management is not yet available.
+ * @param {RegAccredOfferParams} params
+ * @returns {RegAccredOffer | null}
  */
-export const buildRegAccredLink = ({
+export const buildRegAccredOffer = ({
   now,
   regAccred: { baseUrl, manageLinkShowFrom },
+  hasWriteScope,
   registrationStatus,
   manage,
   reapply
 }) => {
-  if (!baseUrl || registrationStatus !== REGISTRATION_STATUS.APPROVED) {
-    return null
-  }
+  const canLink =
+    !!baseUrl &&
+    hasWriteScope &&
+    registrationStatus === REGISTRATION_STATUS.APPROVED
 
   if (hasSwitchedOver(now, manageLinkShowFrom)) {
+    if (!canLink) {
+      return null
+    }
+
     const { organisationNumber, registrationNumber, material } = manage
 
     return {
@@ -82,8 +90,8 @@ export const buildRegAccredLink = ({
     }
   }
 
-  if (!reapply || reapply.year !== getYear(now)) {
-    return null
+  if (!canLink || !reapply || reapply.year !== getYear(now)) {
+    return { kind: 'notYetAvailable' }
   }
 
   const { organisationId, registrationId, material } = reapply

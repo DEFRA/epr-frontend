@@ -13,7 +13,7 @@ import {
   materialsHomepage
 } from '#server/common/helpers/organisations/registration-in-view.js'
 import { getNoteTypeDisplayNames } from '#server/common/helpers/prns/registration-helpers.js'
-import { buildRegAccredLink } from '#server/common/helpers/reg-accred-link/build-reg-accred-link.js'
+import { buildRegAccredOffer } from '#server/common/helpers/reg-accred-offer/build-reg-accred-offer.js'
 import { redirectPreservingMethod } from '#server/common/helpers/redirect-preserving-method.js'
 import {
   showsDecemberBalance,
@@ -37,7 +37,7 @@ import capitalize from 'lodash-es/capitalize.js'
  * @import { HapiRequest, HapiServerRoute } from '#server/common/hapi-types.js'
  * @import { Year } from '#server/common/helpers/year.js'
  * @import { Accreditation, RegistrationView } from '#server/common/helpers/organisations/organisation-view.js'
- * @import { RegAccredLink, RegAccredLinkParams } from '#server/common/helpers/reg-accred-link/build-reg-accred-link.js'
+ * @import { RegAccredOffer, RegAccredOfferParams } from '#server/common/helpers/reg-accred-offer/build-reg-accred-offer.js'
  * @import { DecemberBalanceBreakdown } from '#server/common/helpers/waste-balance/december-balance.js'
  * @import { WasteBalance } from '#server/common/helpers/waste-balance/types.js'
  * @import { AccreditationKeys, RegistrationKeys } from '#server/reports/helpers/report-paths.js'
@@ -72,7 +72,7 @@ const VIEW = 'registrations/index'
  *   isExporter: boolean;
  *   pageTitle: string;
  *   prns: { description: string; link: Link; manageLink: Link; title: string } | null;
- *   regAccredLink: RegAccredLink | null;
+ *   regAccredOffer: RegAccredOffer | null;
  *   registration: TaggedReference;
  *   reports: { link: Link };
  *   siteName: string | null;
@@ -187,16 +187,18 @@ const toPrns = (request, { noteType, noteTypePlural }, notesPath) => {
 
 /**
  * @param {{
+ *   request: HapiRequest,
  *   keys: RegistrationKeys,
  *   registration: RegistrationView,
- *   reapply: RegAccredLinkParams['reapply']
+ *   reapply: RegAccredOfferParams['reapply']
  * }} params
- * @returns {RegAccredLink | null}
+ * @returns {RegAccredOffer | null}
  */
-const toRegAccredLink = ({ keys, registration, reapply }) =>
-  buildRegAccredLink({
+const toRegAccredOffer = ({ request, keys, registration, reapply }) =>
+  buildRegAccredOffer({
     now: new Date(),
     regAccred: config.get('regAccred'),
+    hasWriteScope: hasWriteScope(request.auth.credentials),
     registrationStatus: registration.status.current,
     manage: {
       organisationNumber: keys.organisationNumber,
@@ -215,7 +217,7 @@ const toRegAccredLink = ({ keys, registration, reapply }) =>
  *   year: Year,
  *   homepagePath: string
  * }} params
- * @returns {Omit<RegistrationViewModel, 'accreditation' | 'prns' | 'regAccredLink'>}
+ * @returns {Omit<RegistrationViewModel, 'accreditation' | 'prns' | 'regAccredOffer'>}
  */
 const buildRegistrationViewModel = ({
   request,
@@ -271,7 +273,7 @@ const buildRegistrationViewModel = ({
  *   accreditation: Accreditation,
  *   wasteBalance: WasteBalance | null,
  *   showsDecember: boolean,
- *   regAccredLink: RegAccredLink | null
+ *   regAccredOffer: RegAccredOffer | null
  * }} params
  * @returns {RegistrationViewModel}
  */
@@ -283,7 +285,7 @@ const buildViewModel = ({
   accreditation,
   wasteBalance,
   showsDecember,
-  regAccredLink
+  regAccredOffer
 }) => {
   const { noteType, noteTypePlural } = getNoteTypeDisplayNames(registration)
   const path = accreditationPath(keys)
@@ -304,7 +306,7 @@ const buildViewModel = ({
       { noteType, noteTypePlural },
       `${path}/packaging-recycling-notes`
     ),
-    regAccredLink,
+    regAccredOffer,
     wasteBalance: {
       availableAmount: wasteBalance?.availableAmount ?? null,
       noteTypePlural,
@@ -320,7 +322,7 @@ const buildViewModel = ({
  *   keys: RegistrationKeys,
  *   registration: RegistrationView,
  *   year: Year,
- *   regAccredLink: RegAccredLink | null
+ *   regAccredOffer: RegAccredOffer | null
  * }} params
  * @returns {RegistrationViewModel}
  */
@@ -329,7 +331,7 @@ const buildRegisteredOnlyViewModel = ({
   keys,
   registration,
   year,
-  regAccredLink
+  regAccredOffer
 }) => ({
   ...buildRegistrationViewModel({
     request,
@@ -340,7 +342,7 @@ const buildRegisteredOnlyViewModel = ({
   }),
   accreditation: { exists: false },
   prns: null,
-  regAccredLink
+  regAccredOffer
 })
 
 /** @satisfies {Partial<HapiServerRoute<HapiRequest>>} */
@@ -409,7 +411,12 @@ export const registeredOnlyYearController = {
         keys,
         registration,
         year,
-        regAccredLink: toRegAccredLink({ keys, registration, reapply: null })
+        regAccredOffer: toRegAccredOffer({
+          request,
+          keys,
+          registration,
+          reapply: null
+        })
       })
     )
   }
@@ -458,7 +465,8 @@ export const controller = {
         accreditation,
         wasteBalance,
         showsDecember,
-        regAccredLink: toRegAccredLink({
+        regAccredOffer: toRegAccredOffer({
+          request,
           keys,
           registration,
           // The ids stay until Reg Accred accepts numbers.
