@@ -1802,12 +1802,26 @@ describe('#summaryLogUploadProgressController', () => {
           ]
         },
         {
-          name: 'a refusal on a linked 2027 row for a load the 2026 row has as exported, without the report to resubmit',
+          name: 'a refusal on a linked 2027 row for a load the 2026 row has as exported, without a report to resubmit',
           failure: {
             errorCode: 'PREVIOUS_YEAR_ROW_MISSING_REFUSED_OR_STOPPED',
             actual: 'Yes',
             previousYearRowId: '1000',
             deadline: '2027-02-27',
+            header: 'WAS_THE_WASTE_REFUSED'
+          },
+          expected: [
+            'Was the waste refused',
+            'Yes',
+            'Answer Yes in row 1000 of your 2026 summary log, as it needs to link directly to the date of export.'
+          ]
+        },
+        {
+          name: 'a refusal on a linked 2027 row for a load the 2026 row has as exported, without the 2026 row',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_MISSING_REFUSED_OR_STOPPED',
+            actual: 'Yes',
+            affectedReport: { year: 2026, cadence: 'monthly', period: 12 },
             header: 'WAS_THE_WASTE_REFUSED'
           },
           expected: ['Was the waste refused', 'Yes', 'Check this value']

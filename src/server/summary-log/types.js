@@ -42,7 +42,7 @@
  *   deadline?: string,
  *   previousYearRowId?: string,
  *   alreadyLinkedRowId?: string,
- *   affectedReport?: unknown
+ *   affectedReport?: PeriodRef
  * }} ValidationFailure
  */
 
@@ -74,7 +74,7 @@
  *   deadline?: string,
  *   previousYearRowId?: string,
  *   alreadyLinkedRowId?: string,
- *   affectedReport?: unknown,
+ *   affectedReport?: PeriodRef,
  *   location: {
  *     sheet: string,
  *     table: string,

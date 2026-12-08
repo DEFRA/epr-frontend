@@ -9,11 +9,9 @@ import {
   formatDateShort
 } from '#server/common/helpers/format-date.js'
 import { isYear, yearOf } from '#server/common/helpers/year.js'
-import { CADENCE } from '#server/reports/constants.js'
 import { formatPeriodLabel } from '#server/reports/helpers/format-period-label.js'
 import { LEDGER_KINDS } from '#domain/ledger-kinds.js'
 import { rowIdSchema } from '#domain/summary-logs/loads-schema.js'
-import Joi from 'joi'
 import partition from 'lodash-es/partition.js'
 
 /**
@@ -303,23 +301,12 @@ const isMissingDataFailure = (failure) =>
 const isAlreadyLinkedFailure = (failure) =>
   isLinkedRowFailure(failure) && isRowId(failure.alreadyLinkedRowId)
 
-const MAX_REPORTING_PERIOD = 12
-
-const affectedReportSchema = Joi.object({
-  year: Joi.number().integer().required(),
-  cadence: Joi.string()
-    .valid(...Object.values(CADENCE))
-    .required(),
-  period: Joi.number().integer().min(1).max(MAX_REPORTING_PERIOD).required()
-}).required()
-
 /**
  * @param {LocatedCellFailure} failure
  * @returns {failure is RefusedOrStoppedFailure}
  */
 const isRefusedOrStoppedFailure = (failure) =>
-  isLinkedRowFailure(failure) &&
-  affectedReportSchema.validate(failure.affectedReport).error === undefined
+  isLinkedRowFailure(failure) && failure.affectedReport !== undefined
 
 /**
  * @param {LocatedCellFailure} failure
@@ -409,19 +396,30 @@ const previousYearRowMissingDataProblem = (failure, localise, { year }) =>
       })
     : undefined
 
-/** @type {CellProblem} */
-const previousYearRowRefusedOrStoppedProblem = (failure, localise) =>
-  isRefusedOrStoppedFailure(failure)
-    ? localise(`summary-log:cellReason.${failure.errorCode}`, {
-        affectedReport: formatPeriodLabel(
-          failure.affectedReport,
-          failure.affectedReport.cadence,
-          localise
-        ),
+/**
+ * The backend names no report when the date of export is outside the previous
+ * year, so the message then leaves out the report to resubmit.
+ * @type {CellProblem}
+ */
+const previousYearRowRefusedOrStoppedProblem = (failure, localise) => {
+  if (isRefusedOrStoppedFailure(failure)) {
+    return localise(`summary-log:cellReason.${failure.errorCode}`, {
+      affectedReport: formatPeriodLabel(
+        failure.affectedReport,
+        failure.affectedReport.cadence,
+        localise
+      ),
+      previousYear: failure.expected,
+      previousYearRowId: failure.previousYearRowId
+    })
+  }
+  return isLinkedRowFailure(failure)
+    ? localise(`summary-log:cellReason.${failure.errorCode}_WITHOUT_REPORT`, {
         previousYear: failure.expected,
         previousYearRowId: failure.previousYearRowId
       })
     : undefined
+}
 
 /** @type {CellProblem} */
 const previousYearRowAlreadyLinkedProblem = (failure, localise, { year }) =>

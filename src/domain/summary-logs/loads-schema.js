@@ -14,12 +14,21 @@ export const loadCategorySchema = Joi.object({
   rowIds: Joi.array().items(rowIdSchema).required()
 })
 
+const periodRefSchema = Joi.object({
+  year: Joi.number().integer().required(),
+  cadence: Joi.string()
+    .valid(...Object.values(CADENCE))
+    .required(),
+  period: Joi.number().integer().required()
+})
+
 const validationFailureSchema = Joi.object({
   location: Joi.object({
     rowId: rowIdSchema
   }).unknown(true),
   previousYearRowId: rowIdSchema,
-  alreadyLinkedRowId: rowIdSchema
+  alreadyLinkedRowId: rowIdSchema,
+  affectedReport: periodRefSchema
 }).unknown(true)
 
 export const loadValiditySchema = Joi.object({
@@ -81,14 +90,6 @@ const periodStatusByChangeSchema = Joi.object({
 // tell "backend has not shipped this field yet" (undefined -> fall back to the
 // raw closed-period counts) apart from "backend shipped it and no figures
 // changed" (empty array -> no resubmission needed).
-const periodRefSchema = Joi.object({
-  year: Joi.number().integer().required(),
-  cadence: Joi.string()
-    .valid(...Object.values(CADENCE))
-    .required(),
-  period: Joi.number().integer().required()
-})
-
 export const loadsByReportingPeriodSchema = Joi.object({
   openPeriodLoads: periodStatusByChangeSchema.required(),
   closedPeriodLoads: periodStatusByChangeSchema.required(),
