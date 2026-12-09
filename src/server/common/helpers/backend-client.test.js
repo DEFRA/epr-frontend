@@ -129,6 +129,16 @@ describe('backend-client', () => {
           ])
         }
       )
+
+      it('should ask for the media type a call names', async ({ msw }) => {
+        const requests = recordRequests(msw, 'get')
+
+        await backend(token).get('/v1/thing', {
+          accept: 'application/vnd.api+json'
+        })
+
+        expect(requests).toMatchObject([{ accept: 'application/vnd.api+json' }])
+      })
     })
 
     describe('responses', () => {
@@ -137,6 +147,15 @@ describe('backend-client', () => {
           description: 'the json body',
           response: () => HttpResponse.json({ id: 'thing-1' }),
           expected: { id: 'thing-1' }
+        },
+        {
+          description: 'a JSON:API body',
+          response: () =>
+            HttpResponse.json(
+              { data: { id: 'thing-1' } },
+              { headers: { 'content-type': 'application/vnd.api+json' } }
+            ),
+          expected: { data: { id: 'thing-1' } }
         },
         {
           description: 'undefined when there is no json body',
