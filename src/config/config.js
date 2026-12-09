@@ -17,16 +17,6 @@ const fourHoursMs = 14400000
 const oneWeekMs = 604800000
 
 /**
- * The highest valid day-of-month to accept, for the current year.
- * @param {number} month 1-12
- * @returns {number}
- */
-function maxDayOfMonth(month) {
-  const currentYear = new Date().getFullYear()
-  return new Date(currentYear, month, 0).getDate()
-}
-
-/**
  * @param {string} value
  */
 export const assertOptionalHttpUrl = (value) =>
@@ -457,24 +447,18 @@ export const config = convict({
       env: 'FEATURE_FLAG_WASTE_RECORDS_DOWNLOAD'
     }
   },
-  reapplyAccreditation: {
-    windowStart: {
-      doc: 'Recurring annual start (inclusive) of the reapply-for-accreditation window, as MM-DDTHH:mm in UK local time (Europe/London)',
-      format: assertValidReapplyWindowBound,
-      default: '09-01T09:05',
-      env: 'REAPPLY_ACCREDITATION_WINDOW_START'
-    },
-    windowEnd: {
-      doc: 'Recurring annual end (inclusive) of the reapply-for-accreditation window, as MM-DDTHH:mm in UK local time (Europe/London)',
-      format: assertValidReapplyWindowBound,
-      default: '12-31T23:59',
-      env: 'REAPPLY_ACCREDITATION_WINDOW_END'
-    },
+  regAccred: {
     baseUrl: {
-      doc: 'WS2 register/enrol frontend base URL the reapply link points at',
+      doc: 'Base URL of the Reg Accred (epr-register-enrol-frontend) service the reapply and manage links point at',
       format: assertOptionalHttpUrl,
       default: '',
-      env: 'REAPPLY_ACCREDITATION_BASE_URL'
+      env: 'REG_ACCRED_BASE_URL'
+    },
+    manageLinkShowFrom: {
+      doc: 'When the manage link replaces the reapply link: YYYY-MM-DDTHH:mm, UK local time, inclusive. Defaults to prod',
+      format: assertValidManageLinkShowFrom,
+      default: '2027-01-01T00:00',
+      env: 'REG_ACCRED_MANAGE_LINK_SHOW_FROM'
     }
   }
 })
@@ -482,52 +466,20 @@ export const config = convict({
 config.validate({ allowed: 'strict' })
 
 /**
- * Fail fast on a misconfigured reapply window. The feature has no flag and is
- * gated entirely on this config, so a silent bad value is a silent kill switch.
- * Both bounds are validated for shape by `assertValidReapplyWindowBound`
- * (invalid dates such as 02-30 are already unrepresentable by the time this
- * runs); this guard covers the one thing a single bound cannot check on its
- * own - the start being after the end. Because both are zero-padded
- * `MM-DDTHH:mm`, a plain string comparison orders them correctly and stays
- * year-independent, so the annual recurrence still holds.
- * @param {{ windowStart: string; windowEnd: string }} window
- */
-export const assertValidReapplyWindow = ({ windowStart, windowEnd }) => {
-  if (windowStart > windowEnd) {
-    throw new Error(
-      `reapplyAccreditation.windowStart (${windowStart}) must not be after windowEnd (${windowEnd})`
-    )
-  }
-}
-
-/**
- * Convict format for `reapplyAccreditation.windowStart` / `windowEnd`. Must be
- * `MM-DDTHH:mm` (year omitted - the window recurs annually) naming a real UK
- * wall-clock date and time, so an invalid date stays unrepresentable rather
- * than silently rolling over at resolution time. Declared as a function so it
- * is hoisted for the schema above.
+ * Convict format for `regAccred.manageLinkShowFrom`: a wall-clock date-time with no
+ * offset, read as UK time. Declared as a function so it is hoisted for the
+ * schema above.
  * @param {string} value
  */
-export function assertValidReapplyWindowBound(value) {
-  const match = /^(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d)$/.exec(value)
-
-  if (!match) {
+export function assertValidManageLinkShowFrom(value) {
+  try {
+    Temporal.PlainDateTime.from(value)
+  } catch {
     throw new Error(
-      `reapplyAccreditation window bound must be MM-DDTHH:mm (24-hour), got "${value}"`
-    )
-  }
-
-  const month = Number(match[1])
-  const day = Number(match[2])
-
-  if (month < 1 || month > 12 || day < 1 || day > maxDayOfMonth(month)) {
-    throw new Error(
-      `reapplyAccreditation window bound must name a real UK date, got "${value}"`
+      `regAccred.manageLinkShowFrom must be a UK date-time such as 2027-01-01T00:00, got "${value}"`
     )
   }
 }
-
-assertValidReapplyWindow(config.get('reapplyAccreditation'))
 
 export const isProductionEnvironment = () =>
   config.get('cdpEnvironment') === 'prod'

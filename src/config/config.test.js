@@ -1,8 +1,7 @@
-import { afterEach, describe, it, expect, vi } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 import {
   assertOptionalHttpUrl,
-  assertValidReapplyWindow,
-  assertValidReapplyWindowBound,
+  assertValidManageLinkShowFrom,
   config,
   isLocalEnvironment,
   isProductionEnvironment
@@ -61,90 +60,27 @@ describe('#config', () => {
     })
   })
 
-  describe(assertValidReapplyWindow, () => {
-    it('should accept a valid non-wrapping window', () => {
+  describe(assertValidManageLinkShowFrom, () => {
+    it('should accept a uk wall-clock date-time', () => {
       expect(() =>
-        assertValidReapplyWindow({
-          windowStart: '09-01T09:00',
-          windowEnd: '12-31T23:59'
-        })
+        assertValidManageLinkShowFrom('2027-01-01T00:00')
       ).not.toThrow()
     })
 
-    it('should accept a window whose start and end are the same instant', () => {
-      expect(() =>
-        assertValidReapplyWindow({
-          windowStart: '09-01T09:00',
-          windowEnd: '09-01T09:00'
-        })
-      ).not.toThrow()
-    })
-
-    it('should throw when the start is after the end', () => {
-      expect(() =>
-        assertValidReapplyWindow({
-          windowStart: '12-01T00:00',
-          windowEnd: '02-01T00:00'
-        })
-      ).toThrow(/must not be after/)
-    })
-  })
-
-  describe(assertValidReapplyWindowBound, () => {
-    it.each(['09-01T09:00', '01-01T00:00', '12-31T23:59'])(
-      'should accept a valid MM-DDTHH:mm bound "%s"',
+    it.for(['2027-02-29T00:00', '2027-01-01T00:00Z', 'abc'])(
+      'should reject a switch-over that is not a uk wall-clock date-time (%s)',
       (value) => {
-        expect(() => assertValidReapplyWindowBound(value)).not.toThrow()
+        expect(() => assertValidManageLinkShowFrom(value)).toThrow(
+          `regAccred.manageLinkShowFrom must be a UK date-time such as 2027-01-01T00:00, got "${value}"`
+        )
       }
     )
 
-    describe('29 February (depends on the current year being a leap year)', () => {
-      afterEach(() => {
-        vi.useRealTimers()
-      })
-
-      it('accepts 02-29 when the current year is a leap year', () => {
-        vi.setSystemTime(new Date('2028-06-01'))
-        expect(() => assertValidReapplyWindowBound('02-29T00:00')).not.toThrow()
-      })
-
-      it('rejects 02-29 when the current year is not a leap year', () => {
-        vi.setSystemTime(new Date('2026-06-01'))
-        expect(() => assertValidReapplyWindowBound('02-29T00:00')).toThrow(
-          /must name a real UK date/
-        )
-      })
-    })
-
-    it.each([
-      '9-01T09:00',
-      '09-1T09:00',
-      '09-01T9:00',
-      '09-01 09:00',
-      '09-01T24:00',
-      '09-01T09:60',
-      'abc',
-      ''
-    ])('should throw for a malformed bound "%s"', (value) => {
-      expect(() => assertValidReapplyWindowBound(value)).toThrow(
-        /must be MM-DDTHH:mm/
+    it('should default the switch-over to midnight on 1 january 2027 uk time', () => {
+      expect(config.get('regAccred.manageLinkShowFrom')).toBe(
+        '2027-01-01T00:00'
       )
     })
-
-    it.each([
-      '13-01T09:00',
-      '00-01T09:00',
-      '09-31T09:00',
-      '02-30T00:00',
-      '04-31T00:00'
-    ])(
-      'should throw for a bound naming a date that does not exist "%s"',
-      (value) => {
-        expect(() => assertValidReapplyWindowBound(value)).toThrow(
-          /must name a real UK date/
-        )
-      }
-    )
   })
 
   describe(assertOptionalHttpUrl, () => {
@@ -169,12 +105,15 @@ describe('#config', () => {
   describe('custom formats wired into the schema', () => {
     it.each(
       /** @type {[Parameters<typeof config.reset>[0], string, RegExp][]} */ ([
+        ['regAccred.baseUrl', 'not a url', /http\(s\) URL/],
+        [
+          'regAccred.manageLinkShowFrom',
+          '2027-02-29T00:00',
+          /must be a UK date-time/
+        ],
         ['satisfactionSurvey.prnUrl', 'not a url', /http\(s\) URL/],
         ['satisfactionSurvey.reportUrl', 'not a url', /http\(s\) URL/],
-        ['satisfactionSurvey.summaryLogUrl', 'not a url', /http\(s\) URL/],
-        ['reapplyAccreditation.baseUrl', 'not a url', /http\(s\) URL/],
-        ['reapplyAccreditation.windowStart', '09-31T09:00', /real UK date/],
-        ['reapplyAccreditation.windowEnd', 'abc', /MM-DDTHH:mm/]
+        ['satisfactionSurvey.summaryLogUrl', 'not a url', /http\(s\) URL/]
       ])
     )('should reject %s = "%s" at startup', (key, value, message) => {
       config.set(key, value)

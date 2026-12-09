@@ -165,14 +165,15 @@
                 </div>
               </div>
               <div class="govuk-summary-card__content">
-                {# Applying is the operator's to do, and the invitation reads as
-                   one sentence, so a session holding no write scope gets the
-                   other branch rather than a lead-in with nothing to follow it. #}
-                {% if reapplyAccreditation and hasWriteScope %}
+                {% if regAccredOffer.kind == "manage" %}
                 <p class="govuk-body">
-                  {{ localise("registrations:reapplyAccreditationLead") }} <a href="{{ reapplyAccreditation.href }}" class="govuk-link">{{ localise("registrations:reapplyAccreditationLink", { year: reapplyAccreditation.year }) }}</a>.
+                  <a href="{{ regAccredOffer.href }}" class="govuk-link">{{ localise("registrations:manageRegistrationAndAccreditationLink") }}</a>
                 </p>
-                {% else %}
+                {% elif regAccredOffer.kind == "reapply" %}
+                <p class="govuk-body">
+                  {{ localise("registrations:reapplyAccreditationLead") }} <a href="{{ regAccredOffer.href }}" class="govuk-link">{{ localise("registrations:reapplyAccreditationLink", { year: regAccredOffer.year }) }}</a>.
+                </p>
+                {% elif regAccredOffer.kind == "notYetAvailable" %}
                 <p class="govuk-body">
                   {{ localise("registrations:registrationNotAvailablePart1") }}
                 </p>
