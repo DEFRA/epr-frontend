@@ -89,8 +89,8 @@ const reapplyOffer = (
 }
 
 /**
- * From the switch-over, the manage link or nothing. Before, the reapply link
- * from a current-year page, or "not yet available".
+ * Any year's page may link to manage: Reg Accred shows the current year
+ * whichever page links to it.
  * @param {RegAccredOfferParams} params
  * @returns {RegAccredOffer | null}
  */
