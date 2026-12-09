@@ -396,30 +396,19 @@ const previousYearRowMissingDataProblem = (failure, localise, { year }) =>
       })
     : undefined
 
-/**
- * The backend names no report when the date of export is outside the previous
- * year, so the message then leaves out the report to resubmit.
- * @type {CellProblem}
- */
-const previousYearRowRefusedOrStoppedProblem = (failure, localise) => {
-  if (isRefusedOrStoppedFailure(failure)) {
-    return localise(`summary-log:cellReason.${failure.errorCode}`, {
-      affectedReport: formatPeriodLabel(
-        failure.affectedReport,
-        failure.affectedReport.cadence,
-        localise
-      ),
-      previousYear: failure.expected,
-      previousYearRowId: failure.previousYearRowId
-    })
-  }
-  return isLinkedRowFailure(failure)
-    ? localise(`summary-log:cellReason.${failure.errorCode}_WITHOUT_REPORT`, {
+/** @type {CellProblem} */
+const previousYearRowRefusedOrStoppedProblem = (failure, localise) =>
+  isRefusedOrStoppedFailure(failure)
+    ? localise(`summary-log:cellReason.${failure.errorCode}`, {
+        affectedReport: formatPeriodLabel(
+          failure.affectedReport,
+          failure.affectedReport.cadence,
+          localise
+        ),
         previousYear: failure.expected,
         previousYearRowId: failure.previousYearRowId
       })
     : undefined
-}
 
 /** @type {CellProblem} */
 const previousYearRowAlreadyLinkedProblem = (failure, localise, { year }) =>

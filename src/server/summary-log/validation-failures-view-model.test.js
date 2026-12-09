@@ -6,7 +6,7 @@ import en from './en.json' with { type: 'json' }
 
 import { CELL_PROBLEMS } from './validation-failures-view-model.js'
 
-const WORDING_VARIANTS = /_(EXPORTED|REGISTERED_ONLY|WITHOUT_REPORT)$/
+const WORDING_VARIANTS = /_(EXPORTED|REGISTERED_ONLY)$/
 
 const messagesWithValues = Object.entries(en.cellReason)
   .filter(([, message]) => message.includes('{{'))

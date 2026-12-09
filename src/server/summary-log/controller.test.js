@@ -1810,11 +1810,7 @@ describe('#summaryLogUploadProgressController', () => {
             deadline: '2027-02-27',
             header: 'WAS_THE_WASTE_REFUSED'
           },
-          expected: [
-            'Was the waste refused',
-            'Yes',
-            'Answer Yes in row 1000 of your 2026 summary log, as it needs to link directly to the date of export.'
-          ]
+          expected: ['Was the waste refused', 'Yes', 'Check this value']
         },
         {
           name: 'a refusal on a linked 2027 row for a load the 2026 row has as exported, without the 2026 row',
