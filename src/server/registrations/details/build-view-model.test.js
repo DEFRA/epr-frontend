@@ -80,6 +80,7 @@ const anExporter = {
 const anAccreditation = (overrides) => ({
   accreditationNumber: toAccreditationNumber('A26ER5001180114PL'),
   prns: { open: true },
+  prnIssuance: { tonnageBand: 'up_to_500' },
   status: {
     current: 'approved',
     timeline: [{ status: 'approved', at: '2026-07-01T09:00:00.000Z' }]

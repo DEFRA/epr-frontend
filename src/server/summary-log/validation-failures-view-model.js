@@ -9,6 +9,7 @@ import {
   formatDateShort
 } from '#server/common/helpers/format-date.js'
 import { isYear, yearOf } from '#server/common/helpers/year.js'
+import { formatPeriodLabel } from '#server/reports/helpers/format-period-label.js'
 import { LEDGER_KINDS } from '#domain/ledger-kinds.js'
 import { rowIdSchema } from '#domain/summary-logs/loads-schema.js'
 import partition from 'lodash-es/partition.js'
@@ -26,6 +27,7 @@ import partition from 'lodash-es/partition.js'
  * @import { LedgerKind } from '#domain/ledger-kinds.js'
  * @import { CalendarDate } from '#server/common/helpers/calendar-date.js'
  * @import { Year } from '#server/common/helpers/year.js'
+ * @import { PeriodRef } from './types.js'
  */
 
 /** @typedef {{ year: Year, kind: LedgerKind }} SummaryLogLedger */
@@ -254,6 +256,7 @@ const EXPORTED_TAB_TABLES = new Set([
  * @typedef {PreviousYearLinkFailure & { previousYearRowId: RowId }} LinkedRowFailure
  * @typedef {LinkedRowFailure & { deadline: CalendarDate }} MissingDataFailure
  * @typedef {LinkedRowFailure & { alreadyLinkedRowId: RowId }} AlreadyLinkedFailure
+ * @typedef {LinkedRowFailure & { affectedReport: PeriodRef }} RefusedOrStoppedFailure
  * @typedef {PreviousYearLinkFailure & { deadline: CalendarDate }} ValueDiffersFailure
  */
 
@@ -297,6 +300,13 @@ const isMissingDataFailure = (failure) =>
  */
 const isAlreadyLinkedFailure = (failure) =>
   isLinkedRowFailure(failure) && isRowId(failure.alreadyLinkedRowId)
+
+/**
+ * @param {LocatedCellFailure} failure
+ * @returns {failure is RefusedOrStoppedFailure}
+ */
+const isRefusedOrStoppedFailure = (failure) =>
+  isLinkedRowFailure(failure) && failure.affectedReport !== undefined
 
 /**
  * @param {LocatedCellFailure} failure
@@ -387,6 +397,20 @@ const previousYearRowMissingDataProblem = (failure, localise, { year }) =>
     : undefined
 
 /** @type {CellProblem} */
+const previousYearRowRefusedOrStoppedProblem = (failure, localise) =>
+  isRefusedOrStoppedFailure(failure)
+    ? localise(`summary-log:cellReason.${failure.errorCode}`, {
+        affectedReport: formatPeriodLabel(
+          failure.affectedReport,
+          failure.affectedReport.cadence,
+          localise
+        ),
+        previousYear: failure.expected,
+        previousYearRowId: failure.previousYearRowId
+      })
+    : undefined
+
+/** @type {CellProblem} */
 const previousYearRowAlreadyLinkedProblem = (failure, localise, { year }) =>
   isAlreadyLinkedFailure(failure)
     ? localise(`summary-log:cellReason.${failure.errorCode}`, {
@@ -422,7 +446,7 @@ export const CELL_PROBLEMS = Object.freeze({
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_EXPORTED_WITHOUT_DATE]:
     previousYearRowMissingDataProblem,
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_MISSING_REFUSED_OR_STOPPED]:
-    previousYearRowMissingDataProblem,
+    previousYearRowRefusedOrStoppedProblem,
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_VALUE_DIFFERS]:
     previousYearRowValueDiffersProblem,
   [VALIDATION_CODE.PREVIOUS_YEAR_ROW_REFUSED]: previousYearRowProblem,

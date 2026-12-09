@@ -96,3 +96,14 @@ export const TONNAGE_BAND = Object.freeze({
   UP_TO_10000: 'up_to_10000',
   OVER_10000: 'over_10000'
 })
+
+/**
+ * The most tonnage each band allows notes for; the top band has no limit.
+ * @type {Readonly<Record<TonnageBand, number | null>>}
+ */
+export const TONNAGE_BAND_LIMIT = Object.freeze({
+  [TONNAGE_BAND.UP_TO_500]: 500,
+  [TONNAGE_BAND.UP_TO_5000]: 5000,
+  [TONNAGE_BAND.UP_TO_10000]: 10000,
+  [TONNAGE_BAND.OVER_10000]: null
+})
