@@ -160,7 +160,7 @@
     },
     "ioredis": "6.0.0",
     "joi@18": "18.3.1",
-    "minimatch@>=7.0.0 <11.0.8": "11.0.8",
+    "minimatch@>=7.0.0 <11.0.10": "11.0.10",
     "stylelint-config-gds": {
       "stylelint": "$stylelint"
     },
