@@ -158,6 +158,7 @@ const accreditationDetails = {
   accreditation: {
     accreditationNumber: toAccreditationNumber('A26ER5001180114PL'),
     prns: { open: true },
+    prnIssuance: { tonnageBand: 'up_to_10000' },
     status: {
       current: 'approved',
       timeline: [{ status: 'approved', at: '2026-07-01T09:00:00.000Z' }]
@@ -311,7 +312,7 @@ describe('the accreditation details page', () => {
     )
   })
 
-  it('summarises the status, number, balance and latest summary log, in that order', async ({
+  it('summarises the status, number, balance, tonnage band and latest summary log, in that order', async ({
     server
   }) => {
     const { body } = await visit(server, regulator)
@@ -320,6 +321,7 @@ describe('the accreditation details page', () => {
       ['Accreditation status', 'Approved'],
       ['Accreditation number', 'A26ER5001180114PL'],
       ['Waste balance available (tonnes)', '987.25'],
+      ['Current tonnage band', 'Up to 10,000 tonnes'],
       ['Latest summary log', 'Download']
     ])
   })
@@ -345,6 +347,7 @@ describe('the accreditation details page', () => {
       ['Accreditation number', 'A26ER5001180114PL'],
       ['December waste balance (tonnes)', '120.25'],
       ['Non-December waste balance (tonnes)', '867.00'],
+      ['Current tonnage band', 'Up to 10,000 tonnes'],
       ['Latest summary log', 'Download']
     ])
   })

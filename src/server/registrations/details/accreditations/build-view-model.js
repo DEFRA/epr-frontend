@@ -28,6 +28,7 @@ import { toRegistrationTrail } from '../helpers/accreditation-child-page.js'
 import { toCaption } from '../helpers/caption.js'
 import { toDateRange } from '../helpers/date-range.js'
 import { toReportRows, toReportsHead } from '../helpers/report-rows.js'
+import { toTonnageBandRow } from './helpers/tonnage-band-row.js'
 import { accreditedDateRange } from '#server/common/helpers/organisations/registration-years.js'
 
 /**
@@ -232,6 +233,7 @@ const toSummaryRows = ({
     value: accreditation.accreditationNumber
   },
   ...toBalanceRows({ localise, showsDecember, wasteBalance }),
+  toTonnageBandRow({ accreditation, localise }),
   toLatestSummaryLogRow({
     ledgerEvents,
     localise,

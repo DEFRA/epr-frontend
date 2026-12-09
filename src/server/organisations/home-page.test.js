@@ -108,6 +108,7 @@ const organisationOf = (overrides = {}) => ({
 const approved2026 = {
   accreditationNumber: toAccreditationNumber('A26ER1'),
   prns: { open: true },
+  prnIssuance: { tonnageBand: 'up_to_500' },
   status: { current: 'approved', timeline: [] }
 }
 
@@ -285,6 +286,7 @@ describe('the organisation home page', () => {
               2026: {
                 accreditationNumber: toAccreditationNumber('A26ER1'),
                 prns: { open: true },
+                prnIssuance: { tonnageBand: 'up_to_500' },
                 status: { current, timeline: [] }
               }
             }
@@ -308,6 +310,7 @@ describe('the organisation home page', () => {
             2026: {
               accreditationNumber: toAccreditationNumber('A26ER1'),
               prns: { open: true },
+              prnIssuance: { tonnageBand: 'up_to_500' },
               status: { current: 'cancelled', timeline: [] }
             }
           }
@@ -330,6 +333,7 @@ describe('the organisation home page', () => {
             2025: {
               accreditationNumber: toAccreditationNumber('A25ER1'),
               prns: { open: true },
+              prnIssuance: { tonnageBand: 'up_to_500' },
               status: { current: 'approved', timeline: [] }
             }
           }
@@ -352,6 +356,7 @@ describe('the organisation home page', () => {
             2025: {
               accreditationNumber: toAccreditationNumber('A25ER1'),
               prns: { open: true },
+              prnIssuance: { tonnageBand: 'up_to_500' },
               status: { current: 'approved', timeline: [] }
             }
           }
@@ -480,6 +485,7 @@ describe('the organisation home page', () => {
             2025: {
               accreditationNumber: toAccreditationNumber('A25ER1'),
               prns: { open: true },
+              prnIssuance: { tonnageBand: 'up_to_500' },
               status: { current: 'suspended', timeline: [] }
             }
           }
@@ -499,6 +505,7 @@ describe('the organisation home page', () => {
             2026: {
               accreditationNumber: toAccreditationNumber('A26ER1'),
               prns: { open: true },
+              prnIssuance: { tonnageBand: 'up_to_500' },
               status: { current: 'suspended', timeline: [] }
             }
           }
@@ -520,6 +527,7 @@ describe('the organisation home page', () => {
             2026: {
               accreditationNumber: toAccreditationNumber('A26ER1'),
               prns: { open: true },
+              prnIssuance: { tonnageBand: 'up_to_500' },
               status: { current: 'cancelled', timeline: [] }
             }
           }
