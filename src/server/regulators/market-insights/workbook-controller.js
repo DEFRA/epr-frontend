@@ -29,7 +29,7 @@ export const marketInsightsWorkbookController = ({
   unredacted = false
 } = {}) => ({
   /**
-   * @param {HapiRequest & { params: { year: Year }, query: { months?: string } }} request
+   * @param {HapiRequest & { params: { year: Year }, query: { through?: string } }} request
    * @param {ResponseToolkit} h
    */
   async handler(request, h) {

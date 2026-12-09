@@ -22,8 +22,8 @@
       <form method="get" action="{{ workbookHref }}" novalidate>
         {% if workbookMonthChoices %}
           {{ govukRadios({
-            name: "months",
-            idPrefix: "months",
+            name: "through",
+            idPrefix: "through",
             fieldset: {
               legend: {
                 text: localise('regulators:marketInsights:workbook:months:legend'),

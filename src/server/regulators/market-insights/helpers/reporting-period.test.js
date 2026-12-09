@@ -7,8 +7,10 @@ import {
   describeReportingPeriod,
   lastMonthOf,
   nameOf,
+  periodsWithin,
   reportingPeriodNow,
-  reportingPeriodOf
+  reportingPeriodOf,
+  yearBefore
 } from './reporting-period.js'
 import { toYear } from '#server/common/helpers/year.js'
 
@@ -246,6 +248,24 @@ describe(closedPeriodOf, () => {
       month: 12,
       months: januaryTo(2026, 12)
     })
+  })
+})
+
+describe(yearBefore, () => {
+  it('names the year before', () => {
+    expect(yearBefore(toYear(2027))).toBe(2026)
+  })
+})
+
+describe(periodsWithin, () => {
+  it('runs from January alone to the whole period', () => {
+    expect(
+      periodsWithin({
+        year: toYear(2026),
+        month: 3,
+        months: januaryTo(2026, 3)
+      }).map(lastMonthOf)
+    ).toStrictEqual(['2026-01', '2026-02', '2026-03'])
   })
 })
 

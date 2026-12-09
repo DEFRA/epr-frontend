@@ -181,6 +181,21 @@ export const reportingPeriodOf = (year) => {
 export const lastMonthOf = ({ year, month }) => `${year}-${twoDigits(month)}`
 
 /**
+ * @param {Year} year
+ * @returns {Year}
+ */
+export const yearBefore = (year) => toYear(year - 1)
+
+/**
+ * Each period from January to a month of another period's year: January
+ * alone, then January to February, and so on to that period itself.
+ * @param {ReportingPeriod} period
+ * @returns {ReportingPeriod[]}
+ */
+export const periodsWithin = ({ year, month }) =>
+  Array.from({ length: month }, (_, index) => periodThrough(year, index + 1))
+
+/**
  * The day the last month of a period closes: its returns are due the day
  * before.
  * @param {ReportingPeriod} period

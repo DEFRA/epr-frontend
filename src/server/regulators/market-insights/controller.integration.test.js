@@ -18,14 +18,19 @@ import {
   queryByRole
 } from '@testing-library/dom'
 import { http, HttpResponse } from 'msw'
-import { afterAll, beforeAll, describe, expect, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, vi } from 'vitest'
 
 import { offeredYears } from './helpers/offered-years.js'
 import { yearPath } from './helpers/year-path.js'
 
+/** @import { HapiServer } from '#server/common/hapi-types.js' */
+
 vi.mock(import('./helpers/offered-years.js'))
 
 const landingUrl = yearPath(paths.regulators.marketInsightsYear, toYear(2026))
+
+/** The day these tests are run on, unless one says otherwise. */
+const TEN_APRIL = new Date('2026-04-10T09:00:00.000Z')
 
 const backendUrl = config.get('eprBackendUrl')
 const marketInsightsUrl = `${backendUrl}/v1/market-insights/*`
@@ -97,10 +102,44 @@ const figureSetLinksOf = (body) =>
     })
   )
 
+/**
+ * The page a regulator lands on.
+ * @param {HapiServer} server
+ * @param {string} [url]
+ */
+const landingPageOf = async (server, url = landingUrl) => {
+  const { result } = await server.inject({
+    method: 'GET',
+    url,
+    auth: regulator
+  })
+  return documentOf(asHtml(result))
+}
+
+/**
+ * The months the page offers the workbooks over: the words a regulator reads,
+ * the last month each choice names, whether it is chosen, and its hint.
+ * @param {ReturnType<typeof documentOf>} body
+ */
+const workbookChoicesOf = (body) =>
+  getAllByRole(body, 'radio').map((radio) => {
+    const textOf = (/** @type {string | null} */ id) =>
+      body.ownerDocument.getElementById(id ?? '')?.textContent?.trim()
+
+    return {
+      name: body.ownerDocument
+        .querySelector(`label[for="${radio.id}"]`)
+        ?.textContent?.trim(),
+      through: radio.getAttribute('value'),
+      checked: radio.hasAttribute('checked'),
+      hint: textOf(radio.getAttribute('aria-describedby'))
+    }
+  })
+
 describe('the market insights page', () => {
   beforeAll(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date('2026-04-10T09:00:00.000Z'))
+    vi.setSystemTime(TEN_APRIL)
     vi.mocked(offeredYears).mockReturnValue([toYear(2026)])
     config.set('featureFlags.regulatorAccess', true)
     config.set('featureFlags.marketInsights', true)
@@ -193,61 +232,95 @@ describe('the market insights page', () => {
     it('is offered the workbooks without the month whose returns are still due, unless it chooses to include it', async ({
       server
     }) => {
-      const { result } = await server.inject({
-        method: 'GET',
-        url: landingUrl,
-        auth: regulator
-      })
-
-      const body = documentOf(asHtml(result))
-      const closed = getByRole(body, 'radio', {
-        name: 'January to February 2026'
-      })
-      const ended = getByRole(body, 'radio', { name: 'January to March 2026' })
+      const body = await landingPageOf(server)
 
       expect(
         getByRole(body, 'group').querySelector('legend')?.textContent?.trim()
       ).toBe('Which months should the workbooks cover?')
-      expect(closed).toMatchObject({
-        name: 'months',
-        value: 'closed',
-        checked: true
-      })
-      expect(ended).toMatchObject({
-        name: 'months',
-        value: 'ended',
-        checked: false
-      })
-      expect(
-        body.ownerDocument
-          .getElementById(ended.getAttribute('aria-describedby') ?? '')
-          ?.textContent?.trim()
-      ).toBe(
-        'Returns for March 2026 are due by 20 April 2026, so its figures may still change. From 21 April, the workbooks include it by default.'
-      )
+      expect(workbookChoicesOf(body)).toStrictEqual([
+        {
+          name: 'January to February 2026',
+          through: '2026-02',
+          checked: true,
+          hint: undefined
+        },
+        {
+          name: 'January to March 2026',
+          through: '2026-03',
+          checked: false,
+          hint: 'Returns for March 2026 are due by 20 April 2026, so its figures may still change. From 21 April, the workbooks include it by default.'
+        }
+      ])
     })
 
-    it('is told which months the workbooks cover once every return is due, and offered no choice', async ({
-      server
-    }) => {
-      vi.setSystemTime(new Date('2026-04-21T09:00:00.000Z'))
+    describe('on another day', () => {
+      afterEach(() => {
+        vi.setSystemTime(TEN_APRIL)
+        vi.mocked(offeredYears).mockReturnValue([toYear(2026)])
+      })
 
-      try {
-        const { result } = await server.inject({
-          method: 'GET',
-          url: landingUrl,
-          auth: regulator
-        })
+      it('is told which months the workbooks cover once every return is due, and offered no choice', async ({
+        server
+      }) => {
+        vi.setSystemTime(new Date('2026-04-21T09:00:00.000Z'))
 
-        const main = getByRole(documentOf(asHtml(result)), 'main')
+        const main = getByRole(await landingPageOf(server), 'main')
 
         expect(queryByRole(main, 'radio')).toBeNull()
         expect(main.textContent).toContain(
           'The workbooks cover January to March 2026.'
         )
-      } finally {
-        vi.setSystemTime(new Date('2026-04-10T09:00:00.000Z'))
-      }
+      })
+
+      it('is offered the year just ended without December until 21 January', async ({
+        server
+      }) => {
+        vi.setSystemTime(new Date('2027-01-10T09:00:00.000Z'))
+
+        expect(workbookChoicesOf(await landingPageOf(server))).toStrictEqual([
+          {
+            name: 'January to November 2026',
+            through: '2026-11',
+            checked: true,
+            hint: undefined
+          },
+          {
+            name: 'January to December 2026',
+            through: '2026-12',
+            checked: false,
+            hint: 'Returns for December 2026 are due by 20 January 2027, so its figures may still change. From 21 January, the workbooks include it by default.'
+          }
+        ])
+      })
+
+      // No month of 2027 has closed until 21 February, so the 2027 page
+      // offers the whole of 2026 or January 2027 alone.
+      it('is offered the whole of the year just ended on the new year page until 21 February', async ({
+        server
+      }) => {
+        vi.setSystemTime(new Date('2027-02-10T09:00:00.000Z'))
+        vi.mocked(offeredYears).mockReturnValue([toYear(2027), toYear(2026)])
+
+        const body = await landingPageOf(
+          server,
+          yearPath(paths.regulators.marketInsightsYear, toYear(2027))
+        )
+
+        expect(workbookChoicesOf(body)).toStrictEqual([
+          {
+            name: 'January to December 2026',
+            through: '2026-12',
+            checked: true,
+            hint: undefined
+          },
+          {
+            name: 'January 2027',
+            through: '2027-01',
+            checked: false,
+            hint: 'Returns for January 2027 are due by 20 February 2027, so its figures may still change. From 21 February, the workbooks include it by default.'
+          }
+        ])
+      })
     })
 
     it('is offered every figure behind those pages as one download', async ({

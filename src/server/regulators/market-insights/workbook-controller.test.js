@@ -115,7 +115,7 @@ describe.each(DOWNLOADS)(
       await visit(
         server,
         regulator,
-        `${yearPath(path, toYear(2026))}?months=ended`
+        `${yearPath(path, toYear(2026))}?through=2026-03`
       )
 
       expect(requests).toStrictEqual([
@@ -123,7 +123,9 @@ describe.each(DOWNLOADS)(
       ])
     })
 
-    it('asks for the closed months for any other choice', async ({
+    // A page opened on 20 March offered January 2026 alone as its default, and
+    // still names that month when it is used after the 21st.
+    it('asks for the months a page named, even after the 21st has passed', async ({
       server,
       msw
     }) => {
@@ -132,13 +134,36 @@ describe.each(DOWNLOADS)(
       await visit(
         server,
         regulator,
-        `${yearPath(path, toYear(2026))}?months=everything`
+        `${yearPath(path, toYear(2026))}?through=2026-01`
       )
 
       expect(requests).toStrictEqual([
-        `http://epr-backend.test/v1/market-insights/2026/monthly/2/workbook.xlsx${query}`
+        `http://epr-backend.test/v1/market-insights/2026/monthly/1/workbook.xlsx${query}`
       ])
     })
+
+    it.for([
+      { through: '2026-04', why: 'a month still running' },
+      { through: '2025-12', why: 'a month of a year not offered' },
+      { through: 'everything', why: 'no month at all' }
+    ])(
+      'asks for the closed months for $why',
+      async ({ through }, { server, msw }) => {
+        const requests = backendStreams(msw, {
+          contentDisposition: disposition
+        })
+
+        await visit(
+          server,
+          regulator,
+          `${yearPath(path, toYear(2026))}?through=${through}`
+        )
+
+        expect(requests).toStrictEqual([
+          `http://epr-backend.test/v1/market-insights/2026/monthly/2/workbook.xlsx${query}`
+        ])
+      }
+    )
 
     it('has no workbook for a year not offered, and asks the backend for nothing', async ({
       server,
@@ -275,12 +300,44 @@ describe('the market insights workbook on the new year page before its first mon
 
     await server.inject({
       method: 'GET',
-      url: `${yearPath(paths.regulators.marketInsightsWorkbook, toYear(2027))}?months=ended`,
+      url: `${yearPath(paths.regulators.marketInsightsWorkbook, toYear(2027))}?through=2027-01`,
       auth: regulator
     })
 
     expect(requests).toStrictEqual([
       'http://epr-backend.test/v1/market-insights/2027/monthly/1/workbook.xlsx'
+    ])
+  })
+})
+
+// A 2027 page opened on 20 February offered the whole of 2026, and still names
+// it when it is used after January 2027 closes.
+describe('the market insights workbook on the new year page once its first month closes', () => {
+  beforeAll(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-02-21T09:00:00.000Z'))
+    config.set('featureFlags.regulatorAccess', true)
+  })
+
+  afterAll(() => {
+    vi.useRealTimers()
+    config.set('featureFlags.regulatorAccess', false)
+  })
+
+  it('asks for the year just ended, when the page named it', async ({
+    server,
+    msw
+  }) => {
+    const requests = backendStreams(msw, { contentDisposition: null })
+
+    await server.inject({
+      method: 'GET',
+      url: `${yearPath(paths.regulators.marketInsightsWorkbook, toYear(2027))}?through=2026-12`,
+      auth: regulator
+    })
+
+    expect(requests).toStrictEqual([
+      'http://epr-backend.test/v1/market-insights/2026/monthly/12/workbook.xlsx'
     ])
   })
 })
