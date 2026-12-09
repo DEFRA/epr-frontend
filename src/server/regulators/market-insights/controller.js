@@ -1,15 +1,72 @@
 import Boom from '@hapi/boom'
 
+import { dayBefore } from '#server/common/helpers/calendar-date.js'
+import { formatDate } from '#server/common/helpers/format-date.js'
 import { paths } from '#server/paths.js'
 
+import { WORKBOOK_MONTHS } from './helpers/offered-period.js'
 import { offeredYears } from './helpers/offered-years.js'
+import {
+  closedPeriodOf,
+  closingDateOf,
+  describeReportingPeriod,
+  lastMonthOf,
+  nameOf,
+  reportingPeriodOf
+} from './helpers/reporting-period.js'
 import { yearPath } from './helpers/year-path.js'
 
 /**
- * @import { HapiRequest, HapiServerRoute } from '#server/common/hapi-types.js'
+ * @import { HapiRequest, HapiServerRoute, Localise } from '#server/common/hapi-types.js'
  * @import { Year } from '#server/common/helpers/year.js'
  * @import { ResponseToolkit } from '@hapi/hapi'
+ * @import { ReportingPeriod } from './helpers/reporting-period.js'
  */
+
+/**
+ * The months the workbooks can cover, as radios: the closed months, chosen by
+ * default, or the month just ended too while its returns are still due. Once
+ * they are the same months there is no choice, only the months to state.
+ * @param {ReportingPeriod} closed
+ * @param {ReportingPeriod} ended
+ * @param {Localise} localise
+ */
+const workbookMonths = (closed, ended, localise) => {
+  const covering = describeReportingPeriod(ended, localise)
+
+  if (closed.year === ended.year && closed.month === ended.month) {
+    return {
+      workbookMonthsText: localise(
+        'regulators:marketInsights:workbook:months:covers',
+        { period: covering }
+      )
+    }
+  }
+
+  const monthJustEnded = lastMonthOf(ended)
+  const closes = closingDateOf(ended)
+
+  return {
+    workbookMonthChoices: [
+      {
+        value: WORKBOOK_MONTHS.closed,
+        text: describeReportingPeriod(closed, localise),
+        checked: true
+      },
+      {
+        value: WORKBOOK_MONTHS.includingMonthJustEnded,
+        text: covering,
+        hint: {
+          text: localise('regulators:marketInsights:workbook:months:stillDue', {
+            month: `${nameOf(monthJustEnded)} ${ended.year}`,
+            deadline: formatDate(dayBefore(closes)),
+            closes: formatDate(closes, { includeYear: false })
+          })
+        }
+      }
+    ]
+  }
+}
 
 /**
  * The market insights preview, which mirrors the monthly workbook a page at a
@@ -83,6 +140,11 @@ export const controller = {
       // the published format, the zip as every underlying CSV.
       workbookDescription: localise(
         'regulators:marketInsights:workbook:description'
+      ),
+      ...workbookMonths(
+        closedPeriodOf(year),
+        reportingPeriodOf(year),
+        localise
       ),
       workbookText: localise('regulators:marketInsights:workbook:linkText'),
       workbookHref: hrefFor(paths.regulators.marketInsightsWorkbook),

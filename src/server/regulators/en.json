@@ -25,6 +25,11 @@
       "description": "These 2 files contain current packaging waste data, aggregated from accredited reprocessor and exporter reports under extended producer responsibility (EPR) for packaging.",
       "heading": "Download aggregated data",
       "linkText": "Download the published (redacted) data workbook (XLSX)",
+      "months": {
+        "covers": "The workbooks cover {{period}}.",
+        "legend": "Which months should the workbooks cover?",
+        "stillDue": "Returns for {{month}} are due by {{deadline}}, so its figures may still change. From {{closes}}, the workbooks include it by default."
+      },
       "unredactedLinkText": "Download the unredacted data workbook (XLSX)"
     },
     "figureSetsHeading": "Data specific pages",

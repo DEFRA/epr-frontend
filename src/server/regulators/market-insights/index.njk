@@ -1,6 +1,8 @@
 {% extends 'layouts/page.njk' %}
 
+{% from "govuk/components/button/macro.njk" import govukButton %}
 {% from "govuk/components/inset-text/macro.njk" import govukInsetText %}
+{% from "govuk/components/radios/macro.njk" import govukRadios %}
 
 {% block content %}
   <div class="govuk-grid-row">
@@ -17,12 +19,31 @@
       <h2 class="govuk-heading-m">{{ localise('regulators:marketInsights:workbook:heading') }}</h2>
       <p class="govuk-body">{{ workbookDescription }}</p>
       {{ govukInsetText({ text: localise('regulators:marketInsights:downloadWait') }) }}
-      <p class="govuk-body">
-        <a class="govuk-link govuk-link--no-visited-state" href="{{ workbookHref }}">{{ workbookText }}</a>
-      </p>
-      <p class="govuk-body">
-        <a class="govuk-link govuk-link--no-visited-state" href="{{ unredactedWorkbookHref }}">{{ unredactedWorkbookText }}</a>
-      </p>
+      <form method="get" action="{{ workbookHref }}" novalidate>
+        {% if workbookMonthChoices %}
+          {{ govukRadios({
+            name: "months",
+            idPrefix: "months",
+            fieldset: {
+              legend: {
+                text: localise('regulators:marketInsights:workbook:months:legend'),
+                classes: "govuk-fieldset__legend--s"
+              }
+            },
+            items: workbookMonthChoices
+          }) }}
+        {% else %}
+          <p class="govuk-body">{{ workbookMonthsText }}</p>
+        {% endif %}
+        <div class="govuk-button-group">
+          {{ govukButton({ text: workbookText }) }}
+          {{ govukButton({
+            text: unredactedWorkbookText,
+            classes: "govuk-button--secondary",
+            attributes: { formaction: unredactedWorkbookHref }
+          }) }}
+        </div>
+      </form>
 
       <h2 class="govuk-heading-m">{{ localise('regulators:marketInsights:figureSetsHeading') }}</h2>
       <ul class="govuk-list">

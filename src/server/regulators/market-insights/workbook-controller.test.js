@@ -37,7 +37,7 @@ const backendStreams = (
 ) =>
   serveDownload(
     msw,
-    'http://epr-backend.test/v1/market-insights/2026/monthly/3/workbook.xlsx',
+    'http://epr-backend.test/v1/market-insights/*/monthly/*/workbook.xlsx',
     { body: workbook, contentDisposition, contentType, status }
   )
 
@@ -49,14 +49,14 @@ const DOWNLOADS = [
     path: paths.regulators.marketInsightsWorkbook,
     query: '',
     disposition:
-      'attachment; filename="market-insights-2026-monthly-3-2026-04-10-090000.xlsx"'
+      'attachment; filename="market-insights-2026-monthly-2-2026-04-10-090000.xlsx"'
   },
   {
     download: 'unredacted workbook',
     path: paths.regulators.marketInsightsUnredactedWorkbook,
     query: '?unredacted=true',
     disposition:
-      'attachment; filename="market-insights-2026-monthly-3-unredacted-2026-04-10-090000.xlsx"'
+      'attachment; filename="market-insights-2026-monthly-2-unredacted-2026-04-10-090000.xlsx"'
   }
 ]
 
@@ -91,7 +91,9 @@ describe.each(DOWNLOADS)(
       expect(response.rawPayload.toString()).toBe(workbook)
     })
 
-    it('asks for the reporting period the pages show', async ({
+    // On 10 April, March's returns are due by 20 April, so the workbook stops
+    // at February unless the regulator asks for March too.
+    it('asks for the months whose returns are all due, by default', async ({
       server,
       msw
     }) => {
@@ -100,7 +102,41 @@ describe.each(DOWNLOADS)(
       await visit(server, regulator)
 
       expect(requests).toStrictEqual([
+        `http://epr-backend.test/v1/market-insights/2026/monthly/2/workbook.xlsx${query}`
+      ])
+    })
+
+    it('asks for the month just ended too, when the regulator includes it', async ({
+      server,
+      msw
+    }) => {
+      const requests = backendStreams(msw, { contentDisposition: disposition })
+
+      await visit(
+        server,
+        regulator,
+        `${yearPath(path, toYear(2026))}?months=ended`
+      )
+
+      expect(requests).toStrictEqual([
         `http://epr-backend.test/v1/market-insights/2026/monthly/3/workbook.xlsx${query}`
+      ])
+    })
+
+    it('asks for the closed months for any other choice', async ({
+      server,
+      msw
+    }) => {
+      const requests = backendStreams(msw, { contentDisposition: disposition })
+
+      await visit(
+        server,
+        regulator,
+        `${yearPath(path, toYear(2026))}?months=everything`
+      )
+
+      expect(requests).toStrictEqual([
+        `http://epr-backend.test/v1/market-insights/2026/monthly/2/workbook.xlsx${query}`
       ])
     })
 
@@ -199,3 +235,52 @@ describe.each(DOWNLOADS)(
     )
   }
 )
+
+// From 1 to 20 February no month of the new year has closed, so the new year's
+// page offers the whole of the year just ended by default.
+describe('the market insights workbook on the new year page before its first month closes', () => {
+  beforeAll(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-02-10T09:00:00.000Z'))
+    config.set('featureFlags.regulatorAccess', true)
+  })
+
+  afterAll(() => {
+    vi.useRealTimers()
+    config.set('featureFlags.regulatorAccess', false)
+  })
+
+  it('asks for the whole of the year just ended, by default', async ({
+    server,
+    msw
+  }) => {
+    const requests = backendStreams(msw, { contentDisposition: null })
+
+    await server.inject({
+      method: 'GET',
+      url: yearPath(paths.regulators.marketInsightsWorkbook, toYear(2027)),
+      auth: regulator
+    })
+
+    expect(requests).toStrictEqual([
+      'http://epr-backend.test/v1/market-insights/2026/monthly/12/workbook.xlsx'
+    ])
+  })
+
+  it('asks for January of the new year, when the regulator includes it', async ({
+    server,
+    msw
+  }) => {
+    const requests = backendStreams(msw, { contentDisposition: null })
+
+    await server.inject({
+      method: 'GET',
+      url: `${yearPath(paths.regulators.marketInsightsWorkbook, toYear(2027))}?months=ended`,
+      auth: regulator
+    })
+
+    expect(requests).toStrictEqual([
+      'http://epr-backend.test/v1/market-insights/2027/monthly/1/workbook.xlsx'
+    ])
+  })
+})

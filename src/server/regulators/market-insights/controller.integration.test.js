@@ -157,11 +157,15 @@ describe('the market insights page', () => {
         auth: regulator
       })
 
-      expect(
-        getByRole(documentOf(asHtml(result)), 'link', {
-          name: 'Download the published (redacted) data workbook (XLSX)'
-        }).getAttribute('href')
-      ).toBe(yearPath(paths.regulators.marketInsightsWorkbook, toYear(2026)))
+      const download = getByRole(documentOf(asHtml(result)), 'button', {
+        name: 'Download the published (redacted) data workbook (XLSX)'
+      })
+
+      expect(download.form?.getAttribute('method')).toBe('get')
+      expect(download.form?.getAttribute('action')).toBe(
+        yearPath(paths.regulators.marketInsightsWorkbook, toYear(2026))
+      )
+      expect(download.getAttribute('formaction')).toBeNull()
     })
 
     it('is offered the unredacted workbook as a download of its own', async ({
@@ -174,15 +178,76 @@ describe('the market insights page', () => {
       })
 
       expect(
-        getByRole(documentOf(asHtml(result)), 'link', {
+        getByRole(documentOf(asHtml(result)), 'button', {
           name: 'Download the unredacted data workbook (XLSX)'
-        }).getAttribute('href')
+        }).getAttribute('formaction')
       ).toBe(
         yearPath(
           paths.regulators.marketInsightsUnredactedWorkbook,
           toYear(2026)
         )
       )
+    })
+
+    // On 10 April, March's returns are due by 20 April.
+    it('is offered the workbooks without the month whose returns are still due, unless it chooses to include it', async ({
+      server
+    }) => {
+      const { result } = await server.inject({
+        method: 'GET',
+        url: landingUrl,
+        auth: regulator
+      })
+
+      const body = documentOf(asHtml(result))
+      const closed = getByRole(body, 'radio', {
+        name: 'January to February 2026'
+      })
+      const ended = getByRole(body, 'radio', { name: 'January to March 2026' })
+
+      expect(
+        getByRole(body, 'group').querySelector('legend')?.textContent?.trim()
+      ).toBe('Which months should the workbooks cover?')
+      expect(closed).toMatchObject({
+        name: 'months',
+        value: 'closed',
+        checked: true
+      })
+      expect(ended).toMatchObject({
+        name: 'months',
+        value: 'ended',
+        checked: false
+      })
+      expect(
+        body.ownerDocument
+          .getElementById(ended.getAttribute('aria-describedby') ?? '')
+          ?.textContent?.trim()
+      ).toBe(
+        'Returns for March 2026 are due by 20 April 2026, so its figures may still change. From 21 April, the workbooks include it by default.'
+      )
+    })
+
+    it('is told which months the workbooks cover once every return is due, and offered no choice', async ({
+      server
+    }) => {
+      vi.setSystemTime(new Date('2026-04-21T09:00:00.000Z'))
+
+      try {
+        const { result } = await server.inject({
+          method: 'GET',
+          url: landingUrl,
+          auth: regulator
+        })
+
+        const main = getByRole(documentOf(asHtml(result)), 'main')
+
+        expect(queryByRole(main, 'radio')).toBeNull()
+        expect(main.textContent).toContain(
+          'The workbooks cover January to March 2026.'
+        )
+      } finally {
+        vi.setSystemTime(new Date('2026-04-10T09:00:00.000Z'))
+      }
     })
 
     it('is offered every figure behind those pages as one download', async ({
