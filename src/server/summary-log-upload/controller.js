@@ -17,7 +17,12 @@ import {
   registrationPath as toRegistrationPath,
   summaryLogUploadPathUnder
 } from '#server/reports/helpers/report-paths.js'
+import { yearBefore } from '#server/common/helpers/year.js'
 import { summaryLogUploadAttempt } from '#server/summary-log/summary-log-upload-attempt.js'
+import {
+  hasIncompleteLoads,
+  incompleteLoadsDownloadPath
+} from '#server/summary-log-upload/incomplete-loads.js'
 
 const yearOrNotFound = paramsOrNotFound(yearParamsSchema, {
   message: 'Summary log upload not found',
@@ -42,6 +47,30 @@ const rememberUploadYear = (request, summaryLogId, year) => {
 }
 
 /**
+ * Only an exporter links loads to the year before, so only an exporter is
+ * offered that year's incomplete loads.
+ * @param {HapiRequest} request
+ * @param {{
+ *   registration: RegistrationView,
+ *   stream: { keys: RegistrationKeys, year: Year, accredited: boolean }
+ * }} params
+ */
+const previousYearIncompleteLoads = async (
+  request,
+  { registration, stream }
+) => ({
+  previousYear: stream.year,
+  previousYearHasIncompleteLoads:
+    registration.wasteProcessingType === 'exporter' &&
+    (await hasIncompleteLoads({
+      ...stream,
+      backendToken: request.auth.credentials.backendToken,
+      logger: request.logger
+    })),
+  incompleteLoadsDownloadUrl: incompleteLoadsDownloadPath(stream)
+})
+
+/**
  * The upload page under one kind of materials homepage, which it links back to.
  * @param {{ accredited: boolean }} options
  * @returns {Partial<HapiServerRoute<HapiRequest>>}
@@ -62,7 +91,15 @@ const summaryLogUploadController = ({ accredited }) => ({
 
     const session = request.auth.credentials
 
-    await fetchRegistration({ ...keys, backendToken: session.backendToken })
+    const { registration } = await fetchRegistration({
+      ...keys,
+      backendToken: session.backendToken
+    })
+
+    const incompleteLoads = await previousYearIncompleteLoads(request, {
+      registration,
+      stream: { keys, year: yearBefore(year), accredited }
+    })
 
     try {
       // Starting an upload creates a summary log, so this GET writes. A session
@@ -94,7 +131,8 @@ const summaryLogUploadController = ({ accredited }) => ({
         caption: localise('summary-log-upload:caption'),
         introText: localise('summary-log-upload:introText'),
         uploadUrl: upload?.uploadUrl,
-        backUrl: request.localiseUrl(homepagePath)
+        backUrl: request.localiseUrl(homepagePath),
+        ...incompleteLoads
       })
     } catch (err) {
       request.logger.error({
@@ -151,4 +189,5 @@ export { summaryLogUploadController, summaryLogUploadRedirectController }
  * @import { RegistrationKeys, RegistrationYearKeys } from '#server/reports/helpers/report-paths.js'
  * @import { Year } from '#server/common/helpers/year.js'
  * @import { SummaryLogsSession } from '#server/summary-log/types.js'
+ * @import { RegistrationView } from '#server/common/helpers/organisations/organisation-view.js'
  */

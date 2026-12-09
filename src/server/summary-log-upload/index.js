@@ -3,6 +3,7 @@ import {
   summaryLogUploadController,
   summaryLogUploadRedirectController
 } from '#server/summary-log-upload/controller.js'
+import { incompleteLoadsDownloadController } from '#server/summary-log-upload/incomplete-loads-download-controller.js'
 
 const registrationPath =
   '/organisations/{organisationNumber}/registrations/{registrationNumber}'
@@ -28,6 +29,16 @@ export const summaryLogUpload = {
           path: summaryLogUploadPathUnder(
             `${registrationPath}/accreditations/{year}`
           )
+        },
+        {
+          ...incompleteLoadsDownloadController({ accredited: false }),
+          method: 'GET',
+          path: `${registrationPath}/incomplete-loads/{year}/records.csv`
+        },
+        {
+          ...incompleteLoadsDownloadController({ accredited: true }),
+          method: 'GET',
+          path: `${registrationPath}/accreditations/{year}/incomplete-loads/records.csv`
         }
       ])
     }

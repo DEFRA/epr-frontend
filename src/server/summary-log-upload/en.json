@@ -7,6 +7,9 @@
   "fileUploadLabel": "Choose XLSX file",
   "heading": "Upload your summary log ({{ year }})",
   "helperText": "Your chosen file will be checked for errors, new data and data changes when you continue.",
+  "incompleteLoadsHeading": "Incomplete loads from {{ year }}",
+  "incompleteLoadsLink": "Download incomplete loads from {{ year }} (CSV)",
+  "incompleteLoadsText": "Some loads in your latest {{ year }} summary log are missing information. Download them to see what is missing from each load.",
   "introText": "You can upload the latest version of your summary log whenever you need to add or adjust waste records.",
   "pageTitle": "Summary log: upload ({{ year }})"
 }

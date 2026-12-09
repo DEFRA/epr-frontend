@@ -21,6 +21,14 @@
           <p class="govuk-body-l">{{ introText }}</p>
         </div>
 
+        {% if previousYearHasIncompleteLoads %}
+          <h2 class="govuk-heading-m">{{ localise("summary-log-upload:incompleteLoadsHeading", { year: previousYear }) }}</h2>
+          <p class="govuk-body">{{ localise("summary-log-upload:incompleteLoadsText", { year: previousYear }) }}</p>
+          <p class="govuk-body">
+            <a class="govuk-link" href="{{ incompleteLoadsDownloadUrl }}" download>{{ localise("summary-log-upload:incompleteLoadsLink", { year: previousYear }) }}</a>
+          </p>
+        {% endif %}
+
         {{ summaryLogUpload({
           uploadUrl: uploadUrl,
           fileUploadLabel: localise("summary-log-upload:fileUploadLabel"),

@@ -1,3 +1,4 @@
+import { config } from '#config/config.js'
 import { STANDING } from '#domain/registration.js'
 import { OIDC_ENTRA_ID } from '#server/auth/plugins/entra-id.js'
 import { statusCodes } from '#server/common/constants/status-codes.js'
@@ -7,6 +8,7 @@ import {
   sessionIdentity
 } from '#server/common/test-helpers/auth-helper.js'
 import { IDENTITIES } from '#server/common/test-helpers/identity-helper.js'
+import { answersIncompleteLoadsCheck } from '#server/common/test-helpers/incomplete-loads-check.js'
 import { fetchRegistration } from '#server/common/helpers/organisations/fetch-registration.js'
 import { initiateSummaryLogUpload } from '#server/common/helpers/upload/initiate-summary-log-upload.js'
 import { JOURNEY } from '#server/common/helpers/metrics/constants.js'
@@ -16,14 +18,23 @@ import {
   buildOrganisationView,
   buildRegistrationView
 } from '#server/common/test-helpers/organisation-view-fixtures.js'
-import { it } from '#vite/fixtures/server.js'
+import { beforeEach, it } from '#vite/fixtures/server.js'
 import Boom from '@hapi/boom'
-import { getByLabelText, getByRole, getByText } from '@testing-library/dom'
+import {
+  getByLabelText,
+  getByRole,
+  getByText,
+  queryByRole
+} from '@testing-library/dom'
 import * as cheerio from 'cheerio'
 import { JSDOM } from 'jsdom'
-import { beforeEach, describe, expect, vi } from 'vitest'
+import { HttpResponse } from 'msw'
+import { describe, expect, vi } from 'vitest'
 
-/** @import { RegistrationView } from '#server/common/helpers/organisations/organisation-view.js' */
+/**
+ * @import { DOMWindow } from 'jsdom'
+ * @import { RegistrationView } from '#server/common/helpers/organisations/organisation-view.js'
+ */
 
 vi.mock(
   import('#server/common/helpers/organisations/fetch-registration.js'),
@@ -101,9 +112,10 @@ describe('#summaryLogUploadController', () => {
     { kind: 'accredited', homepage: accreditedHomepage, accredited: true }
   ]
 
-  beforeEach(() => {
+  beforeEach(({ msw }) => {
     vi.clearAllMocks()
     holdsRegistration()
+    answersIncompleteLoadsCheck(msw)
   })
 
   it('should provide expected response', async ({ server }) => {
@@ -536,6 +548,195 @@ describe('#summaryLogUploadController', () => {
 
       expect(main.querySelector('.govuk-accordion')).toBeNull()
       expect(main.textContent).not.toContain('Why this is needed')
+    })
+  })
+
+  describe("the previous year's incomplete loads", () => {
+    const incompleteLoadsDownloads = {
+      'registered-only': `${registrationPath}/incomplete-loads/2026/records.csv`,
+      accredited: `${registrationPath}/accreditations/2026/incomplete-loads/records.csv`
+    }
+
+    const checks = {
+      'registered-only': `${config.get('eprBackendUrl')}${registrationPath}/incomplete-loads/2026`,
+      accredited: `${config.get('eprBackendUrl')}${registrationPath}/accreditations/2026/incomplete-loads`
+    }
+
+    /**
+     * @param {unknown} result
+     */
+    const mainOf = (result) =>
+      getByRole(
+        new JSDOM(/** @type {string} */ (result)).window.document.body,
+        'main'
+      )
+
+    /**
+     * @param {InstanceType<DOMWindow['HTMLElement']>} main
+     */
+    const incompleteLoadsLink = (main) =>
+      queryByRole(main, 'link', { name: /incomplete loads from 2026/i })
+
+    it.for(kinds)(
+      'asks the backend about the $kind stream for the year before',
+      async ({ kind, homepage }, { server, msw }) => {
+        const requests = answersIncompleteLoadsCheck(msw)
+
+        await server.inject({
+          method: 'GET',
+          url: `${homepage}/summary-logs/upload`,
+          auth: mockAuth
+        })
+
+        expect(requests).toStrictEqual([
+          {
+            url: checks[/** @type {keyof typeof checks} */ (kind)],
+            accept: 'application/vnd.api+json'
+          }
+        ])
+      }
+    )
+
+    it.for(kinds)(
+      'links an exporter to the download on the $kind page when there are some',
+      async ({ kind, homepage }, { server, msw }) => {
+        answersIncompleteLoadsCheck(msw, { hasIncompleteLoads: true })
+
+        const { result } = await server.inject({
+          method: 'GET',
+          url: `${homepage}/summary-logs/upload`,
+          auth: mockAuth
+        })
+
+        const main = mainOf(result)
+
+        expect(
+          getByRole(main, 'heading', {
+            level: 2,
+            name: 'Incomplete loads from 2026'
+          })
+        ).toBeDefined()
+        expect(incompleteLoadsLink(main)?.getAttribute('href')).toBe(
+          incompleteLoadsDownloads[
+            /** @type {keyof typeof incompleteLoadsDownloads} */ (kind)
+          ]
+        )
+      }
+    )
+
+    it('shows no section when there are none', async ({ server, msw }) => {
+      answersIncompleteLoadsCheck(msw, { hasIncompleteLoads: false })
+
+      const { result } = await server.inject({
+        method: 'GET',
+        url,
+        auth: mockAuth
+      })
+
+      const main = mainOf(result)
+
+      expect(incompleteLoadsLink(main)).toBeNull()
+      expect(main.textContent).not.toContain('Incomplete loads')
+    })
+
+    it.for([
+      {
+        description: 'answers not found for an empty accreditation slot',
+        answer: () =>
+          HttpResponse.json(
+            { errors: [{ status: '404', code: 'not-found', title: 'Gone' }] },
+            {
+              status: 404,
+              headers: { 'content-type': 'application/vnd.api+json' }
+            }
+          )
+      },
+      {
+        description: 'fails',
+        answer: () => new HttpResponse(null, { status: 500 })
+      },
+      {
+        description: 'is unreachable',
+        answer: () => HttpResponse.error()
+      },
+      {
+        description: 'answers with a document it does not recognise',
+        answer: () =>
+          HttpResponse.json(
+            { data: { attributes: {} } },
+            { headers: { 'content-type': 'application/vnd.api+json' } }
+          )
+      }
+    ])(
+      'shows the upload form and no section when the backend $description',
+      async ({ answer }, { server, msw }) => {
+        answersIncompleteLoadsCheck(msw, { answer })
+
+        const { result, statusCode } = await server.inject({
+          method: 'GET',
+          url: `${accreditedHomepage}/summary-logs/upload`,
+          auth: mockAuth
+        })
+
+        const main = mainOf(result)
+
+        expect(statusCode).toBe(statusCodes.ok)
+        expect(getByRole(main, 'button', { name: 'Continue' })).toBeDefined()
+        expect(incompleteLoadsLink(main)).toBeNull()
+      }
+    )
+
+    it('logs a check that fails', async ({ server, msw }) => {
+      answersIncompleteLoadsCheck(msw, {
+        answer: () => new HttpResponse(null, { status: 500 })
+      })
+
+      await server.inject({ method: 'GET', url, auth: mockAuth })
+
+      expect(server.loggerMocks.error).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'Failed to check for incomplete loads',
+          err: expect.objectContaining({ isBoom: true }),
+          event: expect.objectContaining({
+            action: 'check-incomplete-loads-failed',
+            reference: `organisationNumber=${organisationNumber}, registrationNumber=${registrationNumber}, year=2026`
+          })
+        })
+      )
+    })
+
+    it('does not log an empty accreditation slot', async ({ server, msw }) => {
+      answersIncompleteLoadsCheck(msw, {
+        answer: () => new HttpResponse(null, { status: 404 })
+      })
+
+      await server.inject({
+        method: 'GET',
+        url: `${accreditedHomepage}/summary-logs/upload`,
+        auth: mockAuth
+      })
+
+      expect(server.loggerMocks.error).not.toHaveBeenCalled()
+    })
+
+    it('never asks about a reprocessor', async ({ server, msw }) => {
+      holdsRegistration({
+        wasteProcessingType: 'reprocessor',
+        reprocessingType: 'input',
+        site: { address: { fullAddress: '1 Mill Lane, Leeds, LS1 1AA' } }
+      })
+      const requests = answersIncompleteLoadsCheck(msw, {
+        hasIncompleteLoads: true
+      })
+
+      const { result } = await server.inject({
+        method: 'GET',
+        url,
+        auth: mockAuth
+      })
+
+      expect(requests).toStrictEqual([])
+      expect(incompleteLoadsLink(mainOf(result))).toBeNull()
     })
   })
 
