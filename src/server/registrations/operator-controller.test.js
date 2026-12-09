@@ -485,7 +485,7 @@ describe("the operator's registration page for a year", () => {
     expect(queryByTestId(body, 'waste-balance-amount')).toBeNull()
   })
 
-  it('shows no accreditation, balance or notes once the accreditation is cancelled, but still offers the reapply link', async ({
+  it('shows no accreditation, balance or notes once the accreditation is cancelled', async ({
     server,
     msw
   }) => {
@@ -513,11 +513,6 @@ describe("the operator's registration page for a year", () => {
     expect(body.textContent).not.toContain(accreditationNumber)
     expect(queryByTestId(body, 'waste-balance-amount')).toBeNull()
     expect(queryByRole(body, 'link', { name: 'Create new PRN' })).toBeNull()
-    expect(
-      queryByRole(body, 'link', {
-        name: `apply for ${thisYear + 1} accreditation`
-      })
-    ).not.toBeNull()
   })
 
   it('uploads the summary log as registered-only once the accreditation is cancelled', async ({
@@ -537,19 +532,6 @@ describe("the operator's registration page for a year", () => {
 
     expect(hrefOf(body, 'Upload your summary log')).toBe(
       `${registeredOnlyPath}/summary-logs/upload`
-    )
-  })
-
-  it('links the reapply to the next year with the ids and the applied-for material', async ({
-    server,
-    msw
-  }) => {
-    backendHolds(msw)
-
-    const { body } = await visit(server)
-
-    expect(hrefOf(body, `apply for ${thisYear + 1} accreditation`)).toBe(
-      `https://ws2.example/operator-accreditation/${organisationId}/${registrationId}/glass/${thisYear + 1}`
     )
   })
 
@@ -1199,6 +1181,25 @@ describe('registration and accreditation box', () => {
 
       expect(queryByRole(body, 'link', { name: manageLink })).toBeNull()
       expect(box(body).textContent).toContain(notYetAvailable)
+    })
+
+    it('should still offer the apply-for-next-year link when the accreditation is cancelled but the registration is approved', async ({
+      server,
+      msw
+    }) => {
+      itIsNow(`${year}-06-15T12:00:00Z`)
+      backendHolds(msw, {
+        registration: {
+          ...reprocessor,
+          accreditations: {
+            [year]: accreditationWith('cancelled', ['approved', 'cancelled'])
+          }
+        }
+      })
+
+      const { body } = await visit(server)
+
+      expect(hrefOf(body, nextYearsApplyLink)).toBe(nextYearsApplyHref)
     })
   })
 
