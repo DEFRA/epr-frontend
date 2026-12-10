@@ -55,6 +55,8 @@ import { getTracingHeaderName } from './request-tracing.js'
 
 const JSON_MEDIA_TYPE = 'application/json'
 
+export const JSON_API_MEDIA_TYPE = 'application/vnd.api+json'
+
 /**
  * Validates the response against `schema`, failing as a bad gateway that names
  * every field the backend got wrong, and how, but never the values it sent. A
