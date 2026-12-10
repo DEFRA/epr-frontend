@@ -2,6 +2,7 @@ import { config } from '#config/config.js'
 import { statusCodes } from '#server/common/constants/status-codes.js'
 import { buildMockAuth } from '#server/common/test-helpers/auth-helper.js'
 import { getCsrfToken } from '#server/common/test-helpers/csrf-helper.js'
+import { answersIncompleteLoadsCheck } from '#server/common/test-helpers/incomplete-loads-check.js'
 import { it } from '#vite/fixtures/server.js'
 import { http, HttpResponse } from 'msw'
 import { describe, expect } from 'vitest'
@@ -77,7 +78,8 @@ const operator = buildMockAuth({ linkedOrganisationId: organisationId })
 /**
  * @param {SetupServer} msw
  */
-const backendHolds = (msw) =>
+const backendHolds = (msw) => {
+  answersIncompleteLoadsCheck(msw)
   msw.use(
     http.get(`${backendUrl}/v1/organisations/${organisationId}`, () =>
       HttpResponse.json(organisation)
@@ -96,6 +98,7 @@ const backendHolds = (msw) =>
         })
     )
   )
+}
 
 describe('old summary-log page URLs', () => {
   it('sends the upload page on to its number URL, which starts an accredited upload', async ({
