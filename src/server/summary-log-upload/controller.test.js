@@ -648,9 +648,7 @@ describe('#summaryLogUploadController', () => {
         auth: mockAuth
       })
 
-      expect(downloadLink(mainOf(result))?.hasAttribute('download')).toBe(
-        false
-      )
+      expect(downloadLink(mainOf(result))?.hasAttribute('download')).toBe(false)
     })
 
     it.for([
