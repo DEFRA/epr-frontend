@@ -106,7 +106,7 @@ describe.each(DOWNLOADS)(
       ])
     })
 
-    it('asks for the month just ended too, when the regulator includes it', async ({
+    it('asks for the month just ended too, when the regulator ticks to include it', async ({
       server,
       msw
     }) => {
@@ -115,7 +115,7 @@ describe.each(DOWNLOADS)(
       await visit(
         server,
         regulator,
-        `${yearPath(path, toYear(2026))}?through=2026-03`
+        `${yearPath(path, toYear(2026))}?through=2026-02&include=2026-03`
       )
 
       expect(requests).toStrictEqual([

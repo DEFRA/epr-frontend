@@ -1,13 +1,10 @@
 import Boom from '@hapi/boom'
 
-import { dayBefore } from '#server/common/helpers/calendar-date.js'
-import { formatDate } from '#server/common/helpers/format-date.js'
 import { paths } from '#server/paths.js'
 
 import { offeredYears } from './helpers/offered-years.js'
 import {
   closedPeriodOf,
-  closingDateOf,
   describeReportingPeriod,
   lastMonthOf,
   nameOf,
@@ -23,49 +20,46 @@ import { yearPath } from './helpers/year-path.js'
  */
 
 /**
- * The months the workbooks can cover, as radios that each name their last
- * month: the closed months, chosen by default, or the latest months while the
- * returns for the month just ended are still due. Once they are the same
- * months there is no choice, only the months to state and their last month.
+ * The months the workbooks cover, stated with their last month, and while the
+ * returns for the month just ended are still due, a checkbox that names that
+ * month to take it in. Where the closed months belong to the year before, the
+ * month just ended stands alone in its year, so the checkbox offers it in
+ * their place.
  * @param {ReportingPeriod} closed
  * @param {ReportingPeriod} ended
  * @param {Localise} localise
  */
 const workbookMonths = (closed, ended, localise) => {
-  const covering = describeReportingPeriod(ended, localise)
+  const stated = {
+    workbookMonthsText: localise(
+      'regulators:marketInsights:workbook:months:covers',
+      { period: describeReportingPeriod(closed, localise) }
+    ),
+    workbookThrough: lastMonthOf(closed)
+  }
 
   if (closed.year === ended.year && closed.month === ended.month) {
-    return {
-      workbookMonthsText: localise(
-        'regulators:marketInsights:workbook:months:covers',
-        { period: covering }
-      ),
-      workbookThrough: lastMonthOf(closed)
-    }
+    return stated
   }
 
   const monthJustEnded = lastMonthOf(ended)
-  const closes = closingDateOf(ended)
 
   return {
-    workbookMonthChoices: [
-      {
-        value: lastMonthOf(closed),
-        text: describeReportingPeriod(closed, localise),
-        checked: true
-      },
-      {
-        value: monthJustEnded,
-        text: covering,
-        hint: {
-          text: localise('regulators:marketInsights:workbook:months:stillDue', {
-            month: `${nameOf(monthJustEnded)} ${ended.year}`,
-            deadline: formatDate(dayBefore(closes)),
-            closes: formatDate(closes, { includeYear: false })
-          })
-        }
+    ...stated,
+    monthJustEndedChoice: {
+      value: monthJustEnded,
+      text:
+        closed.year === ended.year
+          ? localise('regulators:marketInsights:workbook:months:include', {
+              month: `${nameOf(monthJustEnded)} ${ended.year}`
+            })
+          : localise('regulators:marketInsights:workbook:months:instead', {
+              period: describeReportingPeriod(ended, localise)
+            }),
+      hint: {
+        text: localise('regulators:marketInsights:workbook:months:stillDue')
       }
-    ]
+    }
   }
 }
 

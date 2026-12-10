@@ -1,11 +1,7 @@
-import { toCalendarDate } from '#server/common/helpers/calendar-date.js'
 import { UK_TIME_ZONE } from '#server/common/helpers/format-time.js'
 import { toYear } from '#server/common/helpers/year.js'
 
-/**
- * @import { CalendarDate } from '#server/common/helpers/calendar-date.js'
- * @import { Year } from '#server/common/helpers/year.js'
- */
+/** @import { Year } from '#server/common/helpers/year.js' */
 
 /**
  * The span of reporting months a page shows: the year it belongs to, the last
@@ -194,20 +190,6 @@ export const yearBefore = (year) => toYear(year - 1)
  */
 export const periodsWithin = ({ year, month }) =>
   Array.from({ length: month }, (_, index) => periodThrough(year, index + 1))
-
-/**
- * The day the last month of a period closes: its returns are due the day
- * before.
- * @param {ReportingPeriod} period
- * @returns {CalendarDate}
- */
-export const closingDateOf = (period) => {
-  const after = monthsOn(period, 1)
-
-  return toCalendarDate(
-    `${after.year}-${twoDigits(after.month)}-${twoDigits(MONTH_CLOSES.day)}`
-  )
-}
 
 /**
  * A year's closed period: the latest one so far, or an earlier year whole.

@@ -41,23 +41,26 @@ export const offeredPeriod = (request) =>
 
 /**
  * The months a workbook for the year in the address covers: January to the
- * month the regulator chose, or else to the latest closed month. A 404 for a
- * year not offered.
+ * month just ended where the regulator ticked to include it, or else to the
+ * month the page named, or else to the latest closed month. A 404 for a year
+ * not offered.
  *
- * The choice names its last month as a `YYYY-MM` key, so a download covers the
+ * Both name their last month as a `YYYY-MM` key, so a download covers the
  * months its page named even after the 21st has moved the default. Any month
  * of the year that has ended can be named, and so can December of the year
  * before, which the year's page offers until its first month closes.
- * @param {HapiRequest & { params: { year: Year }, query: { through?: string } }} request
+ * @param {HapiRequest & { params: { year: Year }, query: { through?: string, include?: string } }} request
  * @returns {ReportingPeriod}
  */
 export const offeredWorkbookPeriod = (request) => {
   const year = offeredYearOf(request)
-  const { through } = request.query
+  const { through, include } = request.query
+  const lastMonth = include ?? through
 
   return (
-    workbookPeriodsOf(year).find((period) => lastMonthOf(period) === through) ??
-    closedPeriodOf(year)
+    workbookPeriodsOf(year).find(
+      (period) => lastMonthOf(period) === lastMonth
+    ) ?? closedPeriodOf(year)
   )
 }
 

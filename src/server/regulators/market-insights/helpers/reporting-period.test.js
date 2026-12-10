@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   closedPeriodNow,
   closedPeriodOf,
-  closingDateOf,
   describeReportingPeriod,
   lastMonthOf,
   nameOf,
@@ -266,28 +265,6 @@ describe(periodsWithin, () => {
         months: januaryTo(2026, 3)
       }).map(lastMonthOf)
     ).toStrictEqual(['2026-01', '2026-02', '2026-03'])
-  })
-})
-
-describe(closingDateOf, () => {
-  it('closes the last month on the 21st of the month after', () => {
-    expect(
-      closingDateOf({
-        year: toYear(2026),
-        month: 11,
-        months: januaryTo(2026, 11)
-      })
-    ).toBe('2026-12-21')
-  })
-
-  it('closes December in the January after', () => {
-    expect(
-      closingDateOf({
-        year: toYear(2026),
-        month: 12,
-        months: januaryTo(2026, 12)
-      })
-    ).toBe('2027-01-21')
   })
 })
 

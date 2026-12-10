@@ -116,25 +116,43 @@ const landingPageOf = async (server, url = landingUrl) => {
   return documentOf(asHtml(result))
 }
 
+/** The guidance beside the checkbox that takes in the month just ended. */
+const STILL_DUE =
+  'Returns for a month are due by the 20th of the next month, so the figures for the month just ended may still change. From the 21st, the workbooks include it by default.'
+
 /**
- * The months the page offers the workbooks over: the words a regulator reads,
- * the last month each choice names, whether it is chosen, and its hint.
+ * The checkboxes the page offers with the workbooks: the words a regulator
+ * reads, the field and month each one sends, whether it is ticked, and its
+ * hint.
  * @param {ReturnType<typeof documentOf>} body
  */
-const workbookChoicesOf = (body) =>
-  getAllByRole(body, 'radio').map((radio) => {
+const workbookCheckboxesOf = (body) =>
+  getAllByRole(body, 'checkbox').map((checkbox) => {
     const textOf = (/** @type {string | null} */ id) =>
       body.ownerDocument.getElementById(id ?? '')?.textContent?.trim()
 
     return {
       name: body.ownerDocument
-        .querySelector(`label[for="${radio.id}"]`)
+        .querySelector(`label[for="${checkbox.id}"]`)
         ?.textContent?.trim(),
-      through: radio.getAttribute('value'),
-      checked: radio.hasAttribute('checked'),
-      hint: textOf(radio.getAttribute('aria-describedby'))
+      field: checkbox.getAttribute('name'),
+      month: checkbox.getAttribute('value'),
+      checked: checkbox.hasAttribute('checked'),
+      hint: textOf(checkbox.getAttribute('aria-describedby'))
     }
   })
+
+/**
+ * What the workbook form sends whether or not anything is ticked.
+ * @param {ReturnType<typeof documentOf>} body
+ */
+const workbookFieldsOf = (body) =>
+  Array.from(
+    getByRole(body, 'button', {
+      name: 'Download the published (redacted) data workbook (XLSX)'
+    }).form?.querySelectorAll('input[type="hidden"]') ?? [],
+    ({ name, value }) => ({ name, value })
+  )
 
 describe('the market insights page', () => {
   beforeAll(() => {
@@ -229,26 +247,27 @@ describe('the market insights page', () => {
     })
 
     // On 10 April, March's returns are due by 20 April.
-    it('is offered the workbooks without the month whose returns are still due, unless it chooses to include it', async ({
+    it('is offered the workbooks without the month whose returns are still due, unless it ticks to include it', async ({
       server
     }) => {
       const body = await landingPageOf(server)
 
       expect(
-        getByRole(body, 'group').querySelector('legend')?.textContent?.trim()
-      ).toBe('Which months should the workbooks cover?')
-      expect(workbookChoicesOf(body)).toStrictEqual([
+        getByText(
+          getByRole(body, 'main'),
+          'The workbooks cover January to February 2026.'
+        ).tagName
+      ).toBe('P')
+      expect(workbookFieldsOf(body)).toStrictEqual([
+        { name: 'through', value: '2026-02' }
+      ])
+      expect(workbookCheckboxesOf(body)).toStrictEqual([
         {
-          name: 'January to February 2026',
-          through: '2026-02',
-          checked: true,
-          hint: undefined
-        },
-        {
-          name: 'January to March 2026',
-          through: '2026-03',
+          name: 'Include March 2026',
+          field: 'include',
+          month: '2026-03',
           checked: false,
-          hint: 'Returns for March 2026 are due by 20 April 2026, so its figures may still change. From 21 April, the workbooks include it by default.'
+          hint: STILL_DUE
         }
       ])
     })
@@ -266,7 +285,7 @@ describe('the market insights page', () => {
 
         const main = getByRole(await landingPageOf(server), 'main')
 
-        expect(queryByRole(main, 'radio')).toBeNull()
+        expect(queryByRole(main, 'checkbox')).toBeNull()
         expect(main.textContent).toContain(
           'The workbooks cover January to March 2026.'
         )
@@ -278,16 +297,9 @@ describe('the market insights page', () => {
       }) => {
         vi.setSystemTime(new Date('2026-04-21T09:00:00.000Z'))
 
-        const download = getByRole(await landingPageOf(server), 'button', {
-          name: 'Download the published (redacted) data workbook (XLSX)'
-        })
-
-        expect(
-          Array.from(
-            download.form?.querySelectorAll('input') ?? [],
-            ({ name, value }) => ({ name, value })
-          )
-        ).toStrictEqual([{ name: 'through', value: '2026-03' }])
+        expect(workbookFieldsOf(await landingPageOf(server))).toStrictEqual([
+          { name: 'through', value: '2026-03' }
+        ])
       })
 
       it('is offered the year just ended without December until 21 January', async ({
@@ -295,24 +307,25 @@ describe('the market insights page', () => {
       }) => {
         vi.setSystemTime(new Date('2027-01-10T09:00:00.000Z'))
 
-        expect(workbookChoicesOf(await landingPageOf(server))).toStrictEqual([
+        const body = await landingPageOf(server)
+
+        expect(workbookFieldsOf(body)).toStrictEqual([
+          { name: 'through', value: '2026-11' }
+        ])
+        expect(workbookCheckboxesOf(body)).toStrictEqual([
           {
-            name: 'January to November 2026',
-            through: '2026-11',
-            checked: true,
-            hint: undefined
-          },
-          {
-            name: 'January to December 2026',
-            through: '2026-12',
+            name: 'Include December 2026',
+            field: 'include',
+            month: '2026-12',
             checked: false,
-            hint: 'Returns for December 2026 are due by 20 January 2027, so its figures may still change. From 21 January, the workbooks include it by default.'
+            hint: STILL_DUE
           }
         ])
       })
 
       // No month of 2027 has closed until 21 February, so the 2027 page
-      // offers the whole of 2026 or January 2027 alone.
+      // offers the whole of 2026 or January 2027 alone. Ticking the box
+      // swaps one for the other rather than adding a month to it.
       it('is offered the whole of the year just ended on the new year page until 21 February', async ({
         server
       }) => {
@@ -324,18 +337,22 @@ describe('the market insights page', () => {
           yearPath(paths.regulators.marketInsightsYear, toYear(2027))
         )
 
-        expect(workbookChoicesOf(body)).toStrictEqual([
+        expect(
+          getByText(
+            getByRole(body, 'main'),
+            'The workbooks cover January to December 2026.'
+          ).tagName
+        ).toBe('P')
+        expect(workbookFieldsOf(body)).toStrictEqual([
+          { name: 'through', value: '2026-12' }
+        ])
+        expect(workbookCheckboxesOf(body)).toStrictEqual([
           {
-            name: 'January to December 2026',
-            through: '2026-12',
-            checked: true,
-            hint: undefined
-          },
-          {
-            name: 'January 2027',
-            through: '2027-01',
+            name: 'Cover January 2027 instead',
+            field: 'include',
+            month: '2027-01',
             checked: false,
-            hint: 'Returns for January 2027 are due by 20 February 2027, so its figures may still change. From 21 February, the workbooks include it by default.'
+            hint: STILL_DUE
           }
         ])
       })

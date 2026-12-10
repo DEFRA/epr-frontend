@@ -28,8 +28,9 @@
       "linkText": "Download the published (redacted) data workbook (XLSX)",
       "months": {
         "covers": "The workbooks cover {{period}}.",
-        "legend": "Which months should the workbooks cover?",
-        "stillDue": "Returns for {{month}} are due by {{deadline}}, so its figures may still change. From {{closes}}, the workbooks include it by default."
+        "include": "Include {{month}}",
+        "instead": "Cover {{period}} instead",
+        "stillDue": "Returns for a month are due by the 20th of the next month, so the figures for the month just ended may still change. From the 21st, the workbooks include it by default."
       },
       "unredactedLinkText": "Download the unredacted data workbook (XLSX)"
     },
