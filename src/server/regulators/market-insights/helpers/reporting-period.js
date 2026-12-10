@@ -224,8 +224,9 @@ export const closedPeriodOf = (year) => {
 }
 
 /**
- * States which months the figures cover, so a regulator holding the page
- * beside the workbook can see the two were cut over the same span.
+ * States which months a set of figures covers, in the same words on a page as
+ * on the workbook choices, so a regulator holding a page beside a workbook can
+ * see whether the two cover the same months.
  * @param {ReportingPeriod} period
  * @param {(key: string, values?: Record<string, string | number>) => string} localise
  * @returns {string}
