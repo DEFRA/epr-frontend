@@ -20,20 +20,34 @@ const checkSchema = Joi.object({
 }).unknown()
 
 /**
- * The backend's address for a stream's incomplete loads, which the frontend
- * mirrors.
- * @param {IncompleteLoadsStream} stream
+ * Takes the route's placeholders as well as real values, so the routes and the
+ * links they serve share one address.
+ * @param {string} registration
+ * @param {{ accredited: boolean, year: Year | '{year}' }} stream
  */
-const incompleteLoadsPath = ({ keys, year, accredited }) =>
+const incompleteLoadsPathUnder = (registration, { accredited, year }) =>
   accredited
-    ? `${registrationPath(keys)}/accreditations/${year}/incomplete-loads`
-    : `${registrationPath(keys)}/incomplete-loads/${year}`
+    ? `${registration}/accreditations/${year}/incomplete-loads`
+    : `${registration}/incomplete-loads/${year}`
+
+/**
+ * @param {string} registration
+ * @param {{ accredited: boolean, year: Year | '{year}' }} stream
+ */
+export const incompleteLoadsRecordsPathUnder = (registration, stream) =>
+  `${incompleteLoadsPathUnder(registration, stream)}/records.csv`
 
 /**
  * @param {IncompleteLoadsStream} stream
  */
-export const incompleteLoadsRecordsPath = (stream) =>
-  `${incompleteLoadsPath(stream)}/records.csv`
+const incompleteLoadsPath = ({ keys, ...stream }) =>
+  incompleteLoadsPathUnder(registrationPath(keys), stream)
+
+/**
+ * @param {IncompleteLoadsStream} stream
+ */
+export const incompleteLoadsRecordsPath = ({ keys, ...stream }) =>
+  incompleteLoadsRecordsPathUnder(registrationPath(keys), stream)
 
 /**
  * The download's address when the backend has the stream's incomplete loads
