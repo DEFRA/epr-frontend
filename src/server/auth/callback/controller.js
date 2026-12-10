@@ -2,6 +2,7 @@ import { ACCOUNT_LINKING_PATH } from '#server/account/linking/controller.js'
 import { addUserToOrganisation } from '#server/auth/helpers/add-user-to-organisation.js'
 import { fetchIdentity } from '#server/auth/helpers/fetch-identity.js'
 import { hashUserId } from '#server/auth/helpers/hash-user-id.js'
+import { takeReturnTo } from '#server/auth/helpers/return-to.js'
 import { fetchUserOrganisations } from '#server/auth/helpers/fetch-user-organisations.js'
 import {
   forgetSignInProvider,
@@ -285,6 +286,7 @@ const completeEntraIdSignIn = async (request, h) => {
  * @param {UserSession} session
  */
 const startRegulatorSession = async (request, h, session) => {
+  const returnTo = takeReturnTo(request, h)
   await applyBackendIdentity(session)
 
   if (holdsNoRole(session)) {
@@ -311,7 +313,7 @@ const startRegulatorSession = async (request, h, session) => {
     }
   })
 
-  return h.redirect(paths.regulators.home)
+  return h.redirect(getSafeRedirect(returnTo ?? paths.regulators.home))
 }
 
 /**

@@ -462,6 +462,104 @@ describe('/auth/callback/entra - POST integration', async () => {
       expect(response.headers['location']).toBe('/cy/regulators/logged-out')
     })
 
+    /**
+     * Lapses the session, asks for `url`, then signs in again as one visitor.
+     * @param {HapiServer} server
+     * @param {SetupServer} msw
+     * @param {{ method?: string, url: string }} request
+     */
+    const signInAgainAfterAsking = async (server, msw, { method, url }) => {
+      const jar = { cookie: await cookiesAfterLapse(server, msw) }
+
+      const asked = await server.inject({
+        method: method ?? 'GET',
+        url,
+        headers: { cookie: jar.cookie }
+      })
+      jar.cookie = mergeCookies(jar.cookie, cookieHeaderFrom(asked))
+
+      return performSignInFlow(server, msw, regulatorToken, jar)
+    }
+
+    it('returns them to the page they asked for once they sign in again', async ({
+      server,
+      msw
+    }) => {
+      const url = `/organisations/${randomUUID()}?tab=reports`
+
+      const response = await signInAgainAfterAsking(server, msw, { url })
+
+      expect(response.headers['location']).toBe(url)
+    })
+
+    it('returns them to the Welsh page they asked for', async ({
+      server,
+      msw
+    }) => {
+      const url = `/cy/organisations/${randomUUID()}`
+
+      const response = await signInAgainAfterAsking(server, msw, { url })
+
+      expect(response.headers['location']).toBe(url)
+    })
+
+    it('lands them on the regulators home page when what they asked for was a form submission', async ({
+      server,
+      msw
+    }) => {
+      const response = await signInAgainAfterAsking(server, msw, {
+        method: 'POST',
+        url: `/organisations/${randomUUID()}/registrations/${randomUUID()}/accreditations/${randomUUID()}/packaging-recycling-notes/create`
+      })
+
+      expect(response.headers['location']).toBe('/regulators/home')
+    })
+
+    it('returns them there only once', async ({ server, msw }) => {
+      const jar = { cookie: await cookiesAfterLapse(server, msw) }
+      const asked = await server.inject({
+        method: 'GET',
+        url: `/organisations/${randomUUID()}`,
+        headers: { cookie: jar.cookie }
+      })
+      jar.cookie = mergeCookies(jar.cookie, cookieHeaderFrom(asked))
+      await performSignInFlow(server, msw, regulatorToken, jar)
+
+      const nextSignIn = await performSignInFlow(
+        server,
+        msw,
+        regulatorToken,
+        jar
+      )
+
+      expect(nextSignIn.headers['location']).toBe('/regulators/home')
+    })
+
+    it('forgets the page when the sign in is refused, so another account does not inherit it', async ({
+      server,
+      msw
+    }) => {
+      const jar = { cookie: await cookiesAfterLapse(server, msw) }
+      const asked = await server.inject({
+        method: 'GET',
+        url: `/organisations/${randomUUID()}`,
+        headers: { cookie: jar.cookie }
+      })
+      jar.cookie = mergeCookies(jar.cookie, cookieHeaderFrom(asked))
+      msw.use(identityHandler(IDENTITIES.unrecognised))
+      await performSignInFlow(server, msw, regulatorToken, jar)
+
+      msw.use(identityHandler(IDENTITIES.regulator))
+      const nextSignIn = await performSignInFlow(
+        server,
+        msw,
+        regulatorToken,
+        jar
+      )
+
+      expect(nextSignIn.headers['location']).toBe('/regulators/home')
+    })
+
     it('sends them to the regulator signed-out page when they then sign out', async ({
       server,
       msw

@@ -3,6 +3,7 @@ import {
   defraIdCallbackController,
   entraIdCallbackController
 } from '#server/auth/callback/controller.js'
+import { registerReturnToCookie } from '#server/auth/helpers/return-to.js'
 import { controller as organisationController } from '#server/auth/organisation/controller.js'
 import {
   registerSignInProviderCookie,
@@ -22,6 +23,7 @@ const auth = {
     name: 'auth',
     register: (server) => {
       registerSignInProviderCookie(server)
+      registerReturnToCookie(server)
 
       server.route([
         {
