@@ -1,12 +1,11 @@
 import { errorCodes } from '#server/common/enums/error-codes.js'
 import { backend } from '#server/common/helpers/backend-client.js'
+import { downloadResponse } from '#server/common/helpers/download-response.js'
 import {
   paramsOrNotFound,
   yearParamsSchema
 } from '#server/registrations/details/helpers/params-validation.js'
 import { incompleteLoadsRecordsPath } from '#server/summary-log-upload/incomplete-loads.js'
-
-const DEFAULT_CONTENT_TYPE = 'text/csv; charset=utf-8'
 
 const yearOrNotFound = paramsOrNotFound(yearParamsSchema, {
   message: 'Incomplete loads not found',
@@ -28,15 +27,11 @@ export const incompleteLoadsDownloadController = ({ accredited }) => ({
   async handler(request, h) {
     const { year, ...keys } = request.params
 
-    const { body, contentDisposition, contentType } = await backend(
+    const download = await backend(
       request.auth.credentials.backendToken
     ).stream(incompleteLoadsRecordsPath({ keys, year, accredited }))
 
-    const response = h.response(body).type(contentType ?? DEFAULT_CONTENT_TYPE)
-
-    return contentDisposition
-      ? response.header('Content-Disposition', contentDisposition)
-      : response
+    return downloadResponse(h, download)
   }
 })
 
