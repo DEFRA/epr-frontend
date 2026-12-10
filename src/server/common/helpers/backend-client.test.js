@@ -1,5 +1,5 @@
 import Joi from 'joi'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { describe, expect, expectTypeOf, vi } from 'vitest'
 
 import { config } from '#config/config.js'
@@ -129,6 +129,34 @@ describe('backend-client', () => {
           ])
         }
       )
+
+      it('should ask for the media type a call names', async ({ msw }) => {
+        const requests = recordRequests(msw, 'get')
+
+        await backend(token).get('/v1/thing', {
+          accept: 'application/vnd.api+json'
+        })
+
+        expect(requests).toMatchObject([{ accept: 'application/vnd.api+json' }])
+      })
+
+      it('should give up on a call that outlasts its timeout', async ({
+        msw
+      }) => {
+        msw.use(
+          http.get(`${backendUrl}/v1/thing`, async () => {
+            await delay('infinite')
+            return HttpResponse.json({})
+          })
+        )
+
+        await expect(
+          backend(token).get('/v1/thing', { timeout: 10 })
+        ).rejects.toMatchObject({
+          output: { statusCode: 500 },
+          code: 'external_fetch_failed'
+        })
+      })
     })
 
     describe('responses', () => {
@@ -137,6 +165,15 @@ describe('backend-client', () => {
           description: 'the json body',
           response: () => HttpResponse.json({ id: 'thing-1' }),
           expected: { id: 'thing-1' }
+        },
+        {
+          description: 'a JSON:API body',
+          response: () =>
+            HttpResponse.json(
+              { data: { id: 'thing-1' } },
+              { headers: { 'content-type': 'application/vnd.api+json' } }
+            ),
+          expected: { data: { id: 'thing-1' } }
         },
         {
           description: 'undefined when there is no json body',
@@ -160,6 +197,21 @@ describe('backend-client', () => {
           response: () =>
             HttpResponse.json({ code: 'thing_stale' }, { status: 409 }),
           expected: { statusCode: 409, payload: { code: 'thing_stale' } }
+        },
+        {
+          description: 'its JSON:API error document',
+          response: () =>
+            HttpResponse.json(
+              { errors: [{ status: '404', code: 'not-found' }] },
+              {
+                status: 404,
+                headers: { 'content-type': 'application/vnd.api+json' }
+              }
+            ),
+          expected: {
+            statusCode: 404,
+            payload: { errors: [{ status: '404', code: 'not-found' }] }
+          }
         },
         {
           description: 'no body',

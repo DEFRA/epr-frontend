@@ -42,9 +42,18 @@ import { getTracingHeaderName } from './request-tracing.js'
  */
 
 /**
+ * `timeout` is in milliseconds.
  * @template T
- * @typedef {{ onError?: OnError, parse?: Parse<T>, query?: Query }} CallOptions
+ * @typedef {{
+ *   accept?: string,
+ *   onError?: OnError,
+ *   parse?: Parse<T>,
+ *   query?: Query,
+ *   timeout?: number
+ * }} CallOptions
  */
+
+const JSON_MEDIA_TYPE = 'application/json'
 
 /**
  * Validates the response against `schema`, failing as a bad gateway that names
@@ -83,10 +92,13 @@ export const strictly =
   }
 
 /**
+ * JSON, or a media type built on it, such as JSON:API's.
  * @param {Response} response
  */
 const hasJsonBody = (response) =>
-  response.headers.get('content-type')?.includes('application/json') ?? false
+  /^application\/([\w.-]+\+)?json\b/i.test(
+    response.headers.get('content-type') ?? ''
+  )
 
 /**
  * @param {string} url
@@ -185,20 +197,22 @@ const rejection = async (url, response) => {
  * @param {BackendToken} token
  * @param {string} method
  * @param {string} url
- * @param {unknown} [body]
+ * @param {unknown} body
+ * @param {{ accept: string, timeout?: number }} options
  * @returns {Promise<unknown>}
  */
-const sendJson = async (token, method, url, body) => {
+const sendJson = async (token, method, url, body, { accept, timeout }) => {
   const hasBody = body !== undefined
 
   const response = await request(url, {
     method,
     headers: {
-      Accept: 'application/json',
+      Accept: accept,
       Authorization: `Bearer ${token}`,
-      ...(hasBody && { 'Content-Type': 'application/json' })
+      ...(hasBody && { 'Content-Type': JSON_MEDIA_TYPE })
     },
-    body: hasBody ? JSON.stringify(body) : undefined
+    body: hasBody ? JSON.stringify(body) : undefined,
+    ...(timeout !== undefined && { signal: AbortSignal.timeout(timeout) })
   })
 
   if (isRefusal(response)) {
@@ -329,10 +343,18 @@ export const backend = (token, defaults = {}) => {
    * @param {CallOptions<T>} options
    * @returns {Promise<T>}
    */
-  const call = (method, endpoint, body, { parse, query, ...options }) =>
+  const call = (
+    method,
+    endpoint,
+    body,
+    { accept = JSON_MEDIA_TYPE, parse, query, timeout, ...options }
+  ) =>
     guarded(options, async () => {
       const url = urlOf(endpoint, query)
-      const payload = await sendJson(token, method, url, body)
+      const payload = await sendJson(token, method, url, body, {
+        accept,
+        timeout
+      })
       return parse ? parse(payload, { url }) : /** @type {T} */ (payload)
     })
 
