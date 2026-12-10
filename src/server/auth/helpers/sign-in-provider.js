@@ -94,23 +94,32 @@ const describeSessionCookie = (request) => {
 }
 
 /**
+ * Whether this browser last signed in as a regulator. The flag is read because
+ * the regulator pages are registered only when it is on.
+ * @param {HapiRequest} request
+ */
+export const isRegulatorBrowser = (request) =>
+  config.get('featureFlags.regulatorAccess') &&
+  request.state[SIGN_IN_PROVIDER_COOKIE] === OIDC_ENTRA_ID
+
+/**
  * The signed-out page for a user who holds no session, and what led to it. The
- * cookie grants nothing, so a forged one buys only the other page. The flag is
- * read because the regulator page is registered only when it is on. The reason
+ * cookie grants nothing, so a forged one buys only the other page. The reason
  * gives the provider cookie's value when it is shaped like a provider id, and
  * whether the session cookie arrived.
  * @param {HapiRequest} request
  * @returns {{ page: string, reason: string }}
  */
 export const signedOutPage = (request) => {
-  const cookieValue = request.state[SIGN_IN_PROVIDER_COOKIE]
-  const isRegulator =
-    config.get('featureFlags.regulatorAccess') && cookieValue === OIDC_ENTRA_ID
-  const providerCookie = describeProviderCookie(cookieValue)
+  const providerCookie = describeProviderCookie(
+    request.state[SIGN_IN_PROVIDER_COOKIE]
+  )
   const sessionCookie = describeSessionCookie(request)
 
   return {
-    page: isRegulator ? paths.regulators.loggedOut : paths.loggedOut,
+    page: isRegulatorBrowser(request)
+      ? paths.regulators.loggedOut
+      : paths.loggedOut,
     reason: `signInProvider cookie ${providerCookie}, session cookie ${sessionCookie}`
   }
 }

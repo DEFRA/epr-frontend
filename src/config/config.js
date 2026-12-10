@@ -422,12 +422,6 @@ export const config = convict({
     }
   },
   featureFlags: {
-    entraFormPost: {
-      doc: 'Feature Flag: Have Entra ID post the sign in code back in a form rather than the callback address',
-      format: Boolean,
-      default: false,
-      env: 'FEATURE_FLAG_ENTRA_FORM_POST'
-    },
     marketInsights: {
       doc: 'Feature Flag: Link regulators to the market insights page from their home page',
       format: Boolean,

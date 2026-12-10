@@ -1,3 +1,4 @@
+import { rememberReturnTo } from '#server/auth/helpers/return-to.js'
 import { redirectToSignedOut } from '#server/auth/helpers/sign-in-provider.js'
 import { removeUserSession } from '#server/auth/helpers/user-session.js'
 import { statusCodes } from '#server/common/constants/status-codes.js'
@@ -55,7 +56,10 @@ export async function catchAll(r, h) {
   if (statusCode === statusCodes.unauthorized) {
     await removeUserSession(request)
 
-    return redirectToSignedOut(request, h).takeover()
+    const redirect = redirectToSignedOut(request, h)
+    rememberReturnTo(request, redirect)
+
+    return redirect.takeover()
   }
 
   // All this knows about a refusal is that a signed in user met one, so the
