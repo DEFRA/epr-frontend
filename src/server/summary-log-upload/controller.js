@@ -67,7 +67,7 @@ const summaryLogUploadController = ({ accredited }) => ({
     await fetchRegistration({ ...keys, backendToken: session.backendToken })
 
     const previousYear = yearBefore(year)
-    const incompleteLoadsUrl = await incompleteLoadsDownloadUrl(request, {
+    const incompleteLoadsUrl = incompleteLoadsDownloadUrl(request, {
       keys,
       year: previousYear,
       accredited
@@ -105,7 +105,7 @@ const summaryLogUploadController = ({ accredited }) => ({
         uploadUrl: upload?.uploadUrl,
         backUrl: request.localiseUrl(homepagePath),
         previousYear,
-        incompleteLoadsUrl
+        incompleteLoadsUrl: await incompleteLoadsUrl
       })
     } catch (err) {
       request.logger.error({
