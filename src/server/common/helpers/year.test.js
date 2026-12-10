@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { toCalendarDate } from './calendar-date.js'
-import { currentYear, isYear, toYear, yearOf } from './year.js'
+import { currentYear, isYear, toYear, yearBefore, yearOf } from './year.js'
 
 describe(isYear, () => {
   it('should accept a whole number', () => {
@@ -16,6 +16,12 @@ describe(isYear, () => {
 describe(toYear, () => {
   it('should keep the value it is given', () => {
     expect(toYear(2027)).toBe(2027)
+  })
+})
+
+describe(yearBefore, () => {
+  it('should give the year before the one it is given', () => {
+    expect(yearBefore(toYear(2027))).toBe(2026)
   })
 })
 

@@ -18,6 +18,8 @@ import {
   summaryLogUploadPathUnder
 } from '#server/reports/helpers/report-paths.js'
 import { summaryLogUploadAttempt } from '#server/summary-log/summary-log-upload-attempt.js'
+import { incompleteLoadsDownloadUrl } from '#server/summary-log-upload/incomplete-loads.js'
+import { yearBefore } from '#server/common/helpers/year.js'
 
 const yearOrNotFound = paramsOrNotFound(yearParamsSchema, {
   message: 'Summary log upload not found',
@@ -64,6 +66,13 @@ const summaryLogUploadController = ({ accredited }) => ({
 
     await fetchRegistration({ ...keys, backendToken: session.backendToken })
 
+    const previousYear = yearBefore(year)
+    const incompleteLoadsUrl = await incompleteLoadsDownloadUrl(request, {
+      keys,
+      year: previousYear,
+      accredited
+    })
+
     try {
       // Starting an upload creates a summary log, so this GET writes. A session
       // holding no write scope reads the page without one; the form is hidden.
@@ -94,7 +103,9 @@ const summaryLogUploadController = ({ accredited }) => ({
         caption: localise('summary-log-upload:caption'),
         introText: localise('summary-log-upload:introText'),
         uploadUrl: upload?.uploadUrl,
-        backUrl: request.localiseUrl(homepagePath)
+        backUrl: request.localiseUrl(homepagePath),
+        previousYear,
+        incompleteLoadsUrl
       })
     } catch (err) {
       request.logger.error({
