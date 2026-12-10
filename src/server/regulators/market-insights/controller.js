@@ -26,7 +26,7 @@ import { yearPath } from './helpers/year-path.js'
  * The months the workbooks can cover, as radios that each name their last
  * month: the closed months, chosen by default, or the latest months while the
  * returns for the month just ended are still due. Once they are the same
- * months there is no choice, only the months to state.
+ * months there is no choice, only the months to state and their last month.
  * @param {ReportingPeriod} closed
  * @param {ReportingPeriod} ended
  * @param {Localise} localise
@@ -39,7 +39,8 @@ const workbookMonths = (closed, ended, localise) => {
       workbookMonthsText: localise(
         'regulators:marketInsights:workbook:months:covers',
         { period: covering }
-      )
+      ),
+      workbookThrough: lastMonthOf(closed)
     }
   }
 

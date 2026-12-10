@@ -272,6 +272,24 @@ describe('the market insights page', () => {
         )
       })
 
+      // A page left open past the next 21st still downloads the months it named.
+      it('downloads the months the page names once every return is due', async ({
+        server
+      }) => {
+        vi.setSystemTime(new Date('2026-04-21T09:00:00.000Z'))
+
+        const download = getByRole(await landingPageOf(server), 'button', {
+          name: 'Download the published (redacted) data workbook (XLSX)'
+        })
+
+        expect(
+          Array.from(
+            download.form?.querySelectorAll('input') ?? [],
+            ({ name, value }) => ({ name, value })
+          )
+        ).toStrictEqual([{ name: 'through', value: '2026-03' }])
+      })
+
       it('is offered the year just ended without December until 21 January', async ({
         server
       }) => {

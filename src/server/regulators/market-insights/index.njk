@@ -34,6 +34,7 @@
           }) }}
         {% else %}
           <p class="govuk-body">{{ workbookMonthsText }}</p>
+          <input type="hidden" name="through" value="{{ workbookThrough }}">
         {% endif %}
         <div class="govuk-button-group">
           {{ govukButton({ text: workbookText }) }}
