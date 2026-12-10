@@ -635,6 +635,24 @@ describe('#summaryLogUploadController', () => {
       }
     )
 
+    // A `download` link saves an error page as a file rather than showing it.
+    it('navigates to the download, leaving its name to the backend', async ({
+      server,
+      msw
+    }) => {
+      answersIncompleteLoadsCheck(msw, { status: 'available' })
+
+      const { result } = await server.inject({
+        method: 'GET',
+        url,
+        auth: mockAuth
+      })
+
+      expect(downloadLink(mainOf(result))?.hasAttribute('download')).toBe(
+        false
+      )
+    })
+
     it.for([
       'notAnExporter',
       'notLinkable',
