@@ -17,6 +17,7 @@
     "dataTakenAt": "Data taken at {{ time }} on {{ date }}",
     "downloadWait": "Files can take up to a minute to prepare before the download starts.",
     "export": {
+      "covers": "The files cover {{period}}.",
       "description": "Download every figure behind these pages as a set of CSV files in one zip. Each file covers the whole reporting period, with a column for the month.",
       "heading": "Download the figures",
       "linkText": "Download all the figures (ZIP)"

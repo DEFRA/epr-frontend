@@ -93,6 +93,7 @@ export const controller = {
     const hrefFor = (path) => request.localiseUrl(yearPath(path, year))
 
     const heading = localise('regulators:marketInsights:yearHeading', { year })
+    const period = reportingPeriodOf(year)
 
     return h.view('regulators/market-insights/index', {
       pageTitle: heading,
@@ -142,11 +143,7 @@ export const controller = {
       workbookDescription: localise(
         'regulators:marketInsights:workbook:description'
       ),
-      ...workbookMonths(
-        closedPeriodOf(year),
-        reportingPeriodOf(year),
-        localise
-      ),
+      ...workbookMonths(closedPeriodOf(year), period, localise),
       workbookText: localise('regulators:marketInsights:workbook:linkText'),
       workbookHref: hrefFor(paths.regulators.marketInsightsWorkbook),
       unredactedWorkbookText: localise(
@@ -158,6 +155,9 @@ export const controller = {
       exportDescription: localise(
         'regulators:marketInsights:export:description'
       ),
+      exportMonthsText: localise('regulators:marketInsights:export:covers', {
+        period: describeReportingPeriod(period, localise)
+      }),
       exportText: localise('regulators:marketInsights:export:linkText'),
       exportHref: hrefFor(paths.regulators.marketInsightsExport)
     })

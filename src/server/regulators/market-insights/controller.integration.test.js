@@ -357,6 +357,15 @@ describe('the market insights page', () => {
       ).toBe(yearPath(paths.regulators.marketInsightsExport, toYear(2026)))
     })
 
+    // On 10 April the zip runs to March, a month beyond the default workbooks.
+    it('is told which months the zip covers', async ({ server }) => {
+      const main = getByRole(await landingPageOf(server), 'main')
+
+      expect(
+        getByText(main, 'The files cover January to March 2026.').tagName
+      ).toBe('P')
+    })
+
     it('names the page for the data it holds and its year', async ({
       server
     }) => {
