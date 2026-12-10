@@ -1,10 +1,12 @@
 import Joi from 'joi'
 
 import { config } from '#config/config.js'
-import { backend, strictly } from '#server/common/helpers/backend-client.js'
+import {
+  backend,
+  JSON_API_MEDIA_TYPE,
+  strictly
+} from '#server/common/helpers/backend-client.js'
 import { registrationPath } from '#server/reports/helpers/report-paths.js'
-
-const JSON_API_MEDIA_TYPE = 'application/vnd.api+json'
 
 const AVAILABLE = 'available'
 
