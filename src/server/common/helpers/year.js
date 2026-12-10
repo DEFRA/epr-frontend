@@ -31,6 +31,12 @@ export const isYear = (value) => Number.isInteger(value)
 export const currentYear = () => toYear(new Date().getUTCFullYear())
 
 /**
+ * @param {Year} year
+ * @returns {Year}
+ */
+export const yearBefore = (year) => toYear(year - 1)
+
+/**
  * A bare date names no instant, so its year needs no time zone.
  * @param {CalendarDate} date
  * @returns {Year}

@@ -1,3 +1,4 @@
+import { config } from '#config/config.js'
 import { STANDING } from '#domain/registration.js'
 import { OIDC_ENTRA_ID } from '#server/auth/plugins/entra-id.js'
 import { statusCodes } from '#server/common/constants/status-codes.js'
@@ -7,6 +8,7 @@ import {
   sessionIdentity
 } from '#server/common/test-helpers/auth-helper.js'
 import { IDENTITIES } from '#server/common/test-helpers/identity-helper.js'
+import { answersIncompleteLoadsCheck } from '#server/common/test-helpers/incomplete-loads-check.js'
 import { fetchRegistration } from '#server/common/helpers/organisations/fetch-registration.js'
 import { initiateSummaryLogUpload } from '#server/common/helpers/upload/initiate-summary-log-upload.js'
 import { JOURNEY } from '#server/common/helpers/metrics/constants.js'
@@ -16,14 +18,23 @@ import {
   buildOrganisationView,
   buildRegistrationView
 } from '#server/common/test-helpers/organisation-view-fixtures.js'
-import { it } from '#vite/fixtures/server.js'
+import { beforeEach, it } from '#vite/fixtures/server.js'
 import Boom from '@hapi/boom'
-import { getByLabelText, getByRole, getByText } from '@testing-library/dom'
+import {
+  getByLabelText,
+  getByRole,
+  getByText,
+  queryByRole
+} from '@testing-library/dom'
 import * as cheerio from 'cheerio'
 import { JSDOM } from 'jsdom'
-import { beforeEach, describe, expect, vi } from 'vitest'
+import { delay, HttpResponse } from 'msw'
+import { describe, expect, vi } from 'vitest'
 
-/** @import { RegistrationView } from '#server/common/helpers/organisations/organisation-view.js' */
+/**
+ * @import { DOMWindow } from 'jsdom'
+ * @import { RegistrationView } from '#server/common/helpers/organisations/organisation-view.js'
+ */
 
 vi.mock(
   import('#server/common/helpers/organisations/fetch-registration.js'),
@@ -101,9 +112,10 @@ describe('#summaryLogUploadController', () => {
     { kind: 'accredited', homepage: accreditedHomepage, accredited: true }
   ]
 
-  beforeEach(() => {
+  beforeEach(({ msw }) => {
     vi.clearAllMocks()
     holdsRegistration()
+    answersIncompleteLoadsCheck(msw)
   })
 
   it('should provide expected response', async ({ server }) => {
@@ -537,6 +549,186 @@ describe('#summaryLogUploadController', () => {
       expect(main.querySelector('.govuk-accordion')).toBeNull()
       expect(main.textContent).not.toContain('Why this is needed')
     })
+  })
+
+  describe("the previous year's incomplete loads", () => {
+    const backendUrl = config.get('eprBackendUrl')
+
+    const streams = [
+      {
+        kind: 'registered-only',
+        homepage: registeredOnlyHomepage,
+        check: `${backendUrl}${registrationPath}/incomplete-loads/2026`,
+        download: `${registrationPath}/incomplete-loads/2026/records.csv`
+      },
+      {
+        kind: 'accredited',
+        homepage: accreditedHomepage,
+        check: `${backendUrl}${registrationPath}/accreditations/2026/incomplete-loads`,
+        download: `${registrationPath}/accreditations/2026/incomplete-loads/records.csv`
+      }
+    ]
+
+    /**
+     * @param {unknown} result
+     */
+    const mainOf = (result) =>
+      getByRole(
+        new JSDOM(/** @type {string} */ (result)).window.document.body,
+        'main'
+      )
+
+    /**
+     * @param {InstanceType<DOMWindow['HTMLElement']>} main
+     */
+    const downloadLink = (main) =>
+      queryByRole(main, 'link', { name: /incomplete loads from 2026/i })
+
+    it.for(streams)(
+      'asks the backend about the $kind stream for the year before, as JSON:API',
+      async ({ homepage, check }, { server, msw }) => {
+        const requests = answersIncompleteLoadsCheck(msw)
+
+        await server.inject({
+          method: 'GET',
+          url: `${homepage}/summary-logs/upload`,
+          auth: mockAuth
+        })
+
+        expect(requests).toStrictEqual([
+          { url: check, accept: 'application/vnd.api+json' }
+        ])
+      }
+    )
+
+    it('asks for a regulator too, leaving the backend to decide', async ({
+      server,
+      msw
+    }) => {
+      const requests = answersIncompleteLoadsCheck(msw)
+
+      await server.inject({ method: 'GET', url, auth: regulatorAuth })
+
+      expect(requests).toHaveLength(1)
+    })
+
+    it.for(streams)(
+      'links to the download on the $kind page when the loads are available',
+      async ({ homepage, download }, { server, msw }) => {
+        answersIncompleteLoadsCheck(msw, { status: 'available' })
+
+        const { result } = await server.inject({
+          method: 'GET',
+          url: `${homepage}/summary-logs/upload`,
+          auth: mockAuth
+        })
+
+        const main = mainOf(result)
+
+        expect(
+          getByRole(main, 'heading', {
+            level: 2,
+            name: 'Incomplete loads from 2026'
+          })
+        ).toBeDefined()
+        expect(downloadLink(main)?.getAttribute('href')).toBe(download)
+      }
+    )
+
+    it.for([
+      'notAnExporter',
+      'notLinkable',
+      'noAccreditation',
+      'noSubmittedSummaryLog',
+      'aStatusFromTheFuture'
+    ])(
+      'shows no section when the check answers %s',
+      async (status, { server, msw }) => {
+        answersIncompleteLoadsCheck(msw, { status })
+
+        const { result, statusCode } = await server.inject({
+          method: 'GET',
+          url,
+          auth: mockAuth
+        })
+
+        const main = mainOf(result)
+
+        expect(statusCode).toBe(statusCodes.ok)
+        expect(downloadLink(main)).toBeNull()
+        expect(main.textContent).not.toContain('Incomplete loads')
+        expect(server.loggerMocks.error).not.toHaveBeenCalled()
+      }
+    )
+
+    it.for([
+      {
+        description: 'a JSON:API not found',
+        answer: () =>
+          HttpResponse.json(
+            {
+              errors: [{ status: '404', code: 'not-found', title: 'Not Found' }]
+            },
+            {
+              status: statusCodes.notFound,
+              headers: { 'content-type': 'application/vnd.api+json' }
+            }
+          )
+      },
+      {
+        description: 'a server error',
+        answer: () =>
+          new HttpResponse(null, { status: statusCodes.internalServerError })
+      },
+      {
+        description: 'a body that is not a check',
+        answer: () =>
+          HttpResponse.json(
+            { data: {} },
+            { headers: { 'content-type': 'application/vnd.api+json' } }
+          )
+      },
+      {
+        description: 'no answer in time',
+        answer: async () => {
+          await delay('infinite')
+          return HttpResponse.json({})
+        }
+      }
+    ])(
+      'shows the upload page without the section, logging an error, for $description',
+      async ({ answer }, { server, msw }) => {
+        answersIncompleteLoadsCheck(msw, { answer })
+        config.set('incompleteLoadsCheckTimeout', 10)
+
+        try {
+          const { result, statusCode } = await server.inject({
+            method: 'GET',
+            url,
+            auth: mockAuth
+          })
+
+          const main = mainOf(result)
+
+          expect(statusCode).toBe(statusCodes.ok)
+          expect(getByLabelText(main, 'Choose XLSX file')).toBeDefined()
+          expect(downloadLink(main)).toBeNull()
+          expect(server.loggerMocks.error).toHaveBeenCalledWith(
+            expect.objectContaining({
+              message: 'Failed to check for incomplete loads',
+              err: expect.any(Error),
+              event: {
+                category: 'upload',
+                action: 'incomplete-loads-check-failed',
+                reference: `organisationNumber=${organisationNumber}, registrationNumber=${registrationNumber}, year=2026, accredited=false`
+              }
+            })
+          )
+        } finally {
+          config.reset('incompleteLoadsCheckTimeout')
+        }
+      }
+    )
   })
 
   describe('session validation', () => {
