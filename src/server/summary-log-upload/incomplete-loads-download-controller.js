@@ -16,9 +16,6 @@ const yearOrNotFound = paramsOrNotFound(yearParamsSchema, {
 })
 
 /**
- * A stream's incomplete loads as CSV, at the address the backend serves them
- * from. The backend authorises the caller and names the file; the body is
- * passed straight through rather than held.
  * @param {{ accredited: boolean }} options
  * @returns {Partial<HapiServerRoute<HapiRequest>>}
  */
