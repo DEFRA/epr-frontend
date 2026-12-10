@@ -16,7 +16,6 @@ import {
   OIDC_ENTRA_ID
 } from '#server/auth/plugins/entra-id.js'
 import { holdsNoRole } from '#server/auth/roles.js'
-import { notAuthorisedView } from '#server/regulators/not-authorised/controller.js'
 import { paths } from '#server/paths.js'
 import { organisationPath } from '#server/reports/helpers/report-paths.js'
 import { auditSignIn } from '#server/common/helpers/auditing/index.js'
@@ -26,7 +25,7 @@ import { getSafeRedirect } from '#utils/get-safe-redirect.js'
 import { randomUUID } from 'node:crypto'
 
 /**
- * @import { ResponseObject, ResponseToolkit } from '@hapi/hapi'
+ * @import { ResponseToolkit } from '@hapi/hapi'
  * @import { HapiRequest, HapiServerRoute } from '#server/common/hapi-types.js'
  * @import { UserSession } from '#server/auth/types/session.js'
  */
@@ -284,21 +283,15 @@ const completeEntraIdSignIn = async (request, h) => {
  * @param {HapiRequest} request
  * @param {ResponseToolkit} h
  * @param {UserSession} session
- * @param {object} outcomes
- * @param {() => string} outcomes.landingUrl - read only once the sign in succeeds, as reading the referrer consumes it
- * @param {() => ResponseObject} outcomes.refusal - the response to a regulator holding no role
  */
-const startRegulatorSession = async (
-  request,
-  h,
-  session,
-  { landingUrl, refusal }
-) => {
+const startRegulatorSession = async (request, h, session) => {
   await applyBackendIdentity(session)
 
   if (holdsNoRole(session)) {
     await recordRefusedSignIn(request, session)
-    return refusal()
+    // A page rendered into this cross-site post would miss the cookie consent
+    // and CSRF cookies, so a refused regulator is redirected to it instead
+    return h.redirect(paths.regulators.notAuthorised)
   }
 
   const sessionId = randomUUID()
@@ -318,52 +311,18 @@ const startRegulatorSession = async (
     }
   })
 
-  return h.redirect(landingUrl())
+  return h.redirect(paths.regulators.home)
 }
 
 /**
- * Handles the code Entra ID sends back in the callback address, when
- * `featureFlags.entraFormPost` is off.
- * @satisfies {Partial<HapiServerRoute<HapiRequest>>}
- */
-const entraIdCallbackController = {
-  options: {
-    auth: { strategy: OIDC_ENTRA_ID, mode: 'try' }
-  },
-  /**
-   * @param {HapiRequest} request
-   * @param {ResponseToolkit} h
-   */
-  handler: async (request, h) => {
-    if (request.auth?.error) {
-      await metrics.signIn.failure(OIDC_ENTRA_ID)
-    }
-
-    if (request.auth.isAuthenticated) {
-      return startRegulatorSession(request, h, request.auth.credentials, {
-        landingUrl: () =>
-          referrerIfPresentElseDefault(
-            request,
-            request.localiseUrl(paths.regulators.home)
-          ),
-        refusal: () => notAuthorisedView(request, h)
-      })
-    }
-
-    return h.redirect(referrerIfPresentElseDefault(request, '/'))
-  }
-}
-
-/**
- * Handles the code Entra ID posts back, when `featureFlags.entraFormPost` is
- * on.
+ * Handles the code Entra ID posts back.
  *
  * The post is cross-site, so the browser sends no `SameSite=Strict` cookie
  * with it: the referrer stash in yar is out of reach, and a regulator lands on
  * their home page.
  * @satisfies {Partial<HapiServerRoute<HapiRequest>>}
  */
-const entraIdFormPostCallbackController = {
+const entraIdCallbackController = {
   options: {
     auth: false,
     // Entra ID posts here cross-site, so it carries no CSRF token
@@ -381,17 +340,8 @@ const entraIdFormPostCallbackController = {
       return h.redirect(paths.regulators.start)
     }
 
-    // A page rendered into this cross-site post would miss the cookie consent
-    // and CSRF cookies, so a refused regulator is redirected to it instead
-    return startRegulatorSession(request, h, session, {
-      landingUrl: () => paths.regulators.home,
-      refusal: () => h.redirect(paths.regulators.notAuthorised)
-    })
+    return startRegulatorSession(request, h, session)
   }
 }
 
-export {
-  defraIdCallbackController,
-  entraIdCallbackController,
-  entraIdFormPostCallbackController
-}
+export { defraIdCallbackController, entraIdCallbackController }

@@ -1,8 +1,7 @@
 import { config } from '#config/config.js'
 import {
   defraIdCallbackController,
-  entraIdCallbackController,
-  entraIdFormPostCallbackController
+  entraIdCallbackController
 } from '#server/auth/callback/controller.js'
 import { controller as organisationController } from '#server/auth/organisation/controller.js'
 import {
@@ -44,16 +43,9 @@ const auth = {
       ])
 
       if (config.get('featureFlags.regulatorAccess')) {
-        // Both stay registered, so a sign in already under way finishes
-        // whichever way `featureFlags.entraFormPost` is switched
         server.route([
           {
             ...entraIdCallbackController,
-            method: 'GET',
-            path: paths.auth.entraId.callback
-          },
-          {
-            ...entraIdFormPostCallbackController,
             method: 'POST',
             path: paths.auth.entraId.callback
           }

@@ -39,37 +39,14 @@ const login = {
       ])
 
       if (config.get('featureFlags.regulatorAccess')) {
-        server.route([
-          config.get('featureFlags.entraFormPost')
-            ? formPostEntraIdLogin
-            : entraIdLogin
-        ])
+        server.route([entraIdLogin])
       }
     }
   }
 }
 
-/** Entra ID sends the code back in the callback address. */
-const entraIdLogin = {
-  options: {
-    ext: {
-      onPreAuth: {
-        method: async (_request, h) => {
-          await metrics.signIn.attempted(OIDC_ENTRA_ID)
-          return h.continue
-        }
-      }
-    },
-    auth: OIDC_ENTRA_ID
-  },
-  method: 'GET',
-  path: paths.auth.entraId.login,
-  /* v8 ignore next - handler is fallback; entra-id auth strategy handles redirect */
-  handler: async (request, h) => h.redirect(request.localiseUrl(paths.start))
-}
-
 /** Entra ID posts the code back in a form. */
-const formPostEntraIdLogin = {
+const entraIdLogin = {
   options: { auth: false },
   method: 'GET',
   path: paths.auth.entraId.login,
