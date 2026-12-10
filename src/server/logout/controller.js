@@ -1,4 +1,5 @@
 import { getRedirectUrl } from '#server/auth/helpers/get-redirect-url.js'
+import { forgetReturnTo } from '#server/auth/helpers/return-to.js'
 import {
   rememberSignInProvider,
   redirectToSignedOut
@@ -25,6 +26,8 @@ const logoutController = {
    */
   handler: async (request, h) => {
     const session = request.auth.credentials
+
+    forgetReturnTo(h)
 
     if (!session) {
       return redirectToSignedOut(request, h)

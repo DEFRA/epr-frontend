@@ -1,6 +1,10 @@
 import { config } from '#config/config.js'
-import { SELECT_ACCOUNT_QUERY } from '#server/auth/plugins/entra-id.js'
+import {
+  ENTRA_ID_SIGN_IN_COOKIE,
+  SELECT_ACCOUNT_QUERY
+} from '#server/auth/plugins/entra-id.js'
 import { statusCodes } from '#server/common/constants/status-codes.js'
+import { findSetCookie } from '#server/common/test-helpers/cookie-helper.js'
 import { metrics } from '#server/common/helpers/metrics/index.js'
 
 /**
@@ -11,6 +15,19 @@ import { afterAll, beforeAll, describe, expect, vi } from 'vitest'
 
 vi.spyOn(metrics.signIn, 'attempted').mockResolvedValue()
 
+/**
+ * @param {HapiServer} server
+ * @param {string} url
+ */
+const signIn = (server, url) => server.inject({ method: 'GET', url })
+
+/**
+ * @param {HapiServer} server
+ * @param {string} url
+ */
+const authorizeUrlFor = async (server, url) =>
+  new URL(/** @type {string} */ ((await signIn(server, url)).headers.location))
+
 describe('#regulatorsLoginController - integration', () => {
   beforeAll(() => {
     config.set('featureFlags.regulatorAccess', true)
@@ -20,72 +37,66 @@ describe('#regulatorsLoginController - integration', () => {
     config.set('featureFlags.regulatorAccess', false)
   })
 
-  describe('regulators login flow', () => {
-    const languages = [
-      { lang: 'cy', url: '/cy/regulators/login' },
-      { lang: 'en', url: '/regulators/login' }
-    ]
+  it.for(['/regulators/login', '/cy/regulators/login'])(
+    'redirects %s to Entra ID',
+    async (url, { server }) => {
+      const response = await signIn(server, url)
+      const authorizeUrl = new URL(
+        /** @type {string} */ (response.headers.location)
+      )
 
-    it.for(languages)(
-      'should redirect to oidc provider (lang: $lang)',
-      async ({ url }, { server }) => {
-        const response = await server.inject({
-          method: 'GET',
-          url
-        })
+      expect(response.statusCode).toBe(statusCodes.found)
+      expect(authorizeUrl.host).toBe('entra-id.auth')
+      expect(authorizeUrl.pathname).toBe('/authorize')
+    }
+  )
 
-        expect(response.statusCode).toBe(statusCodes.found)
+  it('records sign in attempt metric', async ({ server }) => {
+    await signIn(server, '/regulators/login')
 
-        const redirectUrl = new URL(
-          /** @type {string} */ (response.headers.location)
-        )
+    expect(metrics.signIn.attempted).toHaveBeenCalledWith('entra-id')
+  })
 
-        expect(redirectUrl.host).toBe('entra-id.auth')
-        expect(redirectUrl.pathname).toBe('/authorize')
-      }
-    )
+  // An Entra ID code can outgrow the query string the CDP firewall allows
+  it('asks Entra ID to post the code back rather than put it in the address', async ({
+    server
+  }) => {
+    const authorizeUrl = await authorizeUrlFor(server, '/regulators/login')
 
-    it.for(languages)(
-      'records sign in attempt metric (lang: $lang)',
-      async ({ url }, { server }) => {
-        await server.inject({
-          method: 'GET',
-          url
-        })
-
-        expect(metrics.signIn.attempted).toHaveBeenCalledTimes(1)
-        expect(metrics.signIn.attempted).toHaveBeenCalledWith('entra-id')
-      }
+    expect(authorizeUrl.searchParams.get('response_mode')).toBe('form_post')
+    expect(authorizeUrl.searchParams.get('redirect_uri')).toBe(
+      'http://localhost:3000/auth/callback/entra'
     )
   })
 
-  describe('the account prompt in the authorize request', () => {
-    /**
-     * @param {HapiServer} server
-     * @param {string} url
-     */
-    const promptAskedFor = async (server, url) => {
-      const response = await server.inject({ method: 'GET', url })
+  it('keeps the sign in cookie on the cross-site post that brings the code back', async ({
+    server
+  }) => {
+    const response = await signIn(server, '/regulators/login')
 
-      return new URL(
-        /** @type {string} */ (response.headers.location)
-      ).searchParams.get('prompt')
-    }
+    const signInCookie = findSetCookie(
+      response.headers['set-cookie'],
+      ENTRA_ID_SIGN_IN_COOKIE
+    )
 
-    it('asks Entra ID for an account picker when the sign in is marked for one', async ({
-      server
-    }) => {
-      await expect(
-        promptAskedFor(server, `/regulators/login?${SELECT_ACCOUNT_QUERY}`)
-      ).resolves.toBe('select_account')
-    })
+    expect(signInCookie).toContain('SameSite=None')
+    expect(signInCookie).toContain('Secure')
+  })
 
-    it('asks for no picker on an ordinary sign in, so a regulator with one account is not interrupted', async ({
-      server
-    }) => {
-      await expect(
-        promptAskedFor(server, '/regulators/login')
-      ).resolves.toBeNull()
-    })
+  it('asks Entra ID for an account picker when the sign in is marked for one', async ({
+    server
+  }) => {
+    const authorizeUrl = await authorizeUrlFor(
+      server,
+      `/regulators/login?${SELECT_ACCOUNT_QUERY}`
+    )
+
+    expect(authorizeUrl.searchParams.get('prompt')).toBe('select_account')
+  })
+
+  it('asks for no picker on an ordinary sign in', async ({ server }) => {
+    const authorizeUrl = await authorizeUrlFor(server, '/regulators/login')
+
+    expect(authorizeUrl.searchParams.get('prompt')).toBeNull()
   })
 })

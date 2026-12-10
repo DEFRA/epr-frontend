@@ -31,7 +31,8 @@ describe('#logoutController', () => {
       }
 
       const mockH = {
-        redirect: vi.fn().mockReturnValue('redirect-response')
+        redirect: vi.fn().mockReturnValue('redirect-response'),
+        unstate: vi.fn()
       }
 
       const result = await logoutController.handler(
@@ -58,7 +59,8 @@ describe('#logoutController', () => {
       }
 
       const mockH = {
-        redirect: vi.fn()
+        redirect: vi.fn(),
+        unstate: vi.fn()
       }
 
       await logoutController.handler(
@@ -111,7 +113,8 @@ describe('#logoutController', () => {
 
       const mockH = {
         redirect: vi.fn().mockReturnValue('redirect-response'),
-        state: vi.fn()
+        state: vi.fn(),
+        unstate: vi.fn()
       }
 
       const result = await logoutController.handler(
@@ -137,7 +140,8 @@ describe('#logoutController', () => {
 
       const mockH = {
         redirect: vi.fn(),
-        state: vi.fn()
+        state: vi.fn(),
+        unstate: vi.fn()
       }
 
       await logoutController.handler(
