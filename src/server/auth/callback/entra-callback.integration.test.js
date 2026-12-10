@@ -466,15 +466,19 @@ describe('/auth/callback/entra - POST integration', async () => {
      * Lapses the session, asks for `url`, then signs in again as one visitor.
      * @param {HapiServer} server
      * @param {SetupServer} msw
-     * @param {{ method?: string, url: string }} request
+     * @param {{ method?: string, url: string, accept?: string }} request
      */
-    const signInAgainAfterAsking = async (server, msw, { method, url }) => {
+    const signInAgainAfterAsking = async (
+      server,
+      msw,
+      { method, url, accept = 'text/html' }
+    ) => {
       const jar = { cookie: await cookiesAfterLapse(server, msw) }
 
       const asked = await server.inject({
         method: method ?? 'GET',
         url,
-        headers: { cookie: jar.cookie }
+        headers: { cookie: jar.cookie, accept }
       })
       jar.cookie = mergeCookies(jar.cookie, cookieHeaderFrom(asked))
 
@@ -515,12 +519,78 @@ describe('/auth/callback/entra - POST integration', async () => {
       expect(response.headers['location']).toBe('/regulators/home')
     })
 
+    it('lands them on the regulators home page when what they asked for was not a page', async ({
+      server,
+      msw
+    }) => {
+      const response = await signInAgainAfterAsking(server, msw, {
+        url: `/organisations/${randomUUID()}/waste-records/download`,
+        accept: 'text/csv'
+      })
+
+      expect(response.headers['location']).toBe('/regulators/home')
+    })
+
+    it('forgets the page when they sign out, so the next sign in does not inherit it', async ({
+      server,
+      msw
+    }) => {
+      const jar = { cookie: await cookiesAfterLapse(server, msw) }
+      const asked = await server.inject({
+        method: 'GET',
+        url: `/organisations/${randomUUID()}`,
+        headers: { cookie: jar.cookie, accept: 'text/html' }
+      })
+      jar.cookie = mergeCookies(jar.cookie, cookieHeaderFrom(asked))
+      const loggedOut = await server.inject({
+        method: 'GET',
+        url: paths.logout,
+        headers: { cookie: jar.cookie }
+      })
+      jar.cookie = mergeCookies(jar.cookie, cookieHeaderFrom(loggedOut))
+
+      const nextSignIn = await performSignInFlow(
+        server,
+        msw,
+        regulatorToken,
+        jar
+      )
+
+      expect(nextSignIn.headers['location']).toBe('/regulators/home')
+    })
+
+    it('forgets the page when the sign in fails, so the next sign in does not inherit it', async ({
+      server,
+      msw
+    }) => {
+      const jar = { cookie: await cookiesAfterLapse(server, msw) }
+      const asked = await server.inject({
+        method: 'GET',
+        url: `/organisations/${randomUUID()}`,
+        headers: { cookie: jar.cookie, accept: 'text/html' }
+      })
+      jar.cookie = mergeCookies(jar.cookie, cookieHeaderFrom(asked))
+      const failed = await server.inject(
+        callbackPost({ code: randomUUID(), state: 'some-state' }, jar.cookie)
+      )
+      jar.cookie = mergeCookies(jar.cookie, cookieHeaderFrom(failed))
+
+      const nextSignIn = await performSignInFlow(
+        server,
+        msw,
+        regulatorToken,
+        jar
+      )
+
+      expect(nextSignIn.headers['location']).toBe('/regulators/home')
+    })
+
     it('returns them there only once', async ({ server, msw }) => {
       const jar = { cookie: await cookiesAfterLapse(server, msw) }
       const asked = await server.inject({
         method: 'GET',
         url: `/organisations/${randomUUID()}`,
-        headers: { cookie: jar.cookie }
+        headers: { cookie: jar.cookie, accept: 'text/html' }
       })
       jar.cookie = mergeCookies(jar.cookie, cookieHeaderFrom(asked))
       await performSignInFlow(server, msw, regulatorToken, jar)
@@ -543,7 +613,7 @@ describe('/auth/callback/entra - POST integration', async () => {
       const asked = await server.inject({
         method: 'GET',
         url: `/organisations/${randomUUID()}`,
-        headers: { cookie: jar.cookie }
+        headers: { cookie: jar.cookie, accept: 'text/html' }
       })
       jar.cookie = mergeCookies(jar.cookie, cookieHeaderFrom(asked))
       msw.use(identityHandler(IDENTITIES.unrecognised))

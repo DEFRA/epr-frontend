@@ -37,7 +37,10 @@ const recordSignInReferrer = (request) => {
 
   const referrer = new URL(request.info.referrer)
 
-  if (!isOwnOrigin(request, referrer)) {
+  if (
+    !isOwnOrigin(request, referrer) ||
+    referrer.pathname.startsWith('/auth/callback')
+  ) {
     return
   }
 

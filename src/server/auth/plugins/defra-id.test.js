@@ -317,6 +317,30 @@ describe('#defraId', () => {
       expect(mockRequest.yar.flash).not.toHaveBeenCalled()
     })
 
+    it('should not store the failed callback page as a referrer', async () => {
+      await defraId.plugin.register(mockServer)
+
+      const strategyCall = mockServer.auth.strategy.mock.calls[0]
+      const locationFn = strategyCall[2].location
+
+      const mockRequest = {
+        info: {
+          referrer: 'http://localhost:3000/auth/callback?code=old&state=old',
+          host: 'localhost:3000'
+        },
+        headers: {},
+        query: {},
+        server: { info: { protocol: 'http' } },
+        yar: {
+          flash: vi.fn()
+        }
+      }
+
+      locationFn(mockRequest)
+
+      expect(mockRequest.yar.flash).not.toHaveBeenCalled()
+    })
+
     it('should not store a referrer when returning from the identity provider', async () => {
       await defraId.plugin.register(mockServer)
 

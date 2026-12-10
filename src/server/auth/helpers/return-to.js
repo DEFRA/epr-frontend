@@ -30,13 +30,23 @@ export const registerReturnToCookie = (server) => {
 }
 
 /**
+ * @param {HapiRequest} request
+ */
+const isPageNavigation = (request) =>
+  String(request.headers.accept ?? '').includes('text/html')
+
+/**
  * Remembers the page a regulator asked for. Only a page can be returned to, so
- * a form submission is not remembered.
+ * a form submission or a background request is not remembered.
  * @param {HapiRequest} request
  * @param {ResponseObject} response
  */
 export const rememberReturnTo = (request, response) => {
-  if (isRegulatorBrowser(request) && request.method === 'get') {
+  if (
+    isRegulatorBrowser(request) &&
+    request.method === 'get' &&
+    isPageNavigation(request)
+  ) {
     response.state(
       RETURN_TO_COOKIE,
       `${request.localiseUrl(request.path)}${request.url.search}`
@@ -45,12 +55,21 @@ export const rememberReturnTo = (request, response) => {
 }
 
 /**
+ * Drops the remembered page, so the next sign in on this browser does not
+ * inherit it.
+ * @param {ResponseToolkit} h
+ */
+export const forgetReturnTo = (h) => {
+  h.unstate(RETURN_TO_COOKIE)
+}
+
+/**
  * @param {HapiRequest} request
  * @param {ResponseToolkit} h
  * @returns {string | undefined}
  */
 export const takeReturnTo = (request, h) => {
-  h.unstate(RETURN_TO_COOKIE)
+  forgetReturnTo(h)
 
   // Sealed with iron, so only `rememberReturnTo` can have written it
   return /** @type {string | undefined} */ (request.state[RETURN_TO_COOKIE])

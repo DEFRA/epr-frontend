@@ -2,7 +2,7 @@ import { ACCOUNT_LINKING_PATH } from '#server/account/linking/controller.js'
 import { addUserToOrganisation } from '#server/auth/helpers/add-user-to-organisation.js'
 import { fetchIdentity } from '#server/auth/helpers/fetch-identity.js'
 import { hashUserId } from '#server/auth/helpers/hash-user-id.js'
-import { takeReturnTo } from '#server/auth/helpers/return-to.js'
+import { forgetReturnTo, takeReturnTo } from '#server/auth/helpers/return-to.js'
 import { fetchUserOrganisations } from '#server/auth/helpers/fetch-user-organisations.js'
 import {
   forgetSignInProvider,
@@ -339,6 +339,7 @@ const entraIdCallbackController = {
     const session = await completeEntraIdSignIn(request, h)
 
     if (!session) {
+      forgetReturnTo(h)
       return h.redirect(paths.regulators.start)
     }
 
