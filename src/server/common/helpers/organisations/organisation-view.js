@@ -4,7 +4,8 @@
  *   Material,
  *   RegistrationStatus,
  *   RegulatorValue,
- *   ReprocessingType
+ *   ReprocessingType,
+ *   TonnageBand
  * } from '#domain/organisations/model.js'
  * @import { Standing } from '#domain/registration.js'
  * @import { AccreditationNumber } from '#server/common/helpers/accreditation-number.js'
@@ -44,6 +45,7 @@
  * @typedef {{
  *   accreditationNumber: AccreditationNumber,
  *   prns: { open: boolean },
+ *   prnIssuance: { tonnageBand: TonnageBand },
  *   status: Status<AccreditationStatus>
  * }} Accreditation
  */

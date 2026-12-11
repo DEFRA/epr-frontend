@@ -47,14 +47,6 @@ import { getTracingHeaderName } from './request-tracing.js'
  */
 
 /**
- * Builds a backend path with every interpolated value URI-encoded.
- * @param {TemplateStringsArray} strings
- * @param {...(string | number)} values
- */
-export const path = (strings, ...values) =>
-  String.raw({ raw: strings }, ...values.map((v) => encodeURIComponent(v)))
-
-/**
  * Validates the response against `schema`, failing as a bad gateway that names
  * every field the backend got wrong, and how, but never the values it sent. A
  * response with no body fails too.

@@ -1,18 +1,14 @@
-import { asHapiRequest } from '#server/common/hapi-types.js'
 import { config } from '#config/config.js'
 import { toBackendToken } from '#server/common/helpers/backend-token.js'
 import { paths } from '#server/paths.js'
 import { createOidcConfig, postLogin, preLogin } from '@defra/hapi-auth-oidc'
-import bell from '@hapi/bell'
 import * as jose from 'jose'
-import { allowInsecureRequests } from 'openid-client' // NOSONAR: javascript:S1874 - see registerFormPostSignIn
+import { allowInsecureRequests } from 'openid-client' // NOSONAR: javascript:S1874 - see registerSignIn
 import { getTokenExpiresAt } from '../helpers/build-session.js'
 import { getRedirectUrl } from '../helpers/get-redirect-url.js'
-import { recordSignInReferrer } from '../helpers/record-sign-in-referrer.js'
 
 /**
- * @import { AzureB2CTokenParams, BellProfileTarget, OAuthTokenParams } from '../types/auth.js'
- * @import { Request, ResponseObject, ResponseToolkit, Server, ServerRegisterPluginObject } from '@hapi/hapi'
+ * @import { ResponseObject, ResponseToolkit, Server, ServerRegisterPluginObject } from '@hapi/hapi'
  * @import { HapiRequest } from '#server/common/hapi-types.js'
  * @import { AuthProvider } from '../types/auth-provider.js'
  * @import { UserSession } from '../types/session.js'
@@ -227,74 +223,11 @@ const createCompleteSignIn =
   }
 
 /**
- * The sign in that brings the code back in the callback address, which some
- * Entra ID codes outgrow. Stays until `featureFlags.entraFormPost` is on
- * everywhere.
  * @param {Server} server
  * @param {OidcConfig} oidcConf - Entra ID OIDC discovery document
  * @param {AuthProvider} authProvider - What Entra ID does differently
  */
-const registerBellStrategy = async (server, oidcConf, authProvider) => {
-  const clientId = config.get(CLIENT_ID_KEY)
-
-  // `once: true` — bell may already be registered by the defra-id plugin;
-  // hapi throws if the same plugin is registered twice without this.
-  await server.register(bell, { once: true })
-
-  server.auth.strategy(OIDC_ENTRA_ID, 'bell', {
-    clientId,
-    clientSecret: config.get(CLIENT_SECRET_KEY),
-    cookie: 'bell-entra-id',
-    isSecure: config.get('session.cookie.secure'),
-    location: (request) => {
-      recordSignInReferrer(request)
-
-      return getRedirectUrl(asHapiRequest(request), paths.auth.entraId.callback)
-    },
-    password: config.get('session.cookie.password'),
-    provider: {
-      name: OIDC_ENTRA_ID,
-      protocol: 'oauth2',
-      useParamsAuth: true,
-      auth: oidcConf.authorization_endpoint,
-      token: oidcConf.token_endpoint,
-      scope: entraIdScopes(clientId),
-      /**
-       * Mutates bell's credentials into a `UserSession`.
-       * @param {BellProfileTarget} credentials
-       * @param {OAuthTokenParams | AzureB2CTokenParams} params
-       * @returns {Promise<void>}
-       */
-      profile: async function (credentials, params) {
-        const backendToken = authProvider.selectBackendToken(params)
-        const { profile, expiresAt } =
-          await authProvider.verifyBackendToken(backendToken)
-
-        credentials.profile = profile
-        credentials.expiresAt = expiresAt
-        credentials.idToken = params.id_token
-        credentials.backendToken = backendToken
-        credentials.urls = {
-          token: oidcConf.token_endpoint,
-          logout: oidcConf.end_session_endpoint
-        }
-        credentials.scope = []
-      }
-    },
-    /** @param {Request} request */
-    providerParams: (request) =>
-      Object.hasOwn(request.query, SELECT_ACCOUNT_QUERY)
-        ? { response_mode: 'query', prompt: 'select_account' }
-        : { response_mode: 'query' }
-  })
-}
-
-/**
- * @param {Server} server
- * @param {OidcConfig} oidcConf - Entra ID OIDC discovery document
- * @param {AuthProvider} authProvider - What Entra ID does differently
- */
-const registerFormPostSignIn = async (server, oidcConf, authProvider) => {
+const registerSignIn = async (server, oidcConf, authProvider) => {
   const discoveryUri = config.get('entraId.oidcWellKnownConfigurationUrl')
   const clientId = config.get(CLIENT_ID_KEY)
 
@@ -329,9 +262,7 @@ const registerFormPostSignIn = async (server, oidcConf, authProvider) => {
 }
 
 /**
- * Create Entra ID OIDC authentication plugin. Registers both sign ins, so a
- * sign in already under way finishes whichever way `featureFlags.entraFormPost`
- * is switched.
+ * Create Entra ID OIDC authentication plugin.
  * @param {OidcConfig} oidcConf - Entra ID OIDC discovery document
  * @param {AuthProvider} authProvider - What Entra ID does differently
  * @returns {ServerRegisterPluginObject<void>}
@@ -340,8 +271,7 @@ const createEntraId = (oidcConf, authProvider) => ({
   plugin: {
     name: OIDC_ENTRA_ID,
     register: async (server) => {
-      await registerBellStrategy(server, oidcConf, authProvider)
-      await registerFormPostSignIn(server, oidcConf, authProvider)
+      await registerSignIn(server, oidcConf, authProvider)
     }
   }
 })

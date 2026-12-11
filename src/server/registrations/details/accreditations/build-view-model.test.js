@@ -53,6 +53,10 @@ const localise = createMockLocalise({
   'registrations:details:accreditation:summary:download': 'Download',
   'registrations:details:accreditation:summary:latestSummaryLog':
     'Latest summary log',
+  'registrations:details:accreditation:summary:tonnageBand':
+    'Current tonnage band',
+  'registrations:details:accreditation:tonnageBands:up_to_5000':
+    'Up to 5,000 tonnes',
   'registrations:details:allOrganisations': 'All organisations',
   'registrations:details:current': 'Current',
   'registrations:details:heading': 'Registration details',
@@ -122,6 +126,7 @@ const aRegistration = (overrides) =>
 const anAccreditation = (overrides) => ({
   accreditationNumber: toAccreditationNumber('A26ER5001180114PL'),
   prns: { open: true },
+  prnIssuance: { tonnageBand: 'up_to_5000' },
   status: {
     current: 'approved',
     timeline: [{ status: 'approved', at: '2026-07-01T09:00:00.000Z' }]
@@ -344,7 +349,7 @@ describe('the accreditation details view model', () => {
     ).toBe('1 March to 31 December 2026')
   })
 
-  it('shows the status as a tag, then the number, then the available balance, then the latest summary log', () => {
+  it('shows the status as a tag, then the number, the available balance, the tonnage band and the latest summary log', () => {
     expect(build().summaryRows).toStrictEqual([
       {
         key: 'Accreditation status',
@@ -352,8 +357,16 @@ describe('the accreditation details view model', () => {
       },
       { key: 'Accreditation number', value: 'A26ER5001180114PL' },
       { key: 'Waste balance available (tonnes)', value: '987.25' },
+      { key: 'Current tonnage band', value: 'Up to 5,000 tonnes' },
       { key: 'Latest summary log', value: '' }
     ])
+  })
+
+  it('shows the tonnage band beneath the December and non-December balances', () => {
+    expect(decemberSummaryRows(null).at(4)).toStrictEqual({
+      key: 'Current tonnage band',
+      value: 'Up to 5,000 tonnes'
+    })
   })
 
   it("offers the workbook of the ledger's newest summary log", () => {
@@ -365,7 +378,7 @@ describe('the accreditation details view model', () => {
 
     expect(
       build(undefined, undefined, aWasteBalance, noPeriods, ledgerEvents)
-        .summaryRows[3]
+        .summaryRows[4]
     ).toStrictEqual({
       key: 'Latest summary log',
       html: `<a href="${registrationPath}/summary-logs/files/log-2/download" class="govuk-link">Download</a>`
@@ -375,7 +388,7 @@ describe('the accreditation details view model', () => {
   it('leaves the latest summary log blank when none has been submitted', () => {
     expect(
       build(undefined, undefined, aWasteBalance, noPeriods, [prnIssued])
-        .summaryRows[3]
+        .summaryRows[4]
     ).toStrictEqual({ key: 'Latest summary log', value: '' })
   })
 
@@ -444,7 +457,7 @@ describe('the accreditation details view model', () => {
     })
 
     it('offers the latest waste records beneath the latest summary log', () => {
-      expect(build().summaryRows.at(4)).toStrictEqual({
+      expect(build().summaryRows.at(5)).toStrictEqual({
         key: 'Latest waste record CSV',
         html: `<a href="${registrationPath}/waste-records/download.csv?year=2026" class="govuk-link">Download</a>`
       })
@@ -464,15 +477,16 @@ describe('the accreditation details view model', () => {
       ).not.toContain('Latest waste record CSV')
     })
 
-    it('leaves the four rows above it as they were', () => {
+    it('leaves the five rows above it as they were', () => {
       expect(
         build()
-          .summaryRows.slice(0, 4)
+          .summaryRows.slice(0, 5)
           .map((row) => row.key)
       ).toStrictEqual([
         'Accreditation status',
         'Accreditation number',
         'Waste balance available (tonnes)',
+        'Current tonnage band',
         'Latest summary log'
       ])
     })

@@ -18,6 +18,7 @@ import { toOrganisationNumber } from '#server/common/helpers/organisation-number
 export const buildAccreditationView = (overrides = {}) => ({
   accreditationNumber: toAccreditationNumber('A26EN0000000001PL'),
   prns: { open: true },
+  prnIssuance: { tonnageBand: 'up_to_500' },
   status: {
     current: ACCREDITATION_STATUS.APPROVED,
     timeline: [

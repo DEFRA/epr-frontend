@@ -18,14 +18,19 @@ import {
   queryByRole
 } from '@testing-library/dom'
 import { http, HttpResponse } from 'msw'
-import { afterAll, beforeAll, describe, expect, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, vi } from 'vitest'
 
 import { offeredYears } from './helpers/offered-years.js'
 import { yearPath } from './helpers/year-path.js'
 
+/** @import { HapiServer } from '#server/common/hapi-types.js' */
+
 vi.mock(import('./helpers/offered-years.js'))
 
 const landingUrl = yearPath(paths.regulators.marketInsightsYear, toYear(2026))
+
+/** The day these tests are run on, unless one says otherwise. */
+const TEN_APRIL = new Date('2026-04-10T09:00:00.000Z')
 
 const backendUrl = config.get('eprBackendUrl')
 const marketInsightsUrl = `${backendUrl}/v1/market-insights/*`
@@ -97,10 +102,62 @@ const figureSetLinksOf = (body) =>
     })
   )
 
+/**
+ * The page a regulator lands on.
+ * @param {HapiServer} server
+ * @param {string} [url]
+ */
+const landingPageOf = async (server, url = landingUrl) => {
+  const { result } = await server.inject({
+    method: 'GET',
+    url,
+    auth: regulator
+  })
+  return documentOf(asHtml(result))
+}
+
+/** The guidance beside the checkbox that takes in the month just ended. */
+const STILL_DUE =
+  'Returns for a month are due by the 20th of the next month, so the figures for the month just ended may still change. From the 21st, the workbooks include it by default.'
+
+/**
+ * The checkboxes the page offers with the workbooks: the words a regulator
+ * reads, the field and month each one sends, whether it is ticked, and its
+ * hint.
+ * @param {ReturnType<typeof documentOf>} body
+ */
+const workbookCheckboxesOf = (body) =>
+  getAllByRole(body, 'checkbox').map((checkbox) => {
+    const textOf = (/** @type {string | null} */ id) =>
+      body.ownerDocument.getElementById(id ?? '')?.textContent?.trim()
+
+    return {
+      name: body.ownerDocument
+        .querySelector(`label[for="${checkbox.id}"]`)
+        ?.textContent?.trim(),
+      field: checkbox.getAttribute('name'),
+      month: checkbox.getAttribute('value'),
+      checked: checkbox.hasAttribute('checked'),
+      hint: textOf(checkbox.getAttribute('aria-describedby'))
+    }
+  })
+
+/**
+ * What the workbook form sends whether or not anything is ticked.
+ * @param {ReturnType<typeof documentOf>} body
+ */
+const workbookFieldsOf = (body) =>
+  Array.from(
+    getByRole(body, 'button', {
+      name: 'Download the published (redacted) data workbook (XLSX)'
+    }).form?.querySelectorAll('input[type="hidden"]') ?? [],
+    ({ name, value }) => ({ name, value })
+  )
+
 describe('the market insights page', () => {
   beforeAll(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date('2026-04-10T09:00:00.000Z'))
+    vi.setSystemTime(TEN_APRIL)
     vi.mocked(offeredYears).mockReturnValue([toYear(2026)])
     config.set('featureFlags.regulatorAccess', true)
     config.set('featureFlags.marketInsights', true)
@@ -157,11 +214,15 @@ describe('the market insights page', () => {
         auth: regulator
       })
 
-      expect(
-        getByRole(documentOf(asHtml(result)), 'link', {
-          name: 'Download the published (redacted) data workbook (XLSX)'
-        }).getAttribute('href')
-      ).toBe(yearPath(paths.regulators.marketInsightsWorkbook, toYear(2026)))
+      const download = getByRole(documentOf(asHtml(result)), 'button', {
+        name: 'Download the published (redacted) data workbook (XLSX)'
+      })
+
+      expect(download.form?.getAttribute('method')).toBe('get')
+      expect(download.form?.getAttribute('action')).toBe(
+        yearPath(paths.regulators.marketInsightsWorkbook, toYear(2026))
+      )
+      expect(download.getAttribute('formaction')).toBeNull()
     })
 
     it('is offered the unredacted workbook as a download of its own', async ({
@@ -174,15 +235,127 @@ describe('the market insights page', () => {
       })
 
       expect(
-        getByRole(documentOf(asHtml(result)), 'link', {
+        getByRole(documentOf(asHtml(result)), 'button', {
           name: 'Download the unredacted data workbook (XLSX)'
-        }).getAttribute('href')
+        }).getAttribute('formaction')
       ).toBe(
         yearPath(
           paths.regulators.marketInsightsUnredactedWorkbook,
           toYear(2026)
         )
       )
+    })
+
+    // On 10 April, March's returns are due by 20 April.
+    it('is offered the workbooks without the month whose returns are still due, unless it ticks to include it', async ({
+      server
+    }) => {
+      const body = await landingPageOf(server)
+
+      expect(
+        getByText(
+          getByRole(body, 'main'),
+          'The workbooks cover January to February 2026.'
+        ).tagName
+      ).toBe('P')
+      expect(workbookFieldsOf(body)).toStrictEqual([
+        { name: 'through', value: '2026-02' }
+      ])
+      expect(workbookCheckboxesOf(body)).toStrictEqual([
+        {
+          name: 'Include March 2026',
+          field: 'include',
+          month: '2026-03',
+          checked: false,
+          hint: STILL_DUE
+        }
+      ])
+    })
+
+    describe('on another day', () => {
+      afterEach(() => {
+        vi.setSystemTime(TEN_APRIL)
+        vi.mocked(offeredYears).mockReturnValue([toYear(2026)])
+      })
+
+      it('is told which months the workbooks cover once every return is due, and offered no choice', async ({
+        server
+      }) => {
+        vi.setSystemTime(new Date('2026-04-21T09:00:00.000Z'))
+
+        const main = getByRole(await landingPageOf(server), 'main')
+
+        expect(queryByRole(main, 'checkbox')).toBeNull()
+        expect(main.textContent).toContain(
+          'The workbooks cover January to March 2026.'
+        )
+      })
+
+      // A page left open past the next 21st still downloads the months it named.
+      it('downloads the months the page names once every return is due', async ({
+        server
+      }) => {
+        vi.setSystemTime(new Date('2026-04-21T09:00:00.000Z'))
+
+        expect(workbookFieldsOf(await landingPageOf(server))).toStrictEqual([
+          { name: 'through', value: '2026-03' }
+        ])
+      })
+
+      it('is offered the year just ended without December until 21 January', async ({
+        server
+      }) => {
+        vi.setSystemTime(new Date('2027-01-10T09:00:00.000Z'))
+
+        const body = await landingPageOf(server)
+
+        expect(workbookFieldsOf(body)).toStrictEqual([
+          { name: 'through', value: '2026-11' }
+        ])
+        expect(workbookCheckboxesOf(body)).toStrictEqual([
+          {
+            name: 'Include December 2026',
+            field: 'include',
+            month: '2026-12',
+            checked: false,
+            hint: STILL_DUE
+          }
+        ])
+      })
+
+      // No month of 2027 has closed until 21 February, so the 2027 page
+      // offers the whole of 2026 or January 2027 alone. Ticking the box
+      // swaps one for the other rather than adding a month to it.
+      it('is offered the whole of the year just ended on the new year page until 21 February', async ({
+        server
+      }) => {
+        vi.setSystemTime(new Date('2027-02-10T09:00:00.000Z'))
+        vi.mocked(offeredYears).mockReturnValue([toYear(2027), toYear(2026)])
+
+        const body = await landingPageOf(
+          server,
+          yearPath(paths.regulators.marketInsightsYear, toYear(2027))
+        )
+
+        expect(
+          getByText(
+            getByRole(body, 'main'),
+            'The workbooks cover January to December 2026.'
+          ).tagName
+        ).toBe('P')
+        expect(workbookFieldsOf(body)).toStrictEqual([
+          { name: 'through', value: '2026-12' }
+        ])
+        expect(workbookCheckboxesOf(body)).toStrictEqual([
+          {
+            name: 'Cover January 2027 instead',
+            field: 'include',
+            month: '2027-01',
+            checked: false,
+            hint: STILL_DUE
+          }
+        ])
+      })
     })
 
     it('is offered every figure behind those pages as one download', async ({
@@ -199,6 +372,15 @@ describe('the market insights page', () => {
           name: 'Download all the figures (ZIP)'
         }).getAttribute('href')
       ).toBe(yearPath(paths.regulators.marketInsightsExport, toYear(2026)))
+    })
+
+    // On 10 April the zip runs to March, a month beyond the default workbooks.
+    it('is told which months the zip covers', async ({ server }) => {
+      const main = getByRole(await landingPageOf(server), 'main')
+
+      expect(
+        getByText(main, 'The files cover January to March 2026.').tagName
+      ).toBe('P')
     })
 
     it('names the page for the data it holds and its year', async ({

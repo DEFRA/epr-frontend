@@ -8,13 +8,14 @@ import { it } from '#vite/fixtures/server.js'
 import {
   getByRole,
   getByText,
+  queryAllByRole,
   queryByRole,
   queryByTestId,
   queryByText
 } from '@testing-library/dom'
 import { JSDOM } from 'jsdom'
 import { http, HttpResponse } from 'msw'
-import { afterEach, beforeEach, describe, expect } from 'vitest'
+import { afterEach, beforeEach, describe, expect, vi } from 'vitest'
 
 /**
  * @import { DOMWindow } from 'jsdom'
@@ -198,24 +199,20 @@ const visit = async (
 const hrefOf = (body, name) =>
   getByRole(body, 'link', { name }).getAttribute('href')
 
-const configuredWindow = config.get('reapplyAccreditation')
+const configuredWs2BaseUrl = config.get('regAccred.baseUrl')
 
-const openTheReapplyWindow = () => {
-  config.set('reapplyAccreditation.windowStart', '01-01T00:00')
-  config.set('reapplyAccreditation.windowEnd', '12-31T23:59')
-  config.set('reapplyAccreditation.baseUrl', 'https://ws2.example')
+const pointAtWs2 = () => {
+  config.set('regAccred.baseUrl', 'https://ws2.example')
 }
 
-const restoreTheReapplyWindow = () => {
-  config.set('reapplyAccreditation.windowStart', configuredWindow.windowStart)
-  config.set('reapplyAccreditation.windowEnd', configuredWindow.windowEnd)
-  config.set('reapplyAccreditation.baseUrl', configuredWindow.baseUrl)
+const restoreTheWs2BaseUrl = () => {
+  config.set('regAccred.baseUrl', configuredWs2BaseUrl)
 }
 
 describe("the operator's registration page for a year", () => {
-  beforeEach(openTheReapplyWindow)
+  beforeEach(pointAtWs2)
 
-  afterEach(restoreTheReapplyWindow)
+  afterEach(restoreTheWs2BaseUrl)
 
   it("shows the year's accreditation and the site and material", async ({
     server,
@@ -488,7 +485,7 @@ describe("the operator's registration page for a year", () => {
     expect(queryByTestId(body, 'waste-balance-amount')).toBeNull()
   })
 
-  it('shows no accreditation, balance or notes once the accreditation is cancelled, but still offers the reapply link', async ({
+  it('shows no accreditation, balance or notes once the accreditation is cancelled', async ({
     server,
     msw
   }) => {
@@ -516,11 +513,6 @@ describe("the operator's registration page for a year", () => {
     expect(body.textContent).not.toContain(accreditationNumber)
     expect(queryByTestId(body, 'waste-balance-amount')).toBeNull()
     expect(queryByRole(body, 'link', { name: 'Create new PRN' })).toBeNull()
-    expect(
-      queryByRole(body, 'link', {
-        name: `apply for ${thisYear + 1} accreditation`
-      })
-    ).not.toBeNull()
   })
 
   it('uploads the summary log as registered-only once the accreditation is cancelled', async ({
@@ -540,19 +532,6 @@ describe("the operator's registration page for a year", () => {
 
     expect(hrefOf(body, 'Upload your summary log')).toBe(
       `${registeredOnlyPath}/summary-logs/upload`
-    )
-  })
-
-  it('links the reapply to the next year with the ids and the applied-for material', async ({
-    server,
-    msw
-  }) => {
-    backendHolds(msw)
-
-    const { body } = await visit(server)
-
-    expect(hrefOf(body, `apply for ${thisYear + 1} accreditation`)).toBe(
-      `https://ws2.example/operator-accreditation/${organisationId}/${registrationId}/glass/${thisYear + 1}`
     )
   })
 
@@ -660,9 +639,9 @@ describe("the operator's registration page for a year", () => {
 const registeredOnly = { ...reprocessor, accreditations: {} }
 
 describe("the operator's registered-only page for a year", () => {
-  beforeEach(openTheReapplyWindow)
+  beforeEach(pointAtWs2)
 
-  afterEach(restoreTheReapplyWindow)
+  afterEach(restoreTheWs2BaseUrl)
 
   it('shows a registered-only operator their registration', async ({
     server,
@@ -1128,5 +1107,214 @@ describe("the operator's registration page with no year", () => {
     })
 
     expect(statusCode).toBe(statusCodes.notFound)
+  })
+})
+
+describe('registration and accreditation box', () => {
+  const configuredShowFrom = config.get('regAccred.manageLinkShowFrom')
+  const nextYearsApplyLink = `apply for ${thisYear + 1} accreditation`
+  const nextYearsApplyHref = `https://ws2.example/operator-accreditation/${organisationId}/${registrationId}/glass/${thisYear + 1}`
+  const manageLink = 'Manage your registration and accreditation'
+  const notYetAvailable =
+    'Registration and accreditation management is not yet available.'
+
+  /**
+   * @param {InstanceType<DOMWindow['HTMLElement']>} body
+   */
+  const box = (body) =>
+    /** @type {InstanceType<DOMWindow['HTMLElement']>} */ (
+      getByRole(body, 'heading', {
+        name: 'Registration and accreditation'
+      }).closest('.govuk-summary-card')
+    )
+
+  const pages = [
+    { page: 'accredited', url: accreditationPath, registration: reprocessor },
+    {
+      page: 'registered-only',
+      url: registeredOnlyPath,
+      registration: registeredOnly
+    }
+  ]
+
+  /**
+   * @param {string} ukDateTime
+   */
+  const itIsNow = (ukDateTime) => vi.setSystemTime(new Date(ukDateTime))
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    pointAtWs2()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    restoreTheWs2BaseUrl()
+    config.set('regAccred.manageLinkShowFrom', configuredShowFrom)
+  })
+
+  describe('before the switch-over', () => {
+    beforeEach(() => {
+      config.set('regAccred.manageLinkShowFrom', `${thisYear + 1}-01-01T00:00`)
+    })
+
+    it('should offer the apply-for-next-year link on the accredited page outside september to december', async ({
+      server,
+      msw
+    }) => {
+      itIsNow(`${year}-08-31T12:00:00Z`)
+      backendHolds(msw)
+
+      const { body } = await visit(server)
+
+      expect(hrefOf(body, nextYearsApplyLink)).toBe(nextYearsApplyHref)
+    })
+
+    it('should say management is not yet available on the registered-only page', async ({
+      server,
+      msw
+    }) => {
+      itIsNow(`${year}-06-15T12:00:00Z`)
+      backendHolds(msw, { registration: registeredOnly })
+
+      const { body } = await visit(server, { url: registeredOnlyPath })
+
+      expect(queryByRole(body, 'link', { name: manageLink })).toBeNull()
+      expect(box(body).textContent).toContain(notYetAvailable)
+    })
+
+    it('should still offer the apply-for-next-year link when the accreditation is cancelled but the registration is approved', async ({
+      server,
+      msw
+    }) => {
+      itIsNow(`${year}-06-15T12:00:00Z`)
+      backendHolds(msw, {
+        registration: {
+          ...reprocessor,
+          accreditations: {
+            [year]: accreditationWith('cancelled', ['approved', 'cancelled'])
+          }
+        }
+      })
+
+      const { body } = await visit(server)
+
+      expect(hrefOf(body, nextYearsApplyLink)).toBe(nextYearsApplyHref)
+    })
+  })
+
+  describe('from the switch-over', () => {
+    beforeEach(() => {
+      config.set('regAccred.manageLinkShowFrom', `${year}-01-01T00:00`)
+      itIsNow(`${year}-06-15T12:00:00Z`)
+    })
+
+    it.for(pages)(
+      'should offer the manage link and contact your regulator alone on the $page page',
+      async ({ url, registration }, { server, msw }) => {
+        backendHolds(msw, { registration })
+
+        const { body } = await visit(server, { url })
+
+        expect(
+          queryAllByRole(box(body), 'link').map((link) => link.textContent)
+        ).toStrictEqual([manageLink, 'contact your regulator'])
+        expect(box(body).textContent).not.toContain(notYetAvailable)
+      }
+    )
+
+    it('should link to /manage/{organisation-number}/{registration-number}/{material} on the ws2 base url', async ({
+      server,
+      msw
+    }) => {
+      backendHolds(msw)
+
+      const { body } = await visit(server)
+
+      expect(hrefOf(body, manageLink)).toBe(
+        `https://ws2.example/manage/500118/${registrationNumber}/glass_re_melt`
+      )
+    })
+
+    it.for(['cancelled', 'suspended'])(
+      'should still offer the manage link when the accreditation is %s but the registration is approved',
+      async (status, { server, msw }) => {
+        backendHolds(msw, {
+          registration: {
+            ...reprocessor,
+            accreditations: {
+              [year]: accreditationWith(status, ['approved', status])
+            }
+          }
+        })
+
+        const { body } = await visit(server)
+
+        expect(getByRole(box(body), 'link', { name: manageLink })).toBeDefined()
+      }
+    )
+
+    it.for([
+      {
+        when: 'for a registration that is not approved',
+        registration: {
+          ...registeredOnly,
+          status: {
+            current: 'cancelled',
+            timeline: [
+              { status: 'cancelled', at: `${year}-01-01T09:00:00.000Z` }
+            ]
+          }
+        },
+        auth: operator
+      },
+      {
+        when: 'to a session holding no write scope',
+        registration: reprocessor,
+        auth: buildMockAuth({
+          linkedOrganisationId: organisationId,
+          scope: []
+        })
+      }
+    ])(
+      'should offer only contact your regulator $when',
+      async ({ registration, auth }, { server, msw }) => {
+        backendHolds(msw, { registration })
+        const url =
+          registration === reprocessor ? accreditationPath : registeredOnlyPath
+
+        const { statusCode, body } = await visit(server, { url, auth })
+
+        expect(statusCode).toBe(statusCodes.ok)
+        expect(
+          queryAllByRole(box(body), 'link').map((link) => link.textContent)
+        ).toStrictEqual(['contact your regulator'])
+        expect(box(body).textContent).not.toContain(notYetAvailable)
+      }
+    )
+  })
+
+  describe('at the switch-over', () => {
+    it('should switch over at the configured time of day, e.g. the apply link at 09:04 and the manage link at 09:05 for a 09:05 switch-over', async ({
+      server,
+      msw
+    }) => {
+      config.set('regAccred.manageLinkShowFrom', `${year}-07-01T09:05`)
+      backendHolds(msw)
+
+      itIsNow(`${year}-07-01T08:04:00Z`)
+      const before = await visit(server)
+      itIsNow(`${year}-07-01T08:05:00Z`)
+      const after = await visit(server)
+
+      expect(hrefOf(before.body, nextYearsApplyLink)).toBe(nextYearsApplyHref)
+      expect(queryByRole(before.body, 'link', { name: manageLink })).toBeNull()
+      expect(
+        getByRole(box(after.body), 'link', { name: manageLink })
+      ).toBeDefined()
+      expect(
+        queryByRole(after.body, 'link', { name: nextYearsApplyLink })
+      ).toBeNull()
+    })
   })
 })

@@ -1486,6 +1486,10 @@ describe('#summaryLogUploadProgressController', () => {
       const missingDataProblem = (deadline) =>
         `Row 1000 in your 2026 summary log is missing data. You'll need to add it in your 2026 log by ${deadline}.`
 
+      /** @param {string} deadline */
+      const exportedWithoutDateProblem = (deadline) =>
+        `Row 1000 in your 2026 summary log has a value in 'Tonnage of UK packaging waste exported' but no 'Date of export'. Add the date if it was exported in 2026, or remove the tonnage if it was exported in 2027. Do this by ${deadline}.`
+
       /** @type {[kind: string, link: Partial<Pick<ValidationFailure, 'previousYearRowId' | 'deadline' | 'expected'>>][]} */
       const unshowableMissingDataLinks = [
         ['without the deadline', { previousYearRowId: '1000' }],
@@ -1702,8 +1706,8 @@ describe('#summaryLogUploadProgressController', () => {
           },
           expected: [
             'EWC code',
-            'No data entered',
-            missingDataProblem('27 February 2027')
+            'No data entered in 2026',
+            missingDataProblem('27 Feb 2027')
           ]
         },
         {
@@ -1717,8 +1721,8 @@ describe('#summaryLogUploadProgressController', () => {
           },
           expected: [
             'Basel export code',
-            'No data entered',
-            missingDataProblem('27 February 2027')
+            'No data entered in 2026',
+            missingDataProblem('27 Feb 2027')
           ]
         },
         {
@@ -1734,9 +1738,89 @@ describe('#summaryLogUploadProgressController', () => {
           location: REGISTERED_ONLY_LOCATION,
           expected: [
             'OSR ID',
-            'No data entered',
-            missingDataProblem('20 March 2027')
+            'No data entered in 2026',
+            missingDataProblem('20 Mar 2027')
           ]
+        },
+        {
+          name: 'a 2026 row exported without a date, linked from a 2027 row that gives the date',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_EXPORTED_WITHOUT_DATE',
+            actual: '2027-01-14',
+            previousYearRowId: '1000',
+            deadline: '2027-02-27',
+            header: 'DATE_OF_EXPORT'
+          },
+          expected: [
+            'Date of export',
+            'No data entered in 2026',
+            exportedWithoutDateProblem('27 Feb 2027')
+          ]
+        },
+        {
+          name: 'a 2026 row exported without a date, without the deadline',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_EXPORTED_WITHOUT_DATE',
+            actual: '2027-01-14',
+            previousYearRowId: '1000',
+            header: 'DATE_OF_EXPORT'
+          },
+          expected: ['Date of export', 'No data entered', 'Check this value']
+        },
+        {
+          name: 'a refusal on a linked 2027 row for a load the 2026 row has as exported, naming the month to resubmit',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_MISSING_REFUSED_OR_STOPPED',
+            actual: 'Yes',
+            previousYearRowId: '1000',
+            deadline: '2027-02-27',
+            affectedReport: { year: 2026, cadence: 'monthly', period: 12 },
+            header: 'WAS_THE_WASTE_REFUSED'
+          },
+          expected: [
+            'Was the waste refused',
+            'Yes',
+            'Answer Yes in row 1000 of your 2026 summary log, as it needs to link directly to the date of export. You may also need to resubmit a report for December 2026.'
+          ]
+        },
+        {
+          name: 'a registered-only stop on a linked 2027 row for a load the 2026 row has as exported, naming the quarter to resubmit',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_MISSING_REFUSED_OR_STOPPED',
+            actual: 'Yes',
+            previousYearRowId: '1000',
+            deadline: '2027-03-20',
+            affectedReport: { year: 2026, cadence: 'quarterly', period: 4 },
+            header: 'WAS_THE_WASTE_STOPPED'
+          },
+          ledgerAccreditation: registeredOnlyLedger,
+          location: REGISTERED_ONLY_LOCATION,
+          expected: [
+            'Was the waste stopped',
+            'Yes',
+            'Answer Yes in row 1000 of your 2026 summary log, as it needs to link directly to the date of export. You may also need to resubmit a report for Quarter 4 2026.'
+          ]
+        },
+        {
+          name: 'a refusal on a linked 2027 row for a load the 2026 row has as exported, without a report to resubmit',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_MISSING_REFUSED_OR_STOPPED',
+            actual: 'Yes',
+            previousYearRowId: '1000',
+            deadline: '2027-02-27',
+            header: 'WAS_THE_WASTE_REFUSED'
+          },
+          expected: ['Was the waste refused', 'Yes', 'Check this value']
+        },
+        {
+          name: 'a refusal on a linked 2027 row for a load the 2026 row has as exported, without the 2026 row',
+          failure: {
+            errorCode: 'PREVIOUS_YEAR_ROW_MISSING_REFUSED_OR_STOPPED',
+            actual: 'Yes',
+            affectedReport: { year: 2026, cadence: 'monthly', period: 12 },
+            header: 'WAS_THE_WASTE_REFUSED'
+          },
+          expected: ['Was the waste refused', 'Yes', 'Check this value']
         },
         ...unshowableMissingDataLinks.map(([kind, link]) => ({
           name: `a link to a 2026 row missing data, ${kind}`,
@@ -1760,7 +1844,7 @@ describe('#summaryLogUploadProgressController', () => {
           expected: [
             'Container number',
             'CONT-2027',
-            "This data does not match your 2026 summary log entry. You'll need to change your 2026 entry by 27 February 2027."
+            "This data does not match your 2026 summary log entry. You'll need to change your 2026 entry by 27 Feb 2027."
           ]
         },
         {
@@ -1775,7 +1859,7 @@ describe('#summaryLogUploadProgressController', () => {
           expected: [
             'OSR site name',
             'Global Recycling SA',
-            "This data does not match your 2026 summary log entry. You'll need to change your 2026 entry by 27 February 2027."
+            "This data does not match your 2026 summary log entry. You'll need to change your 2026 entry by 27 Feb 2027."
           ]
         },
         {
@@ -1792,7 +1876,7 @@ describe('#summaryLogUploadProgressController', () => {
           expected: [
             'Container number',
             'CONT-2027',
-            "This data does not match your 2026 summary log entry. You'll need to change your 2026 entry by 20 March 2027."
+            "This data does not match your 2026 summary log entry. You'll need to change your 2026 entry by 20 Mar 2027."
           ]
         },
         ...[
@@ -1935,7 +2019,7 @@ describe('#summaryLogUploadProgressController', () => {
           '2026-12-30',
           '2027-02-27',
           '30/12/2026',
-          earlierYear('27 February 2027')
+          earlierYear('27 Feb 2027')
         ],
         [
           'Received',
@@ -1944,7 +2028,7 @@ describe('#summaryLogUploadProgressController', () => {
           '2026-12-01',
           '2027-03-20',
           'Dec-26',
-          earlierYear('20 March 2027')
+          earlierYear('20 Mar 2027')
         ],
         [
           'Exported (sections 1, 2 and 3)',

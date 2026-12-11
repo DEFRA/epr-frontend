@@ -2,6 +2,7 @@ import { ACCOUNT_LINKING_PATH } from '#server/account/linking/controller.js'
 import { addUserToOrganisation } from '#server/auth/helpers/add-user-to-organisation.js'
 import { fetchIdentity } from '#server/auth/helpers/fetch-identity.js'
 import { hashUserId } from '#server/auth/helpers/hash-user-id.js'
+import { forgetReturnTo, takeReturnTo } from '#server/auth/helpers/return-to.js'
 import { fetchUserOrganisations } from '#server/auth/helpers/fetch-user-organisations.js'
 import {
   forgetSignInProvider,
@@ -16,7 +17,6 @@ import {
   OIDC_ENTRA_ID
 } from '#server/auth/plugins/entra-id.js'
 import { holdsNoRole } from '#server/auth/roles.js'
-import { notAuthorisedView } from '#server/regulators/not-authorised/controller.js'
 import { paths } from '#server/paths.js'
 import { organisationPath } from '#server/reports/helpers/report-paths.js'
 import { auditSignIn } from '#server/common/helpers/auditing/index.js'
@@ -26,7 +26,7 @@ import { getSafeRedirect } from '#utils/get-safe-redirect.js'
 import { randomUUID } from 'node:crypto'
 
 /**
- * @import { ResponseObject, ResponseToolkit } from '@hapi/hapi'
+ * @import { ResponseToolkit } from '@hapi/hapi'
  * @import { HapiRequest, HapiServerRoute } from '#server/common/hapi-types.js'
  * @import { UserSession } from '#server/auth/types/session.js'
  */
@@ -284,21 +284,17 @@ const completeEntraIdSignIn = async (request, h) => {
  * @param {HapiRequest} request
  * @param {ResponseToolkit} h
  * @param {UserSession} session
- * @param {object} outcomes
- * @param {() => string} outcomes.landingUrl - read only once the sign in succeeds, as reading the referrer consumes it
- * @param {() => ResponseObject} outcomes.refusal - the response to a regulator holding no role
  */
-const startRegulatorSession = async (
-  request,
-  h,
-  session,
-  { landingUrl, refusal }
-) => {
+const startRegulatorSession = async (request, h, session) => {
+  const returnTo = takeReturnTo(request, h)
   await applyBackendIdentity(session)
 
   if (holdsNoRole(session)) {
     await recordRefusedSignIn(request, session)
-    return refusal()
+    // A page rendered into this cross-site post would get no cookie consent
+    // cookie and, with crumb off here, no CSRF token for the cookie banner,
+    // so a refused regulator is redirected to a GET page instead
+    return h.redirect(paths.regulators.notAuthorised)
   }
 
   const sessionId = randomUUID()
@@ -318,52 +314,18 @@ const startRegulatorSession = async (
     }
   })
 
-  return h.redirect(landingUrl())
+  return h.redirect(getSafeRedirect(returnTo ?? paths.regulators.home))
 }
 
 /**
- * Handles the code Entra ID sends back in the callback address, when
- * `featureFlags.entraFormPost` is off.
- * @satisfies {Partial<HapiServerRoute<HapiRequest>>}
- */
-const entraIdCallbackController = {
-  options: {
-    auth: { strategy: OIDC_ENTRA_ID, mode: 'try' }
-  },
-  /**
-   * @param {HapiRequest} request
-   * @param {ResponseToolkit} h
-   */
-  handler: async (request, h) => {
-    if (request.auth?.error) {
-      await metrics.signIn.failure(OIDC_ENTRA_ID)
-    }
-
-    if (request.auth.isAuthenticated) {
-      return startRegulatorSession(request, h, request.auth.credentials, {
-        landingUrl: () =>
-          referrerIfPresentElseDefault(
-            request,
-            request.localiseUrl(paths.regulators.home)
-          ),
-        refusal: () => notAuthorisedView(request, h)
-      })
-    }
-
-    return h.redirect(referrerIfPresentElseDefault(request, '/'))
-  }
-}
-
-/**
- * Handles the code Entra ID posts back, when `featureFlags.entraFormPost` is
- * on.
+ * Handles the code Entra ID posts back.
  *
  * The post is cross-site, so the browser sends no `SameSite=Strict` cookie
  * with it: the referrer stash in yar is out of reach, and a regulator lands on
  * their home page.
  * @satisfies {Partial<HapiServerRoute<HapiRequest>>}
  */
-const entraIdFormPostCallbackController = {
+const entraIdCallbackController = {
   options: {
     auth: false,
     // Entra ID posts here cross-site, so it carries no CSRF token
@@ -378,21 +340,12 @@ const entraIdFormPostCallbackController = {
     const session = await completeEntraIdSignIn(request, h)
 
     if (!session) {
+      forgetReturnTo(h)
       return h.redirect(paths.regulators.start)
     }
 
-    // A page rendered into this cross-site post would get no cookie consent
-    // cookie and, with crumb off here, no CSRF token for the cookie banner,
-    // so a refused regulator is redirected to a GET page instead
-    return startRegulatorSession(request, h, session, {
-      landingUrl: () => paths.regulators.home,
-      refusal: () => h.redirect(paths.regulators.notAuthorised)
-    })
+    return startRegulatorSession(request, h, session)
   }
 }
 
-export {
-  defraIdCallbackController,
-  entraIdCallbackController,
-  entraIdFormPostCallbackController
-}
+export { defraIdCallbackController, entraIdCallbackController }
