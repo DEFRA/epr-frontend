@@ -16,7 +16,7 @@
     "#vite/*": "./.vite/*"
   },
   "engines": {
-    "node": "^26.13.0"
+    "node": "^26.15.0"
   },
   "scripts": {
     "build": "run-s build:frontend build:server",
