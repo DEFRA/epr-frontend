@@ -9,8 +9,10 @@ import { paths } from '#server/paths.js'
 
 /**
  * Where the Entra ID form post sends a regulator whose account holds no role
- * on this service, so the page loads as a same-site request carrying the
- * cookie consent and CSRF cookies.
+ * on this service. The redirect is still a cross-site navigation: it carries
+ * the `Lax` cookie consent cookie but not the `Strict` session or crumb
+ * cookies. The cookie banner works because this route issues a fresh crumb,
+ * not because the crumb cookie arrives.
  * @satisfies {Partial<HapiServerRoute<HapiRequest>>}
  */
 const controller = {
