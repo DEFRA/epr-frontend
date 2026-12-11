@@ -5,6 +5,7 @@ import { readsWasteRecordsDownloads } from '#server/auth/waste-records-downloads
 import { statusCodes } from '#server/common/constants/status-codes.js'
 import { errorCodes } from '#server/common/enums/error-codes.js'
 import { backend } from '#server/common/helpers/backend-client.js'
+import { downloadResponse } from '#server/common/helpers/download-response.js'
 import { notFound } from '#server/common/helpers/logging/cdp-boom.js'
 import { yearParam } from '#server/common/helpers/route-params.js'
 import { registrationPath as toRegistrationPath } from '#server/reports/helpers/report-paths.js'
@@ -27,8 +28,6 @@ export const wasteRecordsCsvDownloadPath =
  */
 export const buildWasteRecordsCsvDownloadPath = (registrationPath, year) =>
   `${registrationPath}/waste-records/download.csv?year=${year}`
-
-const DEFAULT_CONTENT_TYPE = 'text/csv; charset=utf-8'
 
 /**
  * The year of a link from before downloads named one, such as an old-id
@@ -92,9 +91,7 @@ export const wasteRecordsCsvDownloadController = {
 
     const exportPath = `${toRegistrationPath(request.params)}/waste-records/export.csv`
 
-    const { body, contentDisposition, contentType } = await backend(
-      backendToken
-    )
+    const download = await backend(backendToken)
       .stream(exportPath, { query: { year } })
       .catch((error) => {
         if (!Boom.isBoom(error, statusCodes.unprocessableEntity)) {
@@ -104,10 +101,6 @@ export const wasteRecordsCsvDownloadController = {
         throw recordsNotFound(request, 'year not served')
       })
 
-    const response = h.response(body).type(contentType ?? DEFAULT_CONTENT_TYPE)
-
-    return contentDisposition
-      ? response.header('Content-Disposition', contentDisposition)
-      : response
+    return downloadResponse(h, download)
   }
 }

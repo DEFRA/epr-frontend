@@ -1,4 +1,5 @@
 import { backend } from '#server/common/helpers/backend-client.js'
+import { downloadResponse } from '#server/common/helpers/download-response.js'
 import { path } from '#server/common/helpers/url-path.js'
 
 import { offeredPeriod } from './helpers/offered-period.js'
@@ -35,16 +36,11 @@ export const marketInsightsWorkbookController = ({
     const { backendToken } = request.auth.credentials
     const { year, month } = offeredPeriod(request)
 
-    const { body, contentDisposition, contentType } = await backend(
-      backendToken
-    ).stream(path`/v1/market-insights/${year}/monthly/${month}/workbook.xlsx`, {
-      query: { ...(unredacted && { unredacted: 'true' }) }
-    })
+    const download = await backend(backendToken).stream(
+      path`/v1/market-insights/${year}/monthly/${month}/workbook.xlsx`,
+      { query: { ...(unredacted && { unredacted: 'true' }) } }
+    )
 
-    const response = h.response(body).type(contentType ?? DEFAULT_CONTENT_TYPE)
-
-    return contentDisposition
-      ? response.header('Content-Disposition', contentDisposition)
-      : response
+    return downloadResponse(h, download, DEFAULT_CONTENT_TYPE)
   }
 })

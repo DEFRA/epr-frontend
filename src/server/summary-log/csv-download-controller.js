@@ -1,6 +1,7 @@
 import { readsWasteRecordsDownloads } from '#server/auth/waste-records-downloads.js'
 import { errorCodes } from '#server/common/enums/error-codes.js'
 import { backend } from '#server/common/helpers/backend-client.js'
+import { downloadResponse } from '#server/common/helpers/download-response.js'
 import { notFound } from '#server/common/helpers/logging/cdp-boom.js'
 import { registrationPath as toRegistrationPath } from '#server/reports/helpers/report-paths.js'
 
@@ -25,8 +26,6 @@ export const summaryLogCsvDownloadPath =
  */
 export const buildSummaryLogCsvDownloadPath = ({ registrationPath, fileId }) =>
   `${registrationPath}/summary-logs/files/${encodeURIComponent(fileId)}/download.csv`
-
-const DEFAULT_CONTENT_TYPE = 'text/csv; charset=utf-8'
 
 /**
  * Serves the records of the summary log a regulator asked for, as CSV. The
@@ -61,16 +60,10 @@ export const summaryLogCsvDownloadController = {
       )
     }
 
-    const { body, contentDisposition, contentType } = await backend(
-      backendToken
-    ).stream(
+    const download = await backend(backendToken).stream(
       `${toRegistrationPath(keys)}/summary-logs/files/${encodeURIComponent(fileId)}/records.csv`
     )
 
-    const response = h.response(body).type(contentType ?? DEFAULT_CONTENT_TYPE)
-
-    return contentDisposition
-      ? response.header('Content-Disposition', contentDisposition)
-      : response
+    return downloadResponse(h, download)
   }
 }
