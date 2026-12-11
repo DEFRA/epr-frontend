@@ -1,7 +1,7 @@
 import { backend } from '#server/common/helpers/backend-client.js'
 import { path } from '#server/common/helpers/url-path.js'
 
-import { offeredPeriod } from './helpers/offered-period.js'
+import { offeredWorkbookPeriod } from './helpers/offered-period.js'
 
 /**
  * @import { HapiRequest, HapiServerRoute } from '#server/common/hapi-types.js'
@@ -13,9 +13,10 @@ const DEFAULT_CONTENT_TYPE =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
 /**
- * Serves the market insights workbook, in the published format, for the
- * reporting period the pages show: redacted as it would be published, or
- * unredacted for regulators to compare against.
+ * Serves the market insights workbook, in the published format: redacted as it
+ * would be published, or unredacted for regulators to compare against. It
+ * covers the months whose returns are all due, or takes in the month just
+ * ended where the regulator chose it.
  *
  * The backend builds the workbook inside the request and this passes the body
  * straight through, so nothing is held here and nothing is stored. The
@@ -28,12 +29,12 @@ export const marketInsightsWorkbookController = ({
   unredacted = false
 } = {}) => ({
   /**
-   * @param {HapiRequest & { params: { year: Year } }} request
+   * @param {HapiRequest & { params: { year: Year }, query: { through?: string, include?: string } }} request
    * @param {ResponseToolkit} h
    */
   async handler(request, h) {
     const { backendToken } = request.auth.credentials
-    const { year, month } = offeredPeriod(request)
+    const { year, month } = offeredWorkbookPeriod(request)
 
     const { body, contentDisposition, contentType } = await backend(
       backendToken
