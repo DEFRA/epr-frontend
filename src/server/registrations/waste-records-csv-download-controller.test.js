@@ -104,11 +104,11 @@ describe('the waste records CSV download', () => {
   })
 
   it('takes the content type from the backend', async ({ server, msw }) => {
-    backendStreams(msw)
+    backendStreams(msw, { contentType: 'text/plain; charset=utf-8' })
 
     const response = await visit(server, regulator)
 
-    expect(response.headers['content-type']).toContain('text/csv')
+    expect(response.headers['content-type']).toBe('text/plain; charset=utf-8')
   })
 
   it('serves it as CSV where the backend named no type', async ({
