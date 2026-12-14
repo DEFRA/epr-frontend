@@ -732,6 +732,20 @@ describe('#summaryLogUploadController', () => {
           )
       },
       {
+        description: 'another kind of resource',
+        answer: () =>
+          HttpResponse.json(
+            {
+              data: {
+                type: 'somethingElse',
+                id: 'x',
+                attributes: { status: 'available' }
+              }
+            },
+            { headers: { 'content-type': 'application/vnd.api+json' } }
+          )
+      },
+      {
         description: 'no answer in time',
         answer: async () => {
           await delay('infinite')

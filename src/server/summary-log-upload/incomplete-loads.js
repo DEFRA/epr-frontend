@@ -10,9 +10,10 @@ import { registrationPath } from '#server/reports/helpers/report-paths.js'
 
 const AVAILABLE = 'available'
 
-/** @type {Joi.ObjectSchema<{ data: { attributes: { status: string } } }>} */
+/** @type {Joi.ObjectSchema<{ data: { type: 'incompleteLoads', attributes: { status: string } } }>} */
 const checkSchema = Joi.object({
   data: Joi.object({
+    type: Joi.string().valid('incompleteLoads').required(),
     attributes: Joi.object({ status: Joi.string().required() })
       .unknown()
       .required()
