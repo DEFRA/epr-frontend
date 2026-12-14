@@ -202,11 +202,14 @@ describe.each(DOWNLOADS)(
     })
 
     it('takes the content type from the backend', async ({ server, msw }) => {
-      backendStreams(msw, { contentDisposition: disposition })
+      backendStreams(msw, {
+        contentDisposition: disposition,
+        contentType: 'application/vnd.ms-excel'
+      })
 
       const response = await visit(server, regulator)
 
-      expect(response.headers['content-type']).toContain(xlsxContentType)
+      expect(response.headers['content-type']).toBe('application/vnd.ms-excel')
     })
 
     it('calls it a workbook where the backend named no type', async ({

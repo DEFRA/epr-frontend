@@ -127,11 +127,13 @@ describe('the market insights export', () => {
   })
 
   it('takes the content type from the backend', async ({ server, msw }) => {
-    backendStreams(msw)
+    backendStreams(msw, { contentType: 'application/x-zip-compressed' })
 
     const response = await visit(server, regulator)
 
-    expect(response.headers['content-type']).toContain('application/zip')
+    expect(response.headers['content-type']).toBe(
+      'application/x-zip-compressed'
+    )
   })
 
   it('calls it a zip where the backend named no type', async ({
