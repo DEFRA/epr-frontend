@@ -104,6 +104,7 @@ const summaryLogUploadController = ({ accredited }) => ({
         introText: localise('summary-log-upload:introText'),
         uploadUrl: upload?.uploadUrl,
         backUrl: request.localiseUrl(homepagePath),
+        year,
         previousYear,
         incompleteLoadsUrl: await incompleteLoadsUrl
       })

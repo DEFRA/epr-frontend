@@ -582,7 +582,12 @@ describe('#summaryLogUploadController', () => {
      * @param {InstanceType<DOMWindow['HTMLElement']>} main
      */
     const downloadLink = (main) =>
-      queryByRole(main, 'link', { name: /incomplete loads from 2026/i })
+      queryByRole(main, 'link', {
+        name: 'Download your incomplete loads from 2026 (CSV)'
+      })
+
+    const offer =
+      "Download your incomplete loads from 2026 (CSV) to help you see which row IDs you'll need to add into your 2027 summary log's 'Previous year Row ID' column."
 
     it.for(streams)(
       'asks the backend about the $kind stream for the year before, as JSON:API',
@@ -626,14 +631,36 @@ describe('#summaryLogUploadController', () => {
         const main = mainOf(result)
 
         expect(
-          getByRole(main, 'heading', {
-            level: 2,
-            name: 'Incomplete loads from 2026'
-          })
-        ).toBeDefined()
+          downloadLink(main)
+            ?.closest('p')
+            ?.textContent?.replaceAll(/\s+/g, ' ')
+            .trim()
+        ).toBe(offer)
         expect(downloadLink(main)?.getAttribute('href')).toBe(download)
       }
     )
+
+    it('offers the download below the upload form', async ({ server, msw }) => {
+      answersIncompleteLoadsCheck(msw, { status: 'available' })
+
+      const { result } = await server.inject({
+        method: 'GET',
+        url,
+        auth: mockAuth
+      })
+
+      const main = mainOf(result)
+      const form = /** @type {InstanceType<DOMWindow['Node']>} */ (
+        main.querySelector('form')
+      )
+      const link = /** @type {InstanceType<DOMWindow['Node']>} */ (
+        downloadLink(main)
+      )
+
+      expect(
+        form.compareDocumentPosition(link) & form.DOCUMENT_POSITION_FOLLOWING
+      ).toBe(form.DOCUMENT_POSITION_FOLLOWING)
+    })
 
     // A `download` link saves an error page as a file rather than showing it.
     it('navigates to the download, leaving its name to the backend', async ({
@@ -672,7 +699,7 @@ describe('#summaryLogUploadController', () => {
 
         expect(statusCode).toBe(statusCodes.ok)
         expect(downloadLink(main)).toBeNull()
-        expect(main.textContent).not.toContain('Incomplete loads')
+        expect(main.textContent).not.toContain('Previous year Row ID')
         expect(server.loggerMocks.error).not.toHaveBeenCalled()
       }
     )
