@@ -700,7 +700,7 @@ describe('#summaryLogUploadController', () => {
         expect(statusCode).toBe(statusCodes.ok)
         expect(downloadLink(main)).toBeNull()
         expect(main.textContent).not.toContain('Previous year Row ID')
-        expect(server.loggerMocks.error).not.toHaveBeenCalled()
+        expect(server.loggerMocks.warn).not.toHaveBeenCalled()
       }
     )
 
@@ -753,7 +753,7 @@ describe('#summaryLogUploadController', () => {
         }
       }
     ])(
-      'shows the upload page without the section, logging an error, for $description',
+      'shows the upload page without the section, logging a warning, for $description',
       async ({ answer }, { server, msw }) => {
         answersIncompleteLoadsCheck(msw, { answer })
         config.set('incompleteLoadsCheckTimeout', 10)
@@ -770,7 +770,7 @@ describe('#summaryLogUploadController', () => {
           expect(statusCode).toBe(statusCodes.ok)
           expect(getByLabelText(main, 'Choose XLSX file')).toBeDefined()
           expect(downloadLink(main)).toBeNull()
-          expect(server.loggerMocks.error).toHaveBeenCalledWith(
+          expect(server.loggerMocks.warn).toHaveBeenCalledWith(
             expect.objectContaining({
               message: 'Failed to check for incomplete loads',
               err: expect.any(Error),

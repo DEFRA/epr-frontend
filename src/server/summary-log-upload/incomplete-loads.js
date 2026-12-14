@@ -77,7 +77,7 @@ export const incompleteLoadsDownloadUrl = async (request, stream) => {
   } catch (err) {
     const { keys, year, accredited } = stream
 
-    request.logger.error({
+    request.logger.warn({
       message: 'Failed to check for incomplete loads',
       err,
       event: {
