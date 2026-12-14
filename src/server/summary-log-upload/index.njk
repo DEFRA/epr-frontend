@@ -27,6 +27,14 @@
           helperText: localise("summary-log-upload:helperText"),
           buttonText: localise("summary-log-upload:continueButton")
         }) }}
+
+        {% if incompleteLoadsUrl %}
+          <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
+          <p class="govuk-body">
+            <a class="govuk-link" href="{{ incompleteLoadsUrl }}">{{ localise("summary-log-upload:incompleteLoadsLink", { year: previousYear }) }}</a>
+            {{ localise("summary-log-upload:incompleteLoadsText", { year: year }) }}
+          </p>
+        {% endif %}
       </div>
     </div>
   </div>

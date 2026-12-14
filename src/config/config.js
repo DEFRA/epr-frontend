@@ -274,6 +274,12 @@ export const config = convict({
     default: 'http://localhost:3001',
     env: 'EPR_BACKEND_URL'
   },
+  incompleteLoadsCheckTimeout: {
+    doc: 'Milliseconds the summary log upload page waits for the previous year incomplete loads check before showing the page without it',
+    format: 'nat',
+    default: 2000,
+    env: 'INCOMPLETE_LOADS_CHECK_TIMEOUT'
+  },
   wasteOrganisationsApi: {
     useInMemory: {
       doc: 'Use in-memory adapter instead of real API',
