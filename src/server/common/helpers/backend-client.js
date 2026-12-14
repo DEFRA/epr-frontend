@@ -53,9 +53,10 @@ import { getTracingHeaderName } from './request-tracing.js'
  * }} CallOptions
  */
 
-const JSON_MEDIA_TYPE = 'application/json'
-
-export const JSON_API_MEDIA_TYPE = 'application/vnd.api+json'
+export const MEDIA_TYPES = Object.freeze({
+  json: 'application/json',
+  jsonApi: 'application/vnd.api+json'
+})
 
 /**
  * Validates the response against `schema`, failing as a bad gateway that names
@@ -211,7 +212,7 @@ const sendJson = async (token, method, url, body, { accept, timeout }) => {
     headers: {
       Accept: accept,
       Authorization: `Bearer ${token}`,
-      ...(hasBody && { 'Content-Type': JSON_MEDIA_TYPE })
+      ...(hasBody && { 'Content-Type': MEDIA_TYPES.json })
     },
     body: hasBody ? JSON.stringify(body) : undefined,
     ...(timeout !== undefined && { signal: AbortSignal.timeout(timeout) })
@@ -349,7 +350,7 @@ export const backend = (token, defaults = {}) => {
     method,
     endpoint,
     body,
-    { accept = JSON_MEDIA_TYPE, parse, query, timeout, ...options }
+    { accept = MEDIA_TYPES.json, parse, query, timeout, ...options }
   ) =>
     guarded(options, async () => {
       const url = urlOf(endpoint, query)

@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw'
 
 import { config } from '#config/config.js'
-import { JSON_API_MEDIA_TYPE } from '#server/common/helpers/backend-client.js'
+import { MEDIA_TYPES } from '#server/common/helpers/backend-client.js'
 
 /**
  * @import { SetupServer } from 'msw/node'
@@ -45,7 +45,7 @@ export const answersIncompleteLoadsCheck = (
         },
         links: { self }
       },
-      { headers: { 'content-type': JSON_API_MEDIA_TYPE } }
+      { headers: { 'content-type': MEDIA_TYPES.jsonApi } }
     )
   }
 

@@ -3,7 +3,7 @@ import Joi from 'joi'
 import { config } from '#config/config.js'
 import {
   backend,
-  JSON_API_MEDIA_TYPE,
+  MEDIA_TYPES,
   strictly
 } from '#server/common/helpers/backend-client.js'
 import { registrationPath } from '#server/reports/helpers/report-paths.js'
@@ -64,7 +64,7 @@ export const incompleteLoadsDownloadUrl = async (request, stream) => {
     const { data } = await backend(request.auth.credentials.backendToken).get(
       incompleteLoadsPath(stream),
       {
-        accept: JSON_API_MEDIA_TYPE,
+        accept: MEDIA_TYPES.jsonApi,
         timeout: config.get('incompleteLoadsCheckTimeout'),
         parse: strictly(checkSchema)
       }
