@@ -1,6 +1,9 @@
 import { errorCodes } from '#server/common/enums/error-codes.js'
 import { backend } from '#server/common/helpers/backend-client.js'
-import { downloadResponse } from '#server/common/helpers/download-response.js'
+import {
+  CSV_CONTENT_TYPE,
+  downloadResponse
+} from '#server/common/helpers/download-response.js'
 import {
   paramsOrNotFound,
   yearParamsSchema
@@ -31,7 +34,7 @@ export const incompleteLoadsDownloadController = ({ accredited }) => ({
       request.auth.credentials.backendToken
     ).stream(incompleteLoadsRecordsPath({ keys, year, accredited }))
 
-    return downloadResponse(h, download)
+    return downloadResponse(h, download, CSV_CONTENT_TYPE)
   }
 })
 

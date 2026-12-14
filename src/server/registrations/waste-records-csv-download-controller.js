@@ -5,7 +5,10 @@ import { readsWasteRecordsDownloads } from '#server/auth/waste-records-downloads
 import { statusCodes } from '#server/common/constants/status-codes.js'
 import { errorCodes } from '#server/common/enums/error-codes.js'
 import { backend } from '#server/common/helpers/backend-client.js'
-import { downloadResponse } from '#server/common/helpers/download-response.js'
+import {
+  CSV_CONTENT_TYPE,
+  downloadResponse
+} from '#server/common/helpers/download-response.js'
 import { notFound } from '#server/common/helpers/logging/cdp-boom.js'
 import { yearParam } from '#server/common/helpers/route-params.js'
 import { registrationPath as toRegistrationPath } from '#server/reports/helpers/report-paths.js'
@@ -101,6 +104,6 @@ export const wasteRecordsCsvDownloadController = {
         throw recordsNotFound(request, 'year not served')
       })
 
-    return downloadResponse(h, download)
+    return downloadResponse(h, download, CSV_CONTENT_TYPE)
   }
 }

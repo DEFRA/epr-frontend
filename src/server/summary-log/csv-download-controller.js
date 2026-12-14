@@ -1,7 +1,10 @@
 import { readsWasteRecordsDownloads } from '#server/auth/waste-records-downloads.js'
 import { errorCodes } from '#server/common/enums/error-codes.js'
 import { backend } from '#server/common/helpers/backend-client.js'
-import { downloadResponse } from '#server/common/helpers/download-response.js'
+import {
+  CSV_CONTENT_TYPE,
+  downloadResponse
+} from '#server/common/helpers/download-response.js'
 import { notFound } from '#server/common/helpers/logging/cdp-boom.js'
 import { registrationPath as toRegistrationPath } from '#server/reports/helpers/report-paths.js'
 
@@ -64,6 +67,6 @@ export const summaryLogCsvDownloadController = {
       `${toRegistrationPath(keys)}/summary-logs/files/${encodeURIComponent(fileId)}/records.csv`
     )
 
-    return downloadResponse(h, download)
+    return downloadResponse(h, download, CSV_CONTENT_TYPE)
   }
 }
