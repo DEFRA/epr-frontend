@@ -13,7 +13,6 @@
     "husky",
     "pino-pretty",
     "cssnano",
-    "cssnano-preset-default",
     "autoprefixer",
     "postcss-load-config"
   ],
