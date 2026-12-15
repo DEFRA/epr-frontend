@@ -5,7 +5,7 @@ import {
   currentYear,
   isYear,
   toYear,
-  yearAfter,
+  followingYear,
   yearBefore,
   yearOf
 } from './year.js'
@@ -32,9 +32,9 @@ describe(yearBefore, () => {
   })
 })
 
-describe(yearAfter, () => {
+describe(followingYear, () => {
   it('should give the year after the one it is given', () => {
-    expect(yearAfter(toYear(2026))).toBe(2027)
+    expect(followingYear(toYear(2026))).toBe(2027)
   })
 })
 

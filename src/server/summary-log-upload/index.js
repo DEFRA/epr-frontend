@@ -5,9 +5,9 @@ import {
 } from '#server/summary-log-upload/controller.js'
 import { incompleteLoadsDownloadController } from '#server/summary-log-upload/incomplete-loads-download-controller.js'
 import { incompleteLoadsRecordsPathUnder } from '#server/summary-log-upload/incomplete-loads.js'
-import { summaryLogUploadWindowOf } from '#server/summary-log-upload/upload-window.js'
+import { summaryLogUploadWindowGate } from '#server/summary-log-upload/upload-window.js'
 import { LEDGER_KINDS } from '#domain/ledger-kinds.js'
-import { openWhileWindowOpen } from '#server/common/helpers/activity-window.js'
+import { openWhileActivityWindowOpen } from '#server/common/helpers/activity-window.js'
 
 const registrationPath =
   '/organisations/{organisationNumber}/registrations/{registrationNumber}'
@@ -17,22 +17,25 @@ const registrationPath =
  * opening it creates a summary log.
  * @param {{ accredited: boolean }} options
  */
-const uploadWhileOpen = ({ accredited }) =>
-  openWhileWindowOpen(summaryLogUploadController({ accredited }), (request) => {
-    const { year, ...keys } = /** @type {RegistrationYearKeys} */ (
-      request.params
-    )
-    return summaryLogUploadWindowOf(
-      {
-        keys,
-        year,
-        kind: accredited
-          ? LEDGER_KINDS.ACCREDITED
-          : LEDGER_KINDS.REGISTERED_ONLY
-      },
-      'start_summary_log_upload'
-    )
-  })
+const uploadPageWhileActivityWindowOpen = ({ accredited }) =>
+  openWhileActivityWindowOpen(
+    summaryLogUploadController({ accredited }),
+    (request) => {
+      const { year, ...keys } = /** @type {RegistrationYearKeys} */ (
+        request.params
+      )
+      return summaryLogUploadWindowGate(
+        {
+          keys,
+          year,
+          kind: accredited
+            ? LEDGER_KINDS.ACCREDITED
+            : LEDGER_KINDS.REGISTERED_ONLY
+        },
+        'start_summary_log_upload'
+      )
+    }
+  )
 
 export const summaryLogUpload = {
   plugin: {
@@ -45,12 +48,12 @@ export const summaryLogUpload = {
           path: summaryLogUploadPathUnder(registrationPath)
         },
         {
-          ...uploadWhileOpen({ accredited: false }),
+          ...uploadPageWhileActivityWindowOpen({ accredited: false }),
           method: 'GET',
           path: summaryLogUploadPathUnder(`${registrationPath}/{year}`)
         },
         {
-          ...uploadWhileOpen({ accredited: true }),
+          ...uploadPageWhileActivityWindowOpen({ accredited: true }),
           method: 'GET',
           path: summaryLogUploadPathUnder(
             `${registrationPath}/accreditations/{year}`

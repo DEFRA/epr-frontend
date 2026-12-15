@@ -40,7 +40,7 @@ export const yearBefore = (year) => toYear(year - 1)
  * @param {Year} year
  * @returns {Year}
  */
-export const yearAfter = (year) => toYear(year + 1)
+export const followingYear = (year) => toYear(year + 1)
 
 /**
  * A bare date names no instant, so its year needs no time zone.

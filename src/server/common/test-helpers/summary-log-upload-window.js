@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { config } from '#config/config.js'
 import { statusCodes } from '#server/common/constants/status-codes.js'
 import { MEDIA_TYPES } from '#server/common/helpers/backend-client.js'
-import { WINDOW_STATUS } from '#server/common/helpers/activity-window.js'
+import { ACTIVITY_WINDOW_STATUS } from '#server/common/helpers/activity-window.js'
 
 /**
  * @import { SetupServer } from 'msw/node'
@@ -19,7 +19,7 @@ const backendRegistrationPath = `${config.get('eprBackendUrl')}/organisations/:o
  */
 export const answersSummaryLogUploadWindow = (
   msw,
-  { status = WINDOW_STATUS.OPEN, to = '2027-02-27', found = true } = {}
+  { status = ACTIVITY_WINDOW_STATUS.OPEN, to = '2027-02-27', found = true } = {}
 ) => {
   /** @type {string[]} */
   const requests = []
@@ -41,7 +41,7 @@ export const answersSummaryLogUploadWindow = (
           id: `${params.organisationNumber}/${params.registrationNumber}/${params.year}`,
           attributes: {
             status,
-            ...(status === WINDOW_STATUS.CLOSED && {
+            ...(status === ACTIVITY_WINDOW_STATUS.CLOSED && {
               reason: 'deadlinePassed'
             }),
             period: { to }

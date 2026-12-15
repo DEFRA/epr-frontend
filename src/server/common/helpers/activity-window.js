@@ -15,26 +15,28 @@ import { notFound } from '#server/common/helpers/logging/cdp-boom.js'
  * of them the same way.
  */
 
-export const WINDOW_STATUS = Object.freeze(
+export const ACTIVITY_WINDOW_STATUS = Object.freeze(
   /** @type {const} */ ({ OPEN: 'open', CLOSED: 'closed' })
 )
 
+/** @typedef {(typeof ACTIVITY_WINDOW_STATUS)[keyof typeof ACTIVITY_WINDOW_STATUS]} ActivityWindowStatus */
+
 /**
  * `to` is the last day the window is open, inclusive.
- * @typedef {{ to: CalendarDate }} WindowPeriod
+ * @typedef {{ to: CalendarDate }} ActivityWindowPeriod
  */
 
 /**
- * @typedef {{ status: typeof WINDOW_STATUS.OPEN, period: WindowPeriod }
- *   | { status: typeof WINDOW_STATUS.CLOSED, reason: string, period: WindowPeriod }} ActivityWindow
+ * @typedef {{ status: typeof ACTIVITY_WINDOW_STATUS.OPEN, period: ActivityWindowPeriod }
+ *   | { status: typeof ACTIVITY_WINDOW_STATUS.CLOSED, reason: string, period: ActivityWindowPeriod }} ActivityWindow
  */
 
 /**
- * @typedef {{ path: string, type: string }} WindowAddress
+ * @typedef {{ path: string, type: string }} ActivityWindowAddress
  */
 
 /**
- * @typedef {{ address: WindowAddress, event: CdpBoomEvent }} GatedWindow
+ * @typedef {{ address: ActivityWindowAddress, event: CdpBoomEvent }} ActivityWindowGate
  */
 
 const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -49,10 +51,10 @@ const windowDocumentSchema = (type) =>
       type: Joi.string().valid(type).required(),
       attributes: Joi.object({
         status: Joi.string()
-          .valid(...Object.values(WINDOW_STATUS))
+          .valid(...Object.values(ACTIVITY_WINDOW_STATUS))
           .required(),
         reason: Joi.string().when('status', {
-          is: WINDOW_STATUS.CLOSED,
+          is: ACTIVITY_WINDOW_STATUS.CLOSED,
           then: Joi.required(),
           otherwise: Joi.forbidden()
         }),
@@ -72,11 +74,11 @@ const windowDocumentSchema = (type) =>
 /**
  * The window at a backend address, or null where the backend has none: the
  * registration has no standing in the year.
- * @param {WindowAddress} address
+ * @param {ActivityWindowAddress} address
  * @param {BackendToken} backendToken
  * @returns {Promise<ActivityWindow | null>}
  */
-export const findWindow = async ({ path, type }, backendToken) => {
+export const findActivityWindow = async ({ path, type }, backendToken) => {
   try {
     const { data } = await backend(backendToken).get(path, {
       accept: MEDIA_TYPES.jsonApi,
@@ -96,23 +98,27 @@ export const findWindow = async ({ path, type }, backendToken) => {
 /**
  * @param {ActivityWindow | null} window
  */
-export const isWindowOpen = (window) => window?.status === WINDOW_STATUS.OPEN
+export const isActivityWindowOpen = (window) =>
+  window?.status === ACTIVITY_WINDOW_STATUS.OPEN
 
 /**
  * The 404 a page answers once its window is closed or not found.
  * @param {CdpBoomEvent} event
  */
-export const windowClosed = (event) =>
-  notFound('Window closed', errorCodes.windowClosed, { event })
+export const activityWindowClosedNotFound = (event) =>
+  notFound('Window closed', errorCodes.activityWindowClosed, { event })
 
 /**
  * Answers 404 unless the window is open.
- * @param {GatedWindow} gated
+ * @param {ActivityWindowGate} gated
  * @param {BackendToken} backendToken
  */
-export const assertWindowOpen = async ({ address, event }, backendToken) => {
-  if (!isWindowOpen(await findWindow(address, backendToken))) {
-    throw windowClosed(event)
+export const assertActivityWindowOpen = async (
+  { address, event },
+  backendToken
+) => {
+  if (!isActivityWindowOpen(await findActivityWindow(address, backendToken))) {
+    throw activityWindowClosedNotFound(event)
   }
 }
 
@@ -121,10 +127,10 @@ export const assertWindowOpen = async ({ address, event }, backendToken) => {
  * window is open.
  * @template {Partial<HapiServerRoute<HapiRequest>>} R
  * @param {R} route
- * @param {(request: HapiRequest) => GatedWindow} windowOf
+ * @param {(request: HapiRequest) => ActivityWindowGate} windowOf
  * @returns {R}
  */
-export const openWhileWindowOpen = (route, windowOf) => ({
+export const openWhileActivityWindowOpen = (route, windowOf) => ({
   ...route,
   options: {
     ...route.options,
@@ -136,7 +142,7 @@ export const openWhileWindowOpen = (route, windowOf) => ({
          * @param {ResponseToolkit} h
          */
         method: async (request, h) => {
-          await assertWindowOpen(
+          await assertActivityWindowOpen(
             windowOf(request),
             request.auth.credentials.backendToken
           )
@@ -152,7 +158,7 @@ export const openWhileWindowOpen = (route, windowOf) => ({
  * @param {{ output?: { payload?: unknown } }} error
  * @param {string} code
  */
-export const isRefusalWithCode = (error, code) => {
+export const isBackendRefusalWithCode = (error, code) => {
   const payload = error.output?.payload
 
   return (

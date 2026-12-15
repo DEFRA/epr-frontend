@@ -3,7 +3,7 @@ import { isRegisteredOnlyProcessingType } from '#domain/summary-logs/meta-fields
 import { hasWriteScope } from '#server/auth/scopes.js'
 import { sessionNames } from '#server/common/constants/session-names.js'
 import { summaryLogStatuses } from '#server/common/constants/statuses.js'
-import { assertWindowOpen } from '#server/common/helpers/activity-window.js'
+import { assertActivityWindowOpen } from '#server/common/helpers/activity-window.js'
 import { fetchRegistrationWithAccreditation } from '#server/common/helpers/organisations/fetch-registration-with-accreditation.js'
 import { materialsHomepagePath } from '#server/common/helpers/organisations/registration-in-view.js'
 import { fetchSummaryLogStatus } from '#server/common/helpers/upload/fetch-summary-log-status.js'
@@ -14,7 +14,7 @@ import {
   registrationPath as toRegistrationPath,
   summaryLogUploadPathUnder
 } from '#server/reports/helpers/report-paths.js'
-import { summaryLogUploadWindowOf } from '#server/summary-log-upload/upload-window.js'
+import { summaryLogUploadWindowGate } from '#server/summary-log-upload/upload-window.js'
 import { requiresResubmission } from './closed-period-changes.js'
 import { renderCheckView } from './check-controller.js'
 import { buildValidationFailuresViewModel } from './validation-failures-view-model.js'
@@ -97,7 +97,7 @@ const REUPLOAD_STATES = new Set([
  * The statuses whose page offers a write, submitting or uploading again, so
  * they are not found once the year's uploads have closed.
  */
-const OFFERS_A_WRITE = new Set([
+const STATUSES_OFFERING_SUBMIT_OR_REUPLOAD = new Set([
   summaryLogStatuses.validated,
   ...REUPLOAD_STATES
 ])
@@ -511,9 +511,9 @@ export const summaryLogUploadProgressController = {
       year
     } = await getStatusData(request, keys, summaryLogId, session.backendToken)
 
-    if (OFFERS_A_WRITE.has(status)) {
-      await assertWindowOpen(
-        summaryLogUploadWindowOf(
+    if (STATUSES_OFFERING_SUBMIT_OR_REUPLOAD.has(status)) {
+      await assertActivityWindowOpen(
+        summaryLogUploadWindowGate(
           {
             keys,
             year: requiredYear(year),

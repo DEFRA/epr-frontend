@@ -9,10 +9,10 @@ import { toBackendToken } from '#server/common/helpers/backend-token.js'
 import { test } from '#vite/fixtures/server.js'
 
 import {
-  assertWindowOpen,
-  findWindow,
-  isRefusalWithCode,
-  openWhileWindowOpen
+  assertActivityWindowOpen,
+  findActivityWindow,
+  isBackendRefusalWithCode,
+  openWhileActivityWindowOpen
 } from './activity-window.js'
 
 const path = '/organisations/500001/registrations/R26ER5001180114PL/things/2026'
@@ -38,7 +38,7 @@ const closed = {
   period: { to: '2027-02-27' }
 }
 
-describe(findWindow, () => {
+describe(findActivityWindow, () => {
   test('finds an open window, asking for JSON:API', async ({ msw }) => {
     /** @type {(string | null)[]} */
     const accepts = []
@@ -49,16 +49,18 @@ describe(findWindow, () => {
       })
     )
 
-    await expect(findWindow(address, backendToken)).resolves.toStrictEqual(open)
+    await expect(
+      findActivityWindow(address, backendToken)
+    ).resolves.toStrictEqual(open)
     expect(accepts).toStrictEqual([MEDIA_TYPES.jsonApi])
   })
 
   test('finds a closed window with its reason', async ({ msw }) => {
     msw.use(http.get(windowUrl, () => windowDocument(closed)))
 
-    await expect(findWindow(address, backendToken)).resolves.toStrictEqual(
-      closed
-    )
+    await expect(
+      findActivityWindow(address, backendToken)
+    ).resolves.toStrictEqual(closed)
   })
 
   test('finds no window where the backend has none', async ({ msw }) => {
@@ -69,7 +71,7 @@ describe(findWindow, () => {
       )
     )
 
-    await expect(findWindow(address, backendToken)).resolves.toBeNull()
+    await expect(findActivityWindow(address, backendToken)).resolves.toBeNull()
   })
 
   test('fails on a backend fault', async ({ msw }) => {
@@ -81,7 +83,9 @@ describe(findWindow, () => {
       )
     )
 
-    await expect(findWindow(address, backendToken)).rejects.toMatchObject({
+    await expect(
+      findActivityWindow(address, backendToken)
+    ).rejects.toMatchObject({
       output: { statusCode: statusCodes.internalServerError }
     })
   })
@@ -99,7 +103,9 @@ describe(findWindow, () => {
   )('fails on %s', async ([, attributes], { msw }) => {
     msw.use(http.get(windowUrl, () => windowDocument(attributes)))
 
-    await expect(findWindow(address, backendToken)).rejects.toMatchObject({
+    await expect(
+      findActivityWindow(address, backendToken)
+    ).rejects.toMatchObject({
       output: { statusCode: statusCodes.badGateway }
     })
   })
@@ -107,18 +113,20 @@ describe(findWindow, () => {
   test('fails on another kind of window', async ({ msw }) => {
     msw.use(http.get(windowUrl, () => windowDocument(open, 'otherWindows')))
 
-    await expect(findWindow(address, backendToken)).rejects.toMatchObject({
+    await expect(
+      findActivityWindow(address, backendToken)
+    ).rejects.toMatchObject({
       output: { statusCode: statusCodes.badGateway }
     })
   })
 })
 
-describe(assertWindowOpen, () => {
+describe(assertActivityWindowOpen, () => {
   test('lets an open window through', async ({ msw }) => {
     msw.use(http.get(windowUrl, () => windowDocument(open)))
 
     await expect(
-      assertWindowOpen({ address, event }, backendToken)
+      assertActivityWindowOpen({ address, event }, backendToken)
     ).resolves.toBeUndefined()
   })
 
@@ -128,10 +136,10 @@ describe(assertWindowOpen, () => {
     msw.use(http.get(windowUrl, () => windowDocument(closed)))
 
     await expect(
-      assertWindowOpen({ address, event }, backendToken)
+      assertActivityWindowOpen({ address, event }, backendToken)
     ).rejects.toMatchObject({
       output: { statusCode: statusCodes.notFound },
-      code: errorCodes.windowClosed,
+      code: errorCodes.activityWindowClosed,
       event
     })
   })
@@ -145,19 +153,19 @@ describe(assertWindowOpen, () => {
     )
 
     await expect(
-      assertWindowOpen({ address, event }, backendToken)
+      assertActivityWindowOpen({ address, event }, backendToken)
     ).rejects.toMatchObject({
       output: { statusCode: statusCodes.notFound },
-      code: errorCodes.windowClosed
+      code: errorCodes.activityWindowClosed
     })
   })
 })
 
-describe(openWhileWindowOpen, () => {
+describe(openWhileActivityWindowOpen, () => {
   test("keeps the route's own options and gates after its own steps", () => {
     const ownStep = { method: () => 'own', assign: 'own' }
 
-    const gated = openWhileWindowOpen(
+    const gated = openWhileActivityWindowOpen(
       { options: { pre: [ownStep], tags: ['thing'] } },
       () => ({ address, event })
     )
@@ -168,7 +176,7 @@ describe(openWhileWindowOpen, () => {
   })
 })
 
-describe(isRefusalWithCode, () => {
+describe(isBackendRefusalWithCode, () => {
   const code = 'thing-closed'
 
   test.each([
@@ -177,6 +185,8 @@ describe(isRefusalWithCode, () => {
     ['does not match a refusal with no errors', { message: 'Conflict' }, false],
     ['does not match a refusal with no body', undefined, false]
   ])('%s', (_, payload, expected) => {
-    expect(isRefusalWithCode({ output: { payload } }, code)).toBe(expected)
+    expect(isBackendRefusalWithCode({ output: { payload } }, code)).toBe(
+      expected
+    )
   })
 })

@@ -7,7 +7,7 @@ import { toYear } from '#server/common/helpers/year.js'
 
 import {
   summaryLogUploadWindowAddress,
-  summaryLogUploadWindowOf
+  summaryLogUploadWindowGate
 } from './upload-window.js'
 
 const keys = {
@@ -43,10 +43,10 @@ describe(summaryLogUploadWindowAddress, () => {
   })
 })
 
-describe(summaryLogUploadWindowOf, () => {
+describe(summaryLogUploadWindowGate, () => {
   it('names the year and kind of upload a closed window refuses', () => {
     expect(
-      summaryLogUploadWindowOf(
+      summaryLogUploadWindowGate(
         { keys, year: toYear(2026), kind: LEDGER_KINDS.ACCREDITED },
         'start_summary_log_upload'
       ).event

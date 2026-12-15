@@ -5,14 +5,14 @@ import { registrationPath } from '#server/reports/helpers/report-paths.js'
 export const SUMMARY_LOG_UPLOADS_CLOSED = 'summary-log-uploads-closed'
 
 /**
- * @typedef {{ keys: RegistrationKeys, year: Year, kind: LedgerKind }} SummaryLogUpload
+ * @typedef {{ keys: RegistrationKeys, year: Year, kind: LedgerKind }} SummaryLogUploadWindowKey
  */
 
 /**
  * The backend serves each window beside its upload address, registered-only or
  * accredited.
- * @param {SummaryLogUpload} upload
- * @returns {WindowAddress}
+ * @param {SummaryLogUploadWindowKey} key
+ * @returns {ActivityWindowAddress}
  */
 export const summaryLogUploadWindowAddress = ({ keys, year, kind }) => ({
   type: 'summaryLogUploadWindows',
@@ -23,18 +23,18 @@ export const summaryLogUploadWindowAddress = ({ keys, year, kind }) => ({
 })
 
 /**
- * @param {SummaryLogUpload} upload
+ * @param {SummaryLogUploadWindowKey} key
  * @param {string} action
- * @returns {GatedWindow}
+ * @returns {ActivityWindowGate}
  */
-export const summaryLogUploadWindowOf = (upload, action) => ({
-  address: summaryLogUploadWindowAddress(upload),
-  event: { action, reason: `year=${upload.year} kind=${upload.kind}` }
+export const summaryLogUploadWindowGate = (key, action) => ({
+  address: summaryLogUploadWindowAddress(key),
+  event: { action, reason: `year=${key.year} kind=${key.kind}` }
 })
 
 /**
  * @import { LedgerKind } from '#domain/ledger-kinds.js'
- * @import { GatedWindow, WindowAddress } from '#server/common/helpers/activity-window.js'
+ * @import { ActivityWindowGate, ActivityWindowAddress } from '#server/common/helpers/activity-window.js'
  * @import { Year } from '#server/common/helpers/year.js'
  * @import { RegistrationKeys } from '#server/reports/helpers/report-paths.js'
  */

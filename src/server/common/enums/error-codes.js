@@ -19,5 +19,5 @@ export const errorCodes = {
   recordKeyUnresolved: 'record_key_unresolved',
   registrationNotFound: 'registration_not_found',
   summaryLogNotFound: 'summary_log_not_found',
-  windowClosed: 'window_closed'
+  activityWindowClosed: 'activity_window_closed'
 }

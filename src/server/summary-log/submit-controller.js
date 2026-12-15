@@ -1,6 +1,6 @@
 import {
-  isRefusalWithCode,
-  windowClosed
+  isBackendRefusalWithCode,
+  activityWindowClosedNotFound
 } from '#server/common/helpers/activity-window.js'
 import { submitSummaryLog } from '#server/common/helpers/summary-log/submit-summary-log.js'
 import { fetchSummaryLogStatus } from '#server/common/helpers/upload/fetch-summary-log-status.js'
@@ -72,8 +72,8 @@ export const submitSummaryLogController = {
     } catch (err) {
       // The page offered Submit before the deadline, but the backend's clock
       // has since closed the year.
-      if (isRefusalWithCode(err, SUMMARY_LOG_UPLOADS_CLOSED)) {
-        throw windowClosed({
+      if (isBackendRefusalWithCode(err, SUMMARY_LOG_UPLOADS_CLOSED)) {
+        throw activityWindowClosedNotFound({
           action: 'submit_summary_log',
           reason: `summaryLogId=${summaryLogId}`
         })

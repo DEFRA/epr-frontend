@@ -93,7 +93,7 @@
                     {% if summaryLog.open %}
                       {{ localise("registrations:summaryLogDescription") }}
                     {% else %}
-                      {{ summaryLog.closed }}
+                      {{ summaryLog.uploadsClosedMessage }}
                     {% endif %}
                   </p>
                 </div>
@@ -105,8 +105,8 @@
                     {{ localise("registrations:uploadSummaryLog") }}
                   </a>
                 </p>
-                {% elif summaryLog.nextYear %}
-                <p class="govuk-body">{{ summaryLog.nextYear }}</p>
+                {% elif summaryLog.changesInFollowingYearMessage %}
+                <p class="govuk-body">{{ summaryLog.changesInFollowingYearMessage }}</p>
                 {% endif %}
               </div>
             </div>

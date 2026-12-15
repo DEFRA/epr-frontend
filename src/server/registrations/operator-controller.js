@@ -3,8 +3,8 @@ import { LEDGER_KINDS } from '#domain/ledger-kinds.js'
 import { hasWriteScope } from '#server/auth/scopes.js'
 import { errorCodes } from '#server/common/enums/error-codes.js'
 import {
-  findWindow,
-  isWindowOpen
+  findActivityWindow,
+  isActivityWindowOpen
 } from '#server/common/helpers/activity-window.js'
 import { notFound } from '#server/common/helpers/logging/cdp-boom.js'
 import { getMaterialDisplayName } from '#server/common/helpers/materials/get-display-material.js'
@@ -27,7 +27,7 @@ import { fetchAccreditationBalance } from '#server/common/helpers/waste-balance/
 import { getStatusClass } from '#server/organisations/helpers/status-helpers.js'
 import { homePath } from '#server/organisations/home-page.js'
 import { summaryLogUploadWindowAddress } from '#server/summary-log-upload/upload-window.js'
-import { yearAfter } from '#server/common/helpers/year.js'
+import { followingYear } from '#server/common/helpers/year.js'
 import {
   accreditationPath,
   reportsListPath,
@@ -95,7 +95,7 @@ const VIEW = 'registrations/index'
  * once it has closed, or none where no upload is possible.
  * @typedef {(
  *   { open: true; uploadUrl: string }
- *   | { open: false; closed: string; nextYear: string | null }
+ *   | { open: false; uploadsClosedMessage: string; changesInFollowingYearMessage: string | null }
  *   | null
  * )} SummaryLogCard
  */
@@ -250,7 +250,7 @@ const toSummaryLogCard = async ({ request, keys, registration, year }) => {
     return null
   }
 
-  const window = await findWindow(
+  const window = await findActivityWindow(
     summaryLogUploadWindowAddress({ keys, year, kind: homepage.kind }),
     request.auth.credentials.backendToken
   )
@@ -259,22 +259,26 @@ const toSummaryLogCard = async ({ request, keys, registration, year }) => {
     return null
   }
 
-  if (isWindowOpen(window)) {
+  if (isActivityWindowOpen(window)) {
     return {
       open: true,
       uploadUrl: request.localiseUrl(summaryLogUploadPathUnder(homepage.path))
     }
   }
 
-  const nextYear = yearAfter(year)
+  const nextYear = followingYear(year)
 
   return {
     open: false,
-    closed: request.t('registrations:summaryLogClosed', { year }),
-    nextYear:
+    uploadsClosedMessage: request.t('registrations:summaryLogUploadsClosed', {
+      year
+    }),
+    changesInFollowingYearMessage:
       materialsHomepage(keys, registration, nextYear) === null
         ? null
-        : request.t('registrations:summaryLogClosedNextYear', { nextYear })
+        : request.t('registrations:summaryLogChangesInFollowingYear', {
+            nextYear
+          })
   }
 }
 
