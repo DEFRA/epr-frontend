@@ -3,6 +3,7 @@ import { statusCodes } from '#server/common/constants/status-codes.js'
 import { buildMockAuth } from '#server/common/test-helpers/auth-helper.js'
 import { getCsrfToken } from '#server/common/test-helpers/csrf-helper.js'
 import { answersIncompleteLoadsCheck } from '#server/common/test-helpers/incomplete-loads-check.js'
+import { answersSummaryLogUploadWindow } from '#server/common/test-helpers/summary-log-upload-window.js'
 import { it } from '#vite/fixtures/server.js'
 import { http, HttpResponse } from 'msw'
 import { describe, expect } from 'vitest'
@@ -80,6 +81,7 @@ const operator = buildMockAuth({ linkedOrganisationId: organisationId })
  */
 const backendHolds = (msw) => {
   answersIncompleteLoadsCheck(msw)
+  answersSummaryLogUploadWindow(msw)
   msw.use(
     http.get(`${backendUrl}/v1/organisations/${organisationId}`, () =>
       HttpResponse.json(organisation)

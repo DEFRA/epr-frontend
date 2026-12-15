@@ -1,3 +1,7 @@
+import {
+  isRefusalWithCode,
+  windowClosed
+} from '#server/common/helpers/activity-window.js'
 import { submitSummaryLog } from '#server/common/helpers/summary-log/submit-summary-log.js'
 import { fetchSummaryLogStatus } from '#server/common/helpers/upload/fetch-summary-log-status.js'
 import { sessionNames } from '#server/common/constants/session-names.js'
@@ -6,6 +10,7 @@ import { JOURNEY } from '#server/common/helpers/metrics/constants.js'
 import { metrics } from '#server/common/helpers/metrics/index.js'
 import { homePath } from '#server/organisations/home-page.js'
 import { registrationPath } from '#server/reports/helpers/report-paths.js'
+import { SUMMARY_LOG_UPLOADS_CLOSED } from '#server/summary-log-upload/upload-window.js'
 import { summaryLogUploadAttempt } from './summary-log-upload-attempt.js'
 
 const UPLOAD_CONFLICT_VIEW = 'summary-log/upload-conflict'
@@ -65,6 +70,15 @@ export const submitSummaryLogController = {
 
       return h.redirect(redirectUrl)
     } catch (err) {
+      // The page offered Submit before the deadline, but the backend's clock
+      // has since closed the year.
+      if (isRefusalWithCode(err, SUMMARY_LOG_UPLOADS_CLOSED)) {
+        throw windowClosed({
+          action: 'submit_summary_log',
+          reason: `summaryLogId=${summaryLogId}`
+        })
+      }
+
       if (err.output?.statusCode === statusCodes.conflict) {
         const summaryLog = await fetchSummaryLogStatus(keys, summaryLogId, {
           backendToken: session.backendToken

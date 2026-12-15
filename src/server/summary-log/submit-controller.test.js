@@ -244,6 +244,40 @@ describe('#submitSummaryLogController', () => {
     expect(homePageHref(result)).toBe(`/organisations/${organisationNumber}`)
   })
 
+  it("answers not found when the backend refuses because the year's uploads have closed", async ({
+    server
+  }) => {
+    const uploadsClosed = Boom.conflict('Summary log uploads have closed')
+    uploadsClosed.output.payload = {
+      ...uploadsClosed.output.payload,
+      errors: [
+        {
+          status: '409',
+          code: 'summary-log-uploads-closed',
+          title: 'Summary log uploads for this year have closed',
+          meta: { reason: 'deadlinePassed', period: { to: '2027-02-27' } }
+        }
+      ]
+    }
+    vi.mocked(submitSummaryLog).mockRejectedValueOnce(uploadsClosed)
+
+    const getUrl = `/organisations/${organisationNumber}/registrations/${registrationNumber}/summary-logs/${summaryLogId}`
+    const { cookie, crumb } = await getCsrfToken(server, getUrl, {
+      auth: mockAuth
+    })
+
+    const { result, statusCode } = await server.inject({
+      method: 'POST',
+      url,
+      auth: mockAuth,
+      headers: { cookie },
+      payload: { crumb }
+    })
+
+    expect(statusCode).toBe(statusCodes.notFound)
+    expect(result).not.toContain('Your waste records cannot be updated')
+  })
+
   it('should allow non-conflict backend errors to bubble up', async ({
     server
   }) => {

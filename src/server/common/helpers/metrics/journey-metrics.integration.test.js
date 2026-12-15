@@ -10,6 +10,7 @@ import { initiateSummaryLogUpload } from '#server/common/helpers/upload/initiate
 import { buildMockAuth } from '#server/common/test-helpers/auth-helper.js'
 import { getCsrfToken } from '#server/common/test-helpers/csrf-helper.js'
 import { answersIncompleteLoadsCheck } from '#server/common/test-helpers/incomplete-loads-check.js'
+import { answersSummaryLogUploadWindow } from '#server/common/test-helpers/summary-log-upload-window.js'
 import {
   buildOrganisationView,
   buildRegistrationView
@@ -123,6 +124,7 @@ describe('journey metrics emit-once, driven through a real session', () => {
 
     beforeEach(({ msw }) => {
       answersIncompleteLoadsCheck(msw)
+      answersSummaryLogUploadWindow(msw)
       vi.mocked(fetchOrganisation).mockResolvedValue(
         buildOrganisationView({
           organisationNumber,

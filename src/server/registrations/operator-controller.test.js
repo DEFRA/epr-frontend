@@ -4,6 +4,7 @@ import { statusCodes } from '#server/common/constants/status-codes.js'
 import { toOrganisationNumber } from '#server/common/helpers/organisation-number.js'
 import { buildMockAuth } from '#server/common/test-helpers/auth-helper.js'
 import { asHtml } from '#server/common/test-helpers/dom.js'
+import { answersSummaryLogUploadWindow } from '#server/common/test-helpers/summary-log-upload-window.js'
 import { it } from '#vite/fixtures/server.js'
 import {
   getByRole,
@@ -154,7 +155,8 @@ const backendHolds = (
     ids = () => HttpResponse.json(organisation),
     eligibility = { mode: 'pool', windowOpen: false }
   } = {}
-) =>
+) => {
+  answersSummaryLogUploadWindow(msw)
   msw.use(
     http.get(`${backendUrl}/organisations/500118/years`, () =>
       HttpResponse.json({ years: [thisYear] })
@@ -172,6 +174,7 @@ const backendHolds = (
       () => HttpResponse.json(eligibility)
     )
   )
+}
 
 /**
  * @param {HapiServer} server
@@ -1317,4 +1320,148 @@ describe('registration and accreditation box', () => {
       ).toBeNull()
     })
   })
+})
+
+describe('the summary log card', () => {
+  const nextYear = String(thisYear + 1)
+  const closedText = `The ${year} upload window has closed. You can no longer record packaging waste or adjust data for ${year}.`
+  const nextYearText = `All changes or adjustments need to be made in your ${nextYear} summary log now.`
+
+  beforeEach(pointAtWs2)
+
+  afterEach(restoreTheWs2BaseUrl)
+
+  /**
+   * @param {Record<string, unknown>} registration
+   */
+  const standingNextYearAs = (registration, standing) => ({
+    ...registration,
+    standingByDate: {
+      ...standingSince(thisYear),
+      [nextYear]: { [`${nextYear}-01-01`]: { standing } }
+    }
+  })
+
+  it('offers the upload while the window is open', async ({ server, msw }) => {
+    backendHolds(msw)
+
+    const { body } = await visit(server)
+
+    expect(hrefOf(body, 'Upload your summary log')).toBe(
+      `${accreditationPath}/summary-logs/upload`
+    )
+    expect(body.textContent).not.toContain(closedText)
+  })
+
+  it("says the year's uploads have closed once the window has closed, offering no upload", async ({
+    server,
+    msw
+  }) => {
+    backendHolds(msw)
+    answersSummaryLogUploadWindow(msw, { status: 'closed' })
+
+    const { body } = await visit(server)
+
+    expect(body.textContent).toContain(closedText)
+    expect(
+      queryByRole(body, 'link', { name: 'Upload your summary log' })
+    ).toBeNull()
+  })
+
+  it.for([
+    {
+      kind: 'accredited',
+      registration: {
+        ...standingNextYearAs(reprocessor, 'accredited'),
+        accreditations: {
+          [year]: accreditationWith('approved', ['approved']),
+          [nextYear]: accreditationWith('approved', ['approved'], thisYear + 1)
+        }
+      }
+    },
+    {
+      kind: 'registered-only',
+      registration: standingNextYearAs(reprocessor, 'registeredOnly')
+    }
+  ])(
+    "points to next year's summary log once closed, for a registration $kind next year",
+    async ({ registration }, { server, msw }) => {
+      backendHolds(msw, { registration })
+      answersSummaryLogUploadWindow(msw, { status: 'closed' })
+
+      const { body } = await visit(server)
+
+      expect(body.textContent).toContain(nextYearText)
+    }
+  )
+
+  it("does not point to next year's summary log for a registration with no standing next year", async ({
+    server,
+    msw
+  }) => {
+    backendHolds(msw)
+    answersSummaryLogUploadWindow(msw, { status: 'closed' })
+
+    const { body } = await visit(server)
+
+    expect(body.textContent).toContain(closedText)
+    expect(body.textContent).not.toContain(nextYearText)
+  })
+
+  it('shows no summary log card where the backend has no window', async ({
+    server,
+    msw
+  }) => {
+    backendHolds(msw)
+    answersSummaryLogUploadWindow(msw, { found: false })
+
+    const { body } = await visit(server)
+
+    expect(queryByRole(body, 'heading', { name: 'Summary log' })).toBeNull()
+  })
+
+  it('shows no summary log card to a session that cannot upload, reading no window', async ({
+    server,
+    msw
+  }) => {
+    backendHolds(msw)
+    const requests = answersSummaryLogUploadWindow(msw)
+
+    const { body } = await visit(server, {
+      auth: buildMockAuth({
+        linkedOrganisationId: organisationId,
+        scope: [SCOPES.organisationRead]
+      })
+    })
+
+    expect(queryByRole(body, 'heading', { name: 'Summary log' })).toBeNull()
+    expect(requests).toStrictEqual([])
+  })
+
+  it.for([
+    {
+      kind: 'accredited',
+      registration: reprocessor,
+      url: accreditationPath,
+      window: `${registrationPath}/accreditations/${year}/summary-log-upload-window`
+    },
+    {
+      kind: 'registered-only',
+      registration: registeredOnly,
+      url: registeredOnlyPath,
+      window: `${registrationPath}/summary-log-upload-windows/${year}`
+    }
+  ])(
+    'reads the window beside the $kind upload address',
+    async ({ registration, url, window }, { server, msw }) => {
+      backendHolds(msw, { registration })
+      const requests = answersSummaryLogUploadWindow(msw)
+
+      await visit(server, { url })
+
+      expect(
+        requests.map((request) => new URL(request).pathname)
+      ).toStrictEqual([window])
+    }
+  )
 })

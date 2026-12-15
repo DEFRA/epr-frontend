@@ -23,9 +23,10 @@ import {
   buildRegistrationWithAccreditation
 } from '#server/common/test-helpers/organisation-view-fixtures.js'
 import { IDENTITIES } from '#server/common/test-helpers/identity-helper.js'
+import { answersSummaryLogUploadWindow } from '#server/common/test-helpers/summary-log-upload-window.js'
 import { extractCookieValues } from '#server/common/test-helpers/cookie-helper.js'
 import { getCsrfToken } from '#server/common/test-helpers/csrf-helper.js'
-import { it } from '#vite/fixtures/server.js'
+import { beforeEach, it } from '#vite/fixtures/server.js'
 import Boom from '@hapi/boom'
 import {
   getAllByRole,
@@ -39,7 +40,7 @@ import {
   queryByText
 } from '@testing-library/dom'
 import { JSDOM } from 'jsdom'
-import { afterEach, beforeEach, describe, expect, vi } from 'vitest'
+import { afterEach, describe, expect, vi } from 'vitest'
 
 import { CADENCE } from '#server/reports/constants.js'
 import { summaryLogStatuses } from '../common/constants/statuses.js'
@@ -173,7 +174,8 @@ describe('#summaryLogUploadProgressController', () => {
   const summaryLogBaseUrl = `${baseUrl}/${summaryLogId}`
   const url = summaryLogBaseUrl
 
-  beforeEach(() => {
+  beforeEach(({ msw }) => {
+    answersSummaryLogUploadWindow(msw)
     mockFetchSummaryLogStatus.mockReset().mockResolvedValue({
       status: 'preprocessing'
     })
@@ -3805,7 +3807,8 @@ describe('summary log check view', () => {
     })
   }
 
-  beforeEach(() => {
+  beforeEach(({ msw }) => {
+    answersSummaryLogUploadWindow(msw)
     mockFetchSummaryLogStatus.mockReset().mockResolvedValue({
       status: 'preprocessing'
     })
@@ -6175,4 +6178,119 @@ describe('summary log check view', () => {
       }
     )
   })
+})
+
+describe('once the upload window has closed', () => {
+  const registrationPath =
+    '/organisations/500118/registrations/R26ER5001180041PL'
+  const url = `${registrationPath}/summary-logs/789`
+
+  const emptyPeriod = () => ({
+    added: {
+      balanceAffecting: { count: 0, tonnageDelta: 0, rows: [] },
+      nonBalanceAffecting: { count: 0, rows: [] }
+    },
+    adjusted: {
+      balanceAffecting: { count: 0, tonnageDelta: 0, rows: [] },
+      nonBalanceAffecting: { count: 0, rows: [] }
+    }
+  })
+
+  /** @type {SummaryLogStatusResponse} */
+  const validated = {
+    status: summaryLogStatuses.validated,
+    year: toYear(2026),
+    ledgerAccreditation: accreditedLedger,
+    processingType: 'EXPORTER',
+    loadsByReportingPeriod: {
+      openPeriodLoads: emptyPeriod(),
+      closedPeriodLoads: emptyPeriod()
+    }
+  }
+
+  beforeEach(() => {
+    mockInitiateSummaryLogUpload.mockReset().mockResolvedValue({
+      uploadUrl: mockUploadUrl,
+      uploadId: 'new-upload-id-123'
+    })
+    mockFetchRegistrationWithAccreditation
+      .mockReset()
+      .mockResolvedValue(accredited2026)
+    mockFetchOrganisationWasteBalances.mockReset().mockResolvedValue({})
+  })
+
+  it('answers not found for a validated summary log, so it cannot be submitted', async ({
+    server,
+    msw
+  }) => {
+    answersSummaryLogUploadWindow(msw, { status: 'closed' })
+    mockFetchSummaryLogStatus.mockReset().mockResolvedValue(validated)
+
+    const { statusCode, result } = await server.inject({
+      method: 'GET',
+      url,
+      auth: mockAuth
+    })
+
+    expect(statusCode).toBe(statusCodes.notFound)
+    expect(result).not.toContain('Confirm and submit')
+  })
+
+  it.for(['invalid', 'rejected', 'validation_failed', 'submission_failed'])(
+    'answers not found for a summary log in status %s, creating no new upload',
+    async (status, { server, msw }) => {
+      answersSummaryLogUploadWindow(msw, { status: 'closed' })
+      mockFetchSummaryLogStatus
+        .mockReset()
+        .mockResolvedValue(failedStatus({ status }))
+
+      const { statusCode } = await server.inject({
+        method: 'GET',
+        url,
+        auth: mockAuth
+      })
+
+      expect(statusCode).toBe(statusCodes.notFound)
+      expect(mockInitiateSummaryLogUpload).not.toHaveBeenCalled()
+    }
+  )
+
+  it('reads the window beside the upload address the summary log was made at', async ({
+    server,
+    msw
+  }) => {
+    const requests = answersSummaryLogUploadWindow(msw, { status: 'closed' })
+    mockFetchSummaryLogStatus.mockReset().mockResolvedValue(validated)
+
+    await server.inject({ method: 'GET', url, auth: mockAuth })
+
+    expect(requests.map((request) => new URL(request).pathname)).toStrictEqual([
+      `${registrationPath}/accreditations/2026/summary-log-upload-window`
+    ])
+  })
+
+  it.for([
+    summaryLogStatuses.preprocessing,
+    summaryLogStatuses.validating,
+    summaryLogStatuses.submitting,
+    summaryLogStatuses.submitted,
+    summaryLogStatuses.superseded
+  ])(
+    'shows a summary log in status %s without reading the window',
+    async (status, { server, msw }) => {
+      const requests = answersSummaryLogUploadWindow(msw, { status: 'closed' })
+      mockFetchSummaryLogStatus
+        .mockReset()
+        .mockResolvedValue({ ...validated, status })
+
+      const { statusCode } = await server.inject({
+        method: 'GET',
+        url,
+        auth: mockAuth
+      })
+
+      expect(statusCode).toBe(statusCodes.ok)
+      expect(requests).toStrictEqual([])
+    }
+  )
 })

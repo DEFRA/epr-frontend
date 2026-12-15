@@ -1,0 +1,173 @@
+import Joi from 'joi'
+
+import { statusCodes } from '#server/common/constants/status-codes.js'
+import { errorCodes } from '#server/common/enums/error-codes.js'
+import {
+  backend,
+  MEDIA_TYPES,
+  strictly
+} from '#server/common/helpers/backend-client.js'
+import { notFound } from '#server/common/helpers/logging/cdp-boom.js'
+
+/**
+ * A window says whether an activity is open for a year, beside the address that
+ * writes it (ADR 0064). Every window has the same shape, so pages gate on any
+ * of them the same way.
+ */
+
+export const WINDOW_STATUS = Object.freeze(
+  /** @type {const} */ ({ OPEN: 'open', CLOSED: 'closed' })
+)
+
+/**
+ * `to` is the last day the window is open, inclusive.
+ * @typedef {{ to: CalendarDate }} WindowPeriod
+ */
+
+/**
+ * @typedef {{ status: typeof WINDOW_STATUS.OPEN, period: WindowPeriod }
+ *   | { status: typeof WINDOW_STATUS.CLOSED, reason: string, period: WindowPeriod }} ActivityWindow
+ */
+
+/**
+ * @typedef {{ path: string, type: string }} WindowAddress
+ */
+
+/**
+ * @typedef {{ address: WindowAddress, event: CdpBoomEvent }} GatedWindow
+ */
+
+const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/
+
+/**
+ * @param {string} type
+ * @returns {Joi.ObjectSchema<{ data: { attributes: ActivityWindow } }>}
+ */
+const windowDocumentSchema = (type) =>
+  Joi.object({
+    data: Joi.object({
+      type: Joi.string().valid(type).required(),
+      attributes: Joi.object({
+        status: Joi.string()
+          .valid(...Object.values(WINDOW_STATUS))
+          .required(),
+        reason: Joi.string().when('status', {
+          is: WINDOW_STATUS.CLOSED,
+          then: Joi.required(),
+          otherwise: Joi.forbidden()
+        }),
+        period: Joi.object({
+          to: Joi.string().pattern(CALENDAR_DATE).required()
+        })
+          .unknown()
+          .required()
+      })
+        .unknown()
+        .required()
+    })
+      .unknown()
+      .required()
+  }).unknown()
+
+/**
+ * The window at a backend address, or null where the backend has none: the
+ * registration has no standing in the year.
+ * @param {WindowAddress} address
+ * @param {BackendToken} backendToken
+ * @returns {Promise<ActivityWindow | null>}
+ */
+export const findWindow = async ({ path, type }, backendToken) => {
+  try {
+    const { data } = await backend(backendToken).get(path, {
+      accept: MEDIA_TYPES.jsonApi,
+      parse: strictly(windowDocumentSchema(type))
+    })
+
+    return data.attributes
+  } catch (error) {
+    if (error.output?.statusCode === statusCodes.notFound) {
+      return null
+    }
+
+    throw error
+  }
+}
+
+/**
+ * @param {ActivityWindow | null} window
+ */
+export const isWindowOpen = (window) => window?.status === WINDOW_STATUS.OPEN
+
+/**
+ * The 404 a page answers once its window is closed or not found.
+ * @param {CdpBoomEvent} event
+ */
+export const windowClosed = (event) =>
+  notFound('Window closed', errorCodes.windowClosed, { event })
+
+/**
+ * Answers 404 unless the window is open.
+ * @param {GatedWindow} gated
+ * @param {BackendToken} backendToken
+ */
+export const assertWindowOpen = async ({ address, event }, backendToken) => {
+  if (!isWindowOpen(await findWindow(address, backendToken))) {
+    throw windowClosed(event)
+  }
+}
+
+/**
+ * The route with a gate ahead of its handler that answers 404 unless its
+ * window is open.
+ * @template {Partial<HapiServerRoute<HapiRequest>>} R
+ * @param {R} route
+ * @param {(request: HapiRequest) => GatedWindow} windowOf
+ * @returns {R}
+ */
+export const openWhileWindowOpen = (route, windowOf) => ({
+  ...route,
+  options: {
+    ...route.options,
+    pre: [
+      ...(route.options?.pre ?? []),
+      {
+        /**
+         * @param {HapiRequest} request
+         * @param {ResponseToolkit} h
+         */
+        method: async (request, h) => {
+          await assertWindowOpen(
+            windowOf(request),
+            request.auth.credentials.backendToken
+          )
+          return h.continue
+        }
+      }
+    ]
+  }
+})
+
+/**
+ * Whether a backend refusal is the JSON:API one with that code.
+ * @param {{ output?: { payload?: unknown } }} error
+ * @param {string} code
+ */
+export const isRefusalWithCode = (error, code) => {
+  const payload = error.output?.payload
+
+  return (
+    typeof payload === 'object' &&
+    payload !== null &&
+    'errors' in payload &&
+    Array.isArray(payload.errors) &&
+    payload.errors[0]?.code === code
+  )
+}
+
+/**
+ * @import { ResponseToolkit } from '@hapi/hapi'
+ * @import { HapiRequest, HapiServerRoute } from '#server/common/hapi-types.js'
+ * @import { BackendToken } from '#server/common/helpers/backend-token.js'
+ * @import { CalendarDate } from '#server/common/helpers/calendar-date.js'
+ * @import { CdpBoomEvent } from '#server/common/helpers/logging/cdp-boom.js'
+ */
