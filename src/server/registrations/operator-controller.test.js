@@ -1408,6 +1408,37 @@ describe('the summary log card', () => {
     expect(body.textContent).not.toContain(nextYearText)
   })
 
+  it('shows the rest of the page without the summary log card when the window cannot be read', async ({
+    server,
+    msw
+  }) => {
+    backendHolds(msw)
+    msw.use(
+      http.get(
+        `${backendUrl}${registrationPath}/accreditations/${year}/summary-log-upload-window`,
+        () =>
+          new HttpResponse(null, { status: statusCodes.internalServerError })
+      )
+    )
+
+    const { statusCode, body } = await visit(server)
+
+    expect(statusCode).toBe(statusCodes.ok)
+    expect(queryByRole(body, 'heading', { name: 'Summary log' })).toBeNull()
+    expect(hrefOf(body, 'Manage reports')).toBe(
+      `${registrationPath}/reports/${year}`
+    )
+    expect(server.loggerMocks.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Failed to read the summary log upload window',
+        event: {
+          action: 'read_summary_log_upload_window',
+          reason: `year=${year} kind=accredited`
+        }
+      })
+    )
+  })
+
   it('shows no summary log card where the backend has no window', async ({
     server,
     msw

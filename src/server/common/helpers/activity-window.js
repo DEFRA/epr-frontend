@@ -1,6 +1,7 @@
 import Joi from 'joi'
 
 import { statusCodes } from '#server/common/constants/status-codes.js'
+import { ACTIVITY_WINDOW_STATUS } from '#server/common/enums/activity-window-status.js'
 import { errorCodes } from '#server/common/enums/error-codes.js'
 import {
   backend,
@@ -14,12 +15,6 @@ import { notFound } from '#server/common/helpers/logging/cdp-boom.js'
  * writes it (ADR 0064). Every window has the same shape, so pages gate on any
  * of them the same way.
  */
-
-export const ACTIVITY_WINDOW_STATUS = Object.freeze(
-  /** @type {const} */ ({ OPEN: 'open', CLOSED: 'closed' })
-)
-
-/** @typedef {(typeof ACTIVITY_WINDOW_STATUS)[keyof typeof ACTIVITY_WINDOW_STATUS]} ActivityWindowStatus */
 
 /**
  * `to` is the last day the window is open, inclusive.
@@ -102,11 +97,19 @@ export const isActivityWindowOpen = (window) =>
   window?.status === ACTIVITY_WINDOW_STATUS.OPEN
 
 /**
- * The 404 a page answers once its window is closed or not found.
+ * The 404 a page answers once its window has closed.
  * @param {CdpBoomEvent} event
  */
 export const activityWindowClosedNotFound = (event) =>
   notFound('Window closed', errorCodes.activityWindowClosed, { event })
+
+/**
+ * The 404 a page answers where the backend has no window: the year has not
+ * started, or the registration has no standing in it.
+ * @param {CdpBoomEvent} event
+ */
+const activityWindowNotFound = (event) =>
+  notFound('Window not found', errorCodes.activityWindowNotFound, { event })
 
 /**
  * Answers 404 unless the window is open.
@@ -117,7 +120,13 @@ export const assertActivityWindowOpen = async (
   { address, event },
   backendToken
 ) => {
-  if (!isActivityWindowOpen(await findActivityWindow(address, backendToken))) {
+  const window = await findActivityWindow(address, backendToken)
+
+  if (window === null) {
+    throw activityWindowNotFound(event)
+  }
+
+  if (!isActivityWindowOpen(window)) {
     throw activityWindowClosedNotFound(event)
   }
 }

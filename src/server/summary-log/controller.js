@@ -94,8 +94,8 @@ const REUPLOAD_STATES = new Set([
 ])
 
 /**
- * The statuses whose page offers a write, submitting or uploading again, so
- * they are not found once the year's uploads have closed.
+ * The statuses whose page offers a session that can write a Submit or a
+ * re-upload, so they are not found for it once the year's uploads have closed.
  */
 const STATUSES_OFFERING_SUBMIT_OR_REUPLOAD = new Set([
   summaryLogStatuses.validated,
@@ -511,7 +511,10 @@ export const summaryLogUploadProgressController = {
       year
     } = await getStatusData(request, keys, summaryLogId, session.backendToken)
 
-    if (STATUSES_OFFERING_SUBMIT_OR_REUPLOAD.has(status)) {
+    if (
+      hasWriteScope(session) &&
+      STATUSES_OFFERING_SUBMIT_OR_REUPLOAD.has(status)
+    ) {
       await assertActivityWindowOpen(
         summaryLogUploadWindowGate(
           {

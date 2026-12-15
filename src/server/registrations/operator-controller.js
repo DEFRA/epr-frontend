@@ -46,6 +46,9 @@ import capitalize from 'lodash-es/capitalize.js'
  * @import { DecemberBalanceBreakdown } from '#server/common/helpers/waste-balance/december-balance.js'
  * @import { WasteBalance } from '#server/common/helpers/waste-balance/types.js'
  * @import { AccreditationKeys, RegistrationKeys } from '#server/reports/helpers/report-paths.js'
+ * @import { ActivityWindow } from '#server/common/helpers/activity-window.js'
+ * @import { MaterialsHomepage } from '#server/common/helpers/organisations/registration-in-view.js'
+ * @import { SummaryLogUploadWindowKey } from '#server/summary-log-upload/upload-window.js'
  */
 
 const VIEW = 'registrations/index'
@@ -232,6 +235,32 @@ const toRegAccredOffer = ({ request, keys, registration, reapply }) => {
 }
 
 /**
+ * The summary log upload window, or null where it cannot be read: one card
+ * missing is better than the whole page failing.
+ * @param {HapiRequest} request
+ * @param {SummaryLogUploadWindowKey} key
+ * @returns {Promise<ActivityWindow | null>}
+ */
+const readSummaryLogUploadWindow = async (request, key) => {
+  try {
+    return await findActivityWindow(
+      summaryLogUploadWindowAddress(key),
+      request.auth.credentials.backendToken
+    )
+  } catch (error) {
+    request.logger.warn({
+      message: 'Failed to read the summary log upload window',
+      err: error,
+      event: {
+        action: 'read_summary_log_upload_window',
+        reason: `year=${key.year} kind=${key.kind}`
+      }
+    })
+    return null
+  }
+}
+
+/**
  * A session holding no write scope cannot upload, so it is offered no card.
  * Once the year has closed, the card points to next year's summary log where
  * the registration can upload one.
@@ -239,21 +268,27 @@ const toRegAccredOffer = ({ request, keys, registration, reapply }) => {
  *   request: HapiRequest,
  *   keys: RegistrationKeys,
  *   registration: RegistrationView,
- *   year: Year
+ *   year: Year,
+ *   homepage: MaterialsHomepage | null
  * }} params
  * @returns {Promise<SummaryLogCard>}
  */
-const toSummaryLogCard = async ({ request, keys, registration, year }) => {
-  const homepage = materialsHomepage(keys, registration, year)
-
+const toSummaryLogCard = async ({
+  request,
+  keys,
+  registration,
+  year,
+  homepage
+}) => {
   if (!hasWriteScope(request.auth.credentials) || homepage === null) {
     return null
   }
 
-  const window = await findActivityWindow(
-    summaryLogUploadWindowAddress({ keys, year, kind: homepage.kind }),
-    request.auth.credentials.backendToken
-  )
+  const window = await readSummaryLogUploadWindow(request, {
+    keys,
+    year,
+    kind: homepage.kind
+  })
 
   if (window === null) {
     return null
@@ -491,7 +526,8 @@ export const registeredOnlyYearController = {
           request,
           keys,
           registration,
-          year
+          year,
+          homepage
         }),
         regAccredOffer: toRegAccredOffer({
           request,
@@ -539,7 +575,12 @@ export const controller = {
         request,
         keys: { organisationNumber: number, registrationNumber },
         registration,
-        year
+        year,
+        homepage: materialsHomepage(
+          { organisationNumber: number, registrationNumber },
+          registration,
+          year
+        )
       })
     ])
 

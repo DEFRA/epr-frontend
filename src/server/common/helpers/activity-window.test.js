@@ -144,7 +144,9 @@ describe(assertActivityWindowOpen, () => {
     })
   })
 
-  test('answers 404 where the backend has no window', async ({ msw }) => {
+  test('answers 404 naming the window not found where the backend has none', async ({
+    msw
+  }) => {
     msw.use(
       http.get(
         windowUrl,
@@ -156,7 +158,7 @@ describe(assertActivityWindowOpen, () => {
       assertActivityWindowOpen({ address, event }, backendToken)
     ).rejects.toMatchObject({
       output: { statusCode: statusCodes.notFound },
-      code: errorCodes.activityWindowClosed
+      code: errorCodes.activityWindowNotFound
     })
   })
 })

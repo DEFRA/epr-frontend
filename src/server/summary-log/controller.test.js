@@ -6269,6 +6269,27 @@ describe('once the upload window has closed', () => {
     ])
   })
 
+  it('shows a validated summary log to a session that cannot write, reading no window', async ({
+    server,
+    msw
+  }) => {
+    const requests = answersSummaryLogUploadWindow(msw, { status: 'closed' })
+    mockFetchSummaryLogStatus.mockReset().mockResolvedValue(validated)
+
+    const { statusCode } = await server.inject({
+      method: 'GET',
+      url,
+      auth: buildMockAuth({
+        provider: OIDC_ENTRA_ID,
+        idToken: 'test-id-token',
+        ...sessionIdentity(IDENTITIES.regulator)
+      })
+    })
+
+    expect(statusCode).toBe(statusCodes.ok)
+    expect(requests).toStrictEqual([])
+  })
+
   it.for([
     summaryLogStatuses.preprocessing,
     summaryLogStatuses.validating,

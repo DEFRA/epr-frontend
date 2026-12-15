@@ -3,10 +3,13 @@ import { http, HttpResponse } from 'msw'
 import { config } from '#config/config.js'
 import { statusCodes } from '#server/common/constants/status-codes.js'
 import { MEDIA_TYPES } from '#server/common/helpers/backend-client.js'
-import { ACTIVITY_WINDOW_STATUS } from '#server/common/helpers/activity-window.js'
+import { toCalendarDate } from '#server/common/helpers/calendar-date.js'
+import { ACTIVITY_WINDOW_STATUS } from '#server/common/enums/activity-window-status.js'
 
 /**
  * @import { SetupServer } from 'msw/node'
+ * @import { ActivityWindowStatus } from '#server/common/enums/activity-window-status.js'
+ * @import { CalendarDate } from '#server/common/helpers/calendar-date.js'
  */
 
 const backendRegistrationPath = `${config.get('eprBackendUrl')}/organisations/:organisationNumber/registrations/:registrationNumber`
@@ -15,11 +18,15 @@ const backendRegistrationPath = `${config.get('eprBackendUrl')}/organisations/:o
  * Answers the summary log upload window at both upload addresses as the
  * backend does, and records the URL of each request made for it.
  * @param {SetupServer} msw
- * @param {{ status?: 'open' | 'closed', to?: string, found?: boolean }} [options]
+ * @param {{ status?: ActivityWindowStatus, to?: CalendarDate, found?: boolean }} [options]
  */
 export const answersSummaryLogUploadWindow = (
   msw,
-  { status = ACTIVITY_WINDOW_STATUS.OPEN, to = '2027-02-27', found = true } = {}
+  {
+    status = ACTIVITY_WINDOW_STATUS.OPEN,
+    to = toCalendarDate('2027-02-27'),
+    found = true
+  } = {}
 ) => {
   /** @type {string[]} */
   const requests = []
