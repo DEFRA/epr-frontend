@@ -28,18 +28,8 @@ export const summaryLogUploadWindowAddress = ({ keys, year, kind }) => ({
 })
 
 /**
- * @param {SummaryLogUploadWindowKey} key
- * @param {string} action
- * @returns {ActivityWindowGate}
- */
-export const summaryLogUploadWindowGate = (key, action) => ({
-  address: summaryLogUploadWindowAddress(key),
-  event: { action, reason: `year=${key.year} kind=${key.kind}` }
-})
-
-/**
  * @import { LedgerKind } from '#domain/ledger-kinds.js'
- * @import { ActivityWindowGate, ActivityWindowAddress } from '#server/common/helpers/activity-window.js'
+ * @import { ActivityWindowAddress } from '#server/common/helpers/activity-window.js'
  * @import { Year } from '#server/common/helpers/year.js'
  * @import { RegistrationKeys } from '#server/reports/helpers/report-paths.js'
  */

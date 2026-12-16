@@ -5,6 +5,7 @@ import { statusCodes } from '#server/common/constants/status-codes.js'
 import { MEDIA_TYPES } from '#server/common/helpers/backend-client.js'
 import { toCalendarDate } from '#server/common/helpers/calendar-date.js'
 import { ACTIVITY_WINDOW_STATUS } from '#server/common/enums/activity-window-status.js'
+import { SUMMARY_LOG_UPLOADS_CLOSED } from '#server/summary-log-upload/upload-window.js'
 
 /**
  * @import { SetupServer } from 'msw/node'
@@ -74,3 +75,17 @@ export const answersSummaryLogUploadWindow = (
 
   return requests
 }
+
+/**
+ * The error the backend client throws once the backend refuses a write
+ * because the year's summary log uploads have closed.
+ */
+export const uploadsClosedRefusal = () =>
+  Object.assign(new Error('Failed to fetch from backend: 409 Conflict'), {
+    output: {
+      statusCode: statusCodes.conflict,
+      payload: {
+        errors: [{ status: '409', code: SUMMARY_LOG_UPLOADS_CLOSED }]
+      }
+    }
+  })

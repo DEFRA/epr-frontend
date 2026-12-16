@@ -405,8 +405,7 @@ const buildPeriodViewModel = (period, ctx) => {
  *   summaryLogId: string,
  *   uploadPath: string,
  *   wasteBalance?: number,
- *   year: Year,
- *   uploadsClosedMessage?: string
+ *   year: Year
  * }} context - View context
  * @returns {ResponseObject} Hapi view response
  */
@@ -422,8 +421,7 @@ export const renderCheckView = (
     summaryLogId,
     uploadPath,
     wasteBalance,
-    year,
-    uploadsClosedMessage
+    year
   }
 ) => {
   if (loadsByReportingPeriod === undefined) {
@@ -453,7 +451,6 @@ export const renderCheckView = (
     registrationPath,
     summaryLogId,
     uploadPath,
-    uploadsClosedMessage,
     isAccredited,
     maxRowsPerBucket: MAX_ROWS_PER_BUCKET,
     periodSections: { open, closed },

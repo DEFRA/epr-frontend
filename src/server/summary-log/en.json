@@ -289,6 +289,7 @@
   "uploadConflictReason1": "someone else from your organisation has just uploaded a different summary log",
   "uploadConflictReason2": "you confirmed the upload of this summary log a long time after you chose the file to upload",
   "uploadConflictReasonsIntro": "This may have happened because:",
+  "uploadWindowClosedHeading": "You can no longer upload a {{year}} summary log",
   "validationFailuresDescription1Capped": "We found {{total}} errors in your summary log, but can only display {{cap}} of them at the moment.",
   "validationFailuresDescription1_one": "We found {{count}} error in your summary log.",
   "validationFailuresDescription1_other": "We found {{count}} errors in your summary log.",

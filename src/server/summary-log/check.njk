@@ -155,10 +155,6 @@
 {% block content %}
 <div class="govuk-grid-row">
   <div class="govuk-grid-column-full">
-    {% if uploadsClosedMessage %}
-      {{ govukNotificationBanner({ text: uploadsClosedMessage }) }}
-    {% endif %}
-
     <h1 class="govuk-heading-xl">
       <span class="govuk-caption-xl">{{ localise('summary-log:check.pageCaption') }}</span>
       {{ heading }}
@@ -233,7 +229,6 @@
     {% endif %}
 
     {% if hasWriteScope %}
-    {% if not uploadsClosedMessage %}
     <form class="govuk-!-margin-top-6" method="POST" action="{{ registrationPath }}/summary-logs/{{ summaryLogId }}/submit">
       <input type="hidden" name="crumb" value="{{ crumb }}" />
       <div class="govuk-button-group">
@@ -248,7 +243,6 @@
         }) }}
       </div>
     </form>
-    {% endif %}
     {% endif %}
   </div>
 </div>

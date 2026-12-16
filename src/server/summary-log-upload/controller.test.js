@@ -9,7 +9,7 @@ import {
 } from '#server/common/test-helpers/auth-helper.js'
 import { IDENTITIES } from '#server/common/test-helpers/identity-helper.js'
 import { answersIncompleteLoadsCheck } from '#server/common/test-helpers/incomplete-loads-check.js'
-import { answersSummaryLogUploadWindow } from '#server/common/test-helpers/summary-log-upload-window.js'
+import { uploadsClosedRefusal } from '#server/common/test-helpers/summary-log-upload-window.js'
 import { fetchRegistration } from '#server/common/helpers/organisations/fetch-registration.js'
 import { initiateSummaryLogUpload } from '#server/common/helpers/upload/initiate-summary-log-upload.js'
 import { JOURNEY } from '#server/common/helpers/metrics/constants.js'
@@ -117,70 +117,43 @@ describe('#summaryLogUploadController', () => {
     vi.clearAllMocks()
     holdsRegistration()
     answersIncompleteLoadsCheck(msw)
-    answersSummaryLogUploadWindow(msw)
   })
 
   describe('once the upload window has closed', () => {
     it.for(kinds)(
-      'answers not found for a $kind upload, creating no summary log',
-      async ({ homepage }, { server, msw }) => {
-        answersSummaryLogUploadWindow(msw, { status: 'closed' })
+      'shows the closed page for a $kind upload, linking home',
+      async ({ homepage }, { server }) => {
+        vi.mocked(initiateSummaryLogUpload).mockRejectedValueOnce(
+          uploadsClosedRefusal()
+        )
 
-        const { statusCode } = await server.inject({
+        const { statusCode, result } = await server.inject({
           method: 'GET',
           url: `${homepage}/summary-logs/upload`,
           auth: mockAuth
         })
 
-        expect(statusCode).toBe(statusCodes.notFound)
-        expect(initiateSummaryLogUpload).not.toHaveBeenCalled()
+        expect(statusCode).toBe(statusCodes.ok)
+
+        const main = getByRole(new JSDOM(result).window.document.body, 'main')
+
+        expect(
+          getByRole(main, 'heading', { level: 1 }).textContent.trim()
+        ).toBe('You can no longer upload a 2027 summary log')
+        expect(
+          getByText(
+            main,
+            'The 2027 upload window has closed. You can no longer record packaging waste or adjust data for 2027.'
+          )
+        ).toBeDefined()
+        expect(
+          getByRole(main, 'link', { name: 'Return to home' }).getAttribute(
+            'href'
+          )
+        ).toBe(homepage)
       }
     )
-
-    it('answers not found where the backend has no window for the year', async ({
-      server,
-      msw
-    }) => {
-      answersSummaryLogUploadWindow(msw, { found: false })
-
-      const { statusCode } = await server.inject({
-        method: 'GET',
-        url,
-        auth: mockAuth
-      })
-
-      expect(statusCode).toBe(statusCodes.notFound)
-      expect(initiateSummaryLogUpload).not.toHaveBeenCalled()
-    })
   })
-
-  it.for([
-    {
-      kind: 'registered-only',
-      homepage: registeredOnlyHomepage,
-      window: `${registrationPath}/summary-log-upload-windows/2027`
-    },
-    {
-      kind: 'accredited',
-      homepage: accreditedHomepage,
-      window: `${registrationPath}/accreditations/2027/summary-log-upload-window`
-    }
-  ])(
-    'reads the window beside the $kind upload address',
-    async ({ homepage, window }, { server, msw }) => {
-      const requests = answersSummaryLogUploadWindow(msw)
-
-      await server.inject({
-        method: 'GET',
-        url: `${homepage}/summary-logs/upload`,
-        auth: mockAuth
-      })
-
-      expect(
-        requests.map((request) => new URL(request).pathname)
-      ).toStrictEqual([window])
-    }
-  )
 
   it('should provide expected response', async ({ server }) => {
     const { statusCode } = await server.inject({

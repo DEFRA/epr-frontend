@@ -3,23 +3,19 @@ import { http, HttpResponse } from 'msw'
 import { describe, expect } from 'vitest'
 
 import { statusCodes } from '#server/common/constants/status-codes.js'
-import { errorCodes } from '#server/common/enums/error-codes.js'
 import { MEDIA_TYPES } from '#server/common/helpers/backend-client.js'
 import { toBackendToken } from '#server/common/helpers/backend-token.js'
 import { test } from '#vite/fixtures/server.js'
 
 import {
-  assertActivityWindowOpen,
   findActivityWindow,
-  isBackendRefusalWithCode,
-  openWhileActivityWindowOpen
+  isBackendRefusalWithCode
 } from './activity-window.js'
 
 const path = '/organisations/500001/registrations/R26ER5001180114PL/things/2026'
 const windowUrl = `${config.get('eprBackendUrl')}${path}`
 const address = { path, type: 'thingWindows' }
 const backendToken = toBackendToken('mock-token')
-const event = { action: 'start_thing', reason: 'year=2026' }
 
 /**
  * @param {Record<string, unknown>} attributes
@@ -122,63 +118,6 @@ describe(findActivityWindow, () => {
     ).rejects.toMatchObject({
       output: { statusCode: statusCodes.badGateway }
     })
-  })
-})
-
-describe(assertActivityWindowOpen, () => {
-  test('lets an open window through', async ({ msw }) => {
-    msw.use(http.get(windowUrl, () => windowDocument(open)))
-
-    await expect(
-      assertActivityWindowOpen({ address, event }, backendToken)
-    ).resolves.toBeUndefined()
-  })
-
-  test('answers 404 naming the window closed once it has closed', async ({
-    msw
-  }) => {
-    msw.use(http.get(windowUrl, () => windowDocument(closed)))
-
-    await expect(
-      assertActivityWindowOpen({ address, event }, backendToken)
-    ).rejects.toMatchObject({
-      output: { statusCode: statusCodes.notFound },
-      code: errorCodes.activityWindowClosed,
-      event
-    })
-  })
-
-  test('answers 404 naming the window not found where the backend has none', async ({
-    msw
-  }) => {
-    msw.use(
-      http.get(
-        windowUrl,
-        () => new HttpResponse(null, { status: statusCodes.notFound })
-      )
-    )
-
-    await expect(
-      assertActivityWindowOpen({ address, event }, backendToken)
-    ).rejects.toMatchObject({
-      output: { statusCode: statusCodes.notFound },
-      code: errorCodes.activityWindowNotFound
-    })
-  })
-})
-
-describe(openWhileActivityWindowOpen, () => {
-  test("keeps the route's own options and gates after its own steps", () => {
-    const ownStep = { method: () => 'own', assign: 'own' }
-
-    const gated = openWhileActivityWindowOpen(
-      { options: { pre: [ownStep], tags: ['thing'] } },
-      () => ({ address, event })
-    )
-
-    expect(gated.options.tags).toStrictEqual(['thing'])
-    expect(gated.options.pre).toHaveLength(2)
-    expect(gated.options.pre[0]).toBe(ownStep)
   })
 })
 

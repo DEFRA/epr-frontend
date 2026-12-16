@@ -23,10 +23,10 @@ import {
   buildRegistrationWithAccreditation
 } from '#server/common/test-helpers/organisation-view-fixtures.js'
 import { IDENTITIES } from '#server/common/test-helpers/identity-helper.js'
-import { answersSummaryLogUploadWindow } from '#server/common/test-helpers/summary-log-upload-window.js'
+import { uploadsClosedRefusal } from '#server/common/test-helpers/summary-log-upload-window.js'
 import { extractCookieValues } from '#server/common/test-helpers/cookie-helper.js'
 import { getCsrfToken } from '#server/common/test-helpers/csrf-helper.js'
-import { beforeEach, it } from '#vite/fixtures/server.js'
+import { it } from '#vite/fixtures/server.js'
 import Boom from '@hapi/boom'
 import {
   getAllByRole,
@@ -40,7 +40,7 @@ import {
   queryByText
 } from '@testing-library/dom'
 import { JSDOM } from 'jsdom'
-import { afterEach, describe, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, vi } from 'vitest'
 
 import { CADENCE } from '#server/reports/constants.js'
 import { summaryLogStatuses } from '../common/constants/statuses.js'
@@ -174,8 +174,7 @@ describe('#summaryLogUploadProgressController', () => {
   const summaryLogBaseUrl = `${baseUrl}/${summaryLogId}`
   const url = summaryLogBaseUrl
 
-  beforeEach(({ msw }) => {
-    answersSummaryLogUploadWindow(msw)
+  beforeEach(() => {
     mockFetchSummaryLogStatus.mockReset().mockResolvedValue({
       status: 'preprocessing'
     })
@@ -3807,8 +3806,7 @@ describe('summary log check view', () => {
     })
   }
 
-  beforeEach(({ msw }) => {
-    answersSummaryLogUploadWindow(msw)
+  beforeEach(() => {
     mockFetchSummaryLogStatus.mockReset().mockResolvedValue({
       status: 'preprocessing'
     })
@@ -6185,65 +6183,15 @@ describe('once the upload window has closed', () => {
     '/organisations/500118/registrations/R26ER5001180041PL'
   const url = `${registrationPath}/summary-logs/789`
 
-  const emptyPeriod = () => ({
-    added: {
-      balanceAffecting: { count: 0, tonnageDelta: 0, rows: [] },
-      nonBalanceAffecting: { count: 0, rows: [] }
-    },
-    adjusted: {
-      balanceAffecting: { count: 0, tonnageDelta: 0, rows: [] },
-      nonBalanceAffecting: { count: 0, rows: [] }
-    }
-  })
-
-  /** @type {SummaryLogStatusResponse} */
-  const validated = {
-    status: summaryLogStatuses.validated,
-    year: toYear(2026),
-    ledgerAccreditation: accreditedLedger,
-    processingType: 'EXPORTER',
-    loadsByReportingPeriod: {
-      openPeriodLoads: emptyPeriod(),
-      closedPeriodLoads: emptyPeriod()
-    }
-  }
-
   beforeEach(() => {
-    mockInitiateSummaryLogUpload.mockReset().mockResolvedValue({
-      uploadUrl: mockUploadUrl,
-      uploadId: 'new-upload-id-123'
-    })
-    mockFetchRegistrationWithAccreditation
+    mockInitiateSummaryLogUpload
       .mockReset()
-      .mockResolvedValue(accredited2026)
-    mockFetchOrganisationWasteBalances.mockReset().mockResolvedValue({})
-  })
-
-  const UPLOADS_CLOSED =
-    'The 2026 upload window has closed. You can no longer record packaging waste or adjust data for 2026.'
-
-  it("shows a validated summary log read-only, saying its year's uploads have closed", async ({
-    server,
-    msw
-  }) => {
-    answersSummaryLogUploadWindow(msw, { status: 'closed' })
-    mockFetchSummaryLogStatus.mockReset().mockResolvedValue(validated)
-
-    const { statusCode, result } = await server.inject({
-      method: 'GET',
-      url,
-      auth: mockAuth
-    })
-
-    expect(statusCode).toBe(statusCodes.ok)
-    expect(result).toContain(UPLOADS_CLOSED)
-    expect(result).not.toContain(`action="${url}/submit"`)
+      .mockRejectedValue(uploadsClosedRefusal())
   })
 
   it.for(['invalid', 'rejected', 'validation_failed', 'submission_failed'])(
-    'shows a summary log in status %s read-only, saying why and creating no new upload',
-    async (status, { server, msw }) => {
-      answersSummaryLogUploadWindow(msw, { status: 'closed' })
+    'shows the closed page for a summary log in status %s once its re-upload is refused',
+    async (status, { server }) => {
       mockFetchSummaryLogStatus
         .mockReset()
         .mockResolvedValue(failedStatus({ status }))
@@ -6255,63 +6203,32 @@ describe('once the upload window has closed', () => {
       })
 
       expect(statusCode).toBe(statusCodes.ok)
-      expect(result).toContain(UPLOADS_CLOSED)
-      expect(result).not.toContain(mockUploadUrl)
-      expect(mockInitiateSummaryLogUpload).not.toHaveBeenCalled()
+
+      const main = getByRole(new JSDOM(result).window.document.body, 'main')
+
+      expect(getByRole(main, 'heading', { level: 1 }).textContent.trim()).toBe(
+        'You can no longer upload a 2026 summary log'
+      )
+      expect(
+        getByText(
+          main,
+          'The 2026 upload window has closed. You can no longer record packaging waste or adjust data for 2026.'
+        )
+      ).toBeDefined()
+      expect(
+        getByRole(main, 'link', { name: 'Return to home' }).getAttribute('href')
+      ).toBe(`${registrationPath}/2026`)
     }
   )
 
-  it.for([
-    {
-      scenario: 'a validated summary log',
-      summaryLog: validated,
-      form: `action="${url}/submit"`
-    },
-    {
-      scenario: 'a failed summary log',
-      summaryLog: failedStatus({ status: 'invalid' }),
-      form: mockUploadUrl
-    }
-  ])(
-    "offers $scenario's form, with no closed message, while the year's uploads are open",
-    async ({ summaryLog, form }, { server, msw }) => {
-      answersSummaryLogUploadWindow(msw)
-      mockFetchSummaryLogStatus.mockReset().mockResolvedValue(summaryLog)
-
-      const { statusCode, result } = await server.inject({
-        method: 'GET',
-        url,
-        auth: mockAuth
-      })
-
-      expect(statusCode).toBe(statusCodes.ok)
-      expect(result).not.toContain(UPLOADS_CLOSED)
-      expect(result).toContain(form)
-    }
-  )
-
-  it('reads the window beside the upload address the summary log was made at', async ({
-    server,
-    msw
+  it('shows the failures to a session that cannot write, starting no re-upload', async ({
+    server
   }) => {
-    const requests = answersSummaryLogUploadWindow(msw, { status: 'closed' })
-    mockFetchSummaryLogStatus.mockReset().mockResolvedValue(validated)
+    mockFetchSummaryLogStatus
+      .mockReset()
+      .mockResolvedValue(failedStatus({ status: 'invalid' }))
 
-    await server.inject({ method: 'GET', url, auth: mockAuth })
-
-    expect(requests.map((request) => new URL(request).pathname)).toStrictEqual([
-      `${registrationPath}/accreditations/2026/summary-log-upload-window`
-    ])
-  })
-
-  it('shows a validated summary log to a session that cannot write, reading no window', async ({
-    server,
-    msw
-  }) => {
-    const requests = answersSummaryLogUploadWindow(msw, { status: 'closed' })
-    mockFetchSummaryLogStatus.mockReset().mockResolvedValue(validated)
-
-    const { statusCode } = await server.inject({
+    const { statusCode, result } = await server.inject({
       method: 'GET',
       url,
       auth: buildMockAuth({
@@ -6322,31 +6239,13 @@ describe('once the upload window has closed', () => {
     })
 
     expect(statusCode).toBe(statusCodes.ok)
-    expect(requests).toStrictEqual([])
+    expect(
+      getByRole(
+        getByRole(new JSDOM(result).window.document.body, 'main'),
+        'heading',
+        { level: 1 }
+      ).textContent.trim()
+    ).toBe('Your summary log cannot be uploaded')
+    expect(mockInitiateSummaryLogUpload).not.toHaveBeenCalled()
   })
-
-  it.for([
-    summaryLogStatuses.preprocessing,
-    summaryLogStatuses.validating,
-    summaryLogStatuses.submitting,
-    summaryLogStatuses.submitted,
-    summaryLogStatuses.superseded
-  ])(
-    'shows a summary log in status %s without reading the window',
-    async (status, { server, msw }) => {
-      const requests = answersSummaryLogUploadWindow(msw, { status: 'closed' })
-      mockFetchSummaryLogStatus
-        .mockReset()
-        .mockResolvedValue({ ...validated, status })
-
-      const { statusCode } = await server.inject({
-        method: 'GET',
-        url,
-        auth: mockAuth
-      })
-
-      expect(statusCode).toBe(statusCodes.ok)
-      expect(requests).toStrictEqual([])
-    }
-  )
 })
