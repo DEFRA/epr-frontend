@@ -8,6 +8,14 @@ export const SUMMARY_LOG_UPLOADS_CLOSED = 'summary-log-uploads-closed'
  * @typedef {{ keys: RegistrationKeys, year: Year, kind: LedgerKind }} SummaryLogUploadWindowKey
  */
 
+/** @type {Record<LedgerKind, (keys: RegistrationKeys, year: Year) => string>} */
+const UPLOAD_WINDOW_PATH = {
+  [LEDGER_KINDS.ACCREDITED]: (keys, year) =>
+    `${registrationPath(keys)}/accreditations/${year}/summary-log-upload-window`,
+  [LEDGER_KINDS.REGISTERED_ONLY]: (keys, year) =>
+    `${registrationPath(keys)}/summary-log-upload-windows/${year}`
+}
+
 /**
  * The backend serves each window beside its upload address, registered-only or
  * accredited.
@@ -16,10 +24,7 @@ export const SUMMARY_LOG_UPLOADS_CLOSED = 'summary-log-uploads-closed'
  */
 export const summaryLogUploadWindowAddress = ({ keys, year, kind }) => ({
   type: 'summaryLogUploadWindows',
-  path:
-    kind === LEDGER_KINDS.ACCREDITED
-      ? `${registrationPath(keys)}/accreditations/${year}/summary-log-upload-window`
-      : `${registrationPath(keys)}/summary-log-upload-windows/${year}`
+  path: UPLOAD_WINDOW_PATH[kind](keys, year)
 })
 
 /**

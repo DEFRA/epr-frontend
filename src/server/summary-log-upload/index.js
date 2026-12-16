@@ -15,23 +15,19 @@ const registrationPath =
 /**
  * The upload page for a year, answering not found once its window has closed:
  * opening it creates a summary log.
- * @param {{ accredited: boolean }} options
+ * @param {LedgerKind} kind
  */
-const uploadPageWhileActivityWindowOpen = ({ accredited }) =>
+const uploadPageWhileActivityWindowOpen = (kind) =>
   openWhileActivityWindowOpen(
-    summaryLogUploadController({ accredited }),
+    summaryLogUploadController({
+      accredited: kind === LEDGER_KINDS.ACCREDITED
+    }),
     (request) => {
       const { year, ...keys } = /** @type {RegistrationYearKeys} */ (
         request.params
       )
       return summaryLogUploadWindowGate(
-        {
-          keys,
-          year,
-          kind: accredited
-            ? LEDGER_KINDS.ACCREDITED
-            : LEDGER_KINDS.REGISTERED_ONLY
-        },
+        { keys, year, kind },
         'start_summary_log_upload'
       )
     }
@@ -48,12 +44,12 @@ export const summaryLogUpload = {
           path: summaryLogUploadPathUnder(registrationPath)
         },
         {
-          ...uploadPageWhileActivityWindowOpen({ accredited: false }),
+          ...uploadPageWhileActivityWindowOpen(LEDGER_KINDS.REGISTERED_ONLY),
           method: 'GET',
           path: summaryLogUploadPathUnder(`${registrationPath}/{year}`)
         },
         {
-          ...uploadPageWhileActivityWindowOpen({ accredited: true }),
+          ...uploadPageWhileActivityWindowOpen(LEDGER_KINDS.ACCREDITED),
           method: 'GET',
           path: summaryLogUploadPathUnder(
             `${registrationPath}/accreditations/{year}`
@@ -74,5 +70,6 @@ export const summaryLogUpload = {
 
 /**
  * @import { ServerRegisterPluginObject } from '@hapi/hapi'
+ * @import { LedgerKind } from '#domain/ledger-kinds.js'
  * @import { RegistrationYearKeys } from '#server/reports/helpers/report-paths.js'
  */

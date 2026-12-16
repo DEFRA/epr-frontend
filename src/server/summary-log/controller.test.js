@@ -6219,7 +6219,10 @@ describe('once the upload window has closed', () => {
     mockFetchOrganisationWasteBalances.mockReset().mockResolvedValue({})
   })
 
-  it('answers not found for a validated summary log, so it cannot be submitted', async ({
+  const UPLOADS_CLOSED =
+    'The 2026 upload window has closed. You can no longer record packaging waste or adjust data for 2026.'
+
+  it("shows a validated summary log read-only, saying its year's uploads have closed", async ({
     server,
     msw
   }) => {
@@ -6232,26 +6235,58 @@ describe('once the upload window has closed', () => {
       auth: mockAuth
     })
 
-    expect(statusCode).toBe(statusCodes.notFound)
-    expect(result).not.toContain('Confirm and submit')
+    expect(statusCode).toBe(statusCodes.ok)
+    expect(result).toContain(UPLOADS_CLOSED)
+    expect(result).not.toContain(`action="${url}/submit"`)
   })
 
   it.for(['invalid', 'rejected', 'validation_failed', 'submission_failed'])(
-    'answers not found for a summary log in status %s, creating no new upload',
+    'shows a summary log in status %s read-only, saying why and creating no new upload',
     async (status, { server, msw }) => {
       answersSummaryLogUploadWindow(msw, { status: 'closed' })
       mockFetchSummaryLogStatus
         .mockReset()
         .mockResolvedValue(failedStatus({ status }))
 
-      const { statusCode } = await server.inject({
+      const { statusCode, result } = await server.inject({
         method: 'GET',
         url,
         auth: mockAuth
       })
 
-      expect(statusCode).toBe(statusCodes.notFound)
+      expect(statusCode).toBe(statusCodes.ok)
+      expect(result).toContain(UPLOADS_CLOSED)
+      expect(result).not.toContain(mockUploadUrl)
       expect(mockInitiateSummaryLogUpload).not.toHaveBeenCalled()
+    }
+  )
+
+  it.for([
+    {
+      scenario: 'a validated summary log',
+      summaryLog: validated,
+      form: `action="${url}/submit"`
+    },
+    {
+      scenario: 'a failed summary log',
+      summaryLog: failedStatus({ status: 'invalid' }),
+      form: mockUploadUrl
+    }
+  ])(
+    "offers $scenario's form, with no closed message, while the year's uploads are open",
+    async ({ summaryLog, form }, { server, msw }) => {
+      answersSummaryLogUploadWindow(msw)
+      mockFetchSummaryLogStatus.mockReset().mockResolvedValue(summaryLog)
+
+      const { statusCode, result } = await server.inject({
+        method: 'GET',
+        url,
+        auth: mockAuth
+      })
+
+      expect(statusCode).toBe(statusCodes.ok)
+      expect(result).not.toContain(UPLOADS_CLOSED)
+      expect(result).toContain(form)
     }
   )
 

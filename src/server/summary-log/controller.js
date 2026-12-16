@@ -3,7 +3,10 @@ import { isRegisteredOnlyProcessingType } from '#domain/summary-logs/meta-fields
 import { hasWriteScope } from '#server/auth/scopes.js'
 import { sessionNames } from '#server/common/constants/session-names.js'
 import { summaryLogStatuses } from '#server/common/constants/statuses.js'
-import { assertActivityWindowOpen } from '#server/common/helpers/activity-window.js'
+import {
+  findActivityWindow,
+  isActivityWindowOpen
+} from '#server/common/helpers/activity-window.js'
 import { fetchRegistrationWithAccreditation } from '#server/common/helpers/organisations/fetch-registration-with-accreditation.js'
 import { materialsHomepagePath } from '#server/common/helpers/organisations/registration-in-view.js'
 import { fetchSummaryLogStatus } from '#server/common/helpers/upload/fetch-summary-log-status.js'
@@ -14,7 +17,7 @@ import {
   registrationPath as toRegistrationPath,
   summaryLogUploadPathUnder
 } from '#server/reports/helpers/report-paths.js'
-import { summaryLogUploadWindowGate } from '#server/summary-log-upload/upload-window.js'
+import { summaryLogUploadWindowAddress } from '#server/summary-log-upload/upload-window.js'
 import { requiresResubmission } from './closed-period-changes.js'
 import { renderCheckView } from './check-controller.js'
 import { buildValidationFailuresViewModel } from './validation-failures-view-model.js'
@@ -63,7 +66,8 @@ import { buildValidationFailuresViewModel } from './validation-failures-view-mod
  *   uploadUrl?: string,
  *   cancelUrl: string,
  *   wasteBalance?: number,
- *   year?: Year
+ *   year?: Year,
+ *   uploadsClosedMessage?: string
  * }} RenderContext
  */
 
@@ -95,7 +99,7 @@ const REUPLOAD_STATES = new Set([
 
 /**
  * The statuses whose page offers a session that can write a Submit or a
- * re-upload, so they are not found for it once the year's uploads have closed.
+ * re-upload, so they show read-only once the year's uploads have closed.
  */
 const STATUSES_OFFERING_SUBMIT_OR_REUPLOAD = new Set([
   summaryLogStatuses.validated,
@@ -294,7 +298,14 @@ const renderSupersededView = (
 const renderValidationFailuresView = (
   h,
   localise,
-  { validation, uploadUrl, cancelUrl, year, ledgerAccreditation }
+  {
+    validation,
+    uploadUrl,
+    cancelUrl,
+    year,
+    ledgerAccreditation,
+    uploadsClosedMessage
+  }
 ) => {
   const { errorRecords, issues, description1, description2 } =
     buildValidationFailuresViewModel(localise, validation, {
@@ -313,7 +324,8 @@ const renderValidationFailuresView = (
     buttonText: localise('summary-log:reuploadButtonText'),
     cancelUrl,
     cancelButtonText: localise('summary-log:cancelButtonText'),
-    uploadUrl
+    uploadUrl,
+    uploadsClosedMessage
   })
 }
 
@@ -434,16 +446,21 @@ const renderPassedValidationView = async (
  * @param {RegistrationKeys} keys
  * @param {{ year: Year, kind: LedgerKind }} homepage - The summary log's year and ledger
  * @param {string} redirectUrl - URL to redirect to after upload (with {summaryLogId} placeholder)
- * @param {UserSession} session
+ * @param {{ session: UserSession, canUpload: boolean }} uploader
  * @returns {Promise<{cancelUrl: string, uploadUrl?: string}>}
  */
-const getReuploadLinks = async (keys, homepage, redirectUrl, session) => {
+const getReuploadLinks = async (
+  keys,
+  homepage,
+  redirectUrl,
+  { session, canUpload }
+) => {
   const cancelUrl = materialsHomepagePath(keys, homepage)
 
   // Asking for an upload URL creates a summary log, so this GET writes. A
-  // session holding no write scope reads the page without one; the re-upload
-  // form is hidden.
-  if (!hasWriteScope(session)) {
+  // session that cannot upload, for want of write scope or because the year's
+  // uploads have closed, reads the page without one; the re-upload form is hidden.
+  if (!canUpload) {
     return { cancelUrl }
   }
 
@@ -488,6 +505,31 @@ const getWasteBalanceData = async (
   return balance ? { wasteBalance: balance.availableAmount } : {}
 }
 
+/**
+ * Whether a session that can write is looking at a Submit or re-upload page of
+ * a year whose uploads have closed. A session without write scope reads no
+ * window.
+ * @param {UserSession} session
+ * @param {{ keys: RegistrationKeys, status: string, year?: Year, ledgerAccreditation?: LedgerAccreditation }} summaryLog
+ * @returns {Promise<boolean>}
+ */
+const isUploadWindowClosedFor = async (
+  session,
+  { keys, status, year, ledgerAccreditation }
+) =>
+  hasWriteScope(session) &&
+  STATUSES_OFFERING_SUBMIT_OR_REUPLOAD.has(status) &&
+  !isActivityWindowOpen(
+    await findActivityWindow(
+      summaryLogUploadWindowAddress({
+        keys,
+        year: requiredYear(year),
+        kind: requiredLedgerKind(ledgerAccreditation)
+      }),
+      session.backendToken
+    )
+  )
+
 /** @satisfies {Partial<HapiServerRoute<HapiRequest>>} */
 export const summaryLogUploadProgressController = {
   /**
@@ -511,22 +553,12 @@ export const summaryLogUploadProgressController = {
       year
     } = await getStatusData(request, keys, summaryLogId, session.backendToken)
 
-    if (
-      hasWriteScope(session) &&
-      STATUSES_OFFERING_SUBMIT_OR_REUPLOAD.has(status)
-    ) {
-      await assertActivityWindowOpen(
-        summaryLogUploadWindowGate(
-          {
-            keys,
-            year: requiredYear(year),
-            kind: requiredLedgerKind(ledgerAccreditation)
-          },
-          'view_summary_log'
-        ),
-        session.backendToken
-      )
-    }
+    const isUploadWindowClosed = await isUploadWindowClosedFor(session, {
+      keys,
+      status,
+      year,
+      ledgerAccreditation
+    })
 
     const registrationPath = toRegistrationPath(keys)
     const pollUrl = `${registrationPath}/summary-logs/${summaryLogId}`
@@ -540,7 +572,10 @@ export const summaryLogUploadProgressController = {
             kind: requiredLedgerKind(ledgerAccreditation)
           },
           redirectUrl,
-          session
+          {
+            session,
+            canUpload: hasWriteScope(session) && !isUploadWindowClosed
+          }
         )
       : { cancelUrl: registrationPath }
 
@@ -559,7 +594,10 @@ export const summaryLogUploadProgressController = {
       pollUrl,
       uploadUrl,
       cancelUrl,
-      year
+      year,
+      uploadsClosedMessage: isUploadWindowClosed
+        ? localise('registrations:summaryLogUploadsClosed', { year })
+        : undefined
     }
 
     if (PASSED_VALIDATION_STATES.has(status)) {

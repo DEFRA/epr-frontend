@@ -245,21 +245,36 @@ describe('#submitSummaryLogController', () => {
   })
 
   it("answers not found when the backend refuses because the year's uploads have closed", async ({
-    server
+    server,
+    msw
   }) => {
-    const uploadsClosed = Boom.conflict('Summary log uploads have closed')
-    uploadsClosed.output.payload = {
-      ...uploadsClosed.output.payload,
-      errors: [
-        {
-          status: '409',
-          code: 'summary-log-uploads-closed',
-          title: 'Summary log uploads for this year have closed',
-          meta: { reason: 'deadlinePassed', period: { to: '2027-02-27' } }
-        }
-      ]
-    }
-    vi.mocked(submitSummaryLog).mockRejectedValueOnce(uploadsClosed)
+    const { submitSummaryLog: submitToBackend } =
+      /** @type {typeof import('#server/common/helpers/summary-log/submit-summary-log.js')} */ (
+        await vi.importActual(
+          '#server/common/helpers/summary-log/submit-summary-log.js'
+        )
+      )
+    vi.mocked(submitSummaryLog).mockImplementationOnce(submitToBackend)
+    msw.use(
+      http.post(`${config.get('eprBackendUrl')}${url}`, () =>
+        HttpResponse.json(
+          {
+            errors: [
+              {
+                status: '409',
+                code: 'summary-log-uploads-closed',
+                title: 'Summary log uploads for this year have closed',
+                meta: { reason: 'deadlinePassed', period: { to: '2027-02-27' } }
+              }
+            ]
+          },
+          {
+            status: statusCodes.conflict,
+            headers: { 'content-type': 'application/vnd.api+json' }
+          }
+        )
+      )
+    )
 
     const getUrl = `/organisations/${organisationNumber}/registrations/${registrationNumber}/summary-logs/${summaryLogId}`
     const { cookie, crumb } = await getCsrfToken(server, getUrl, {

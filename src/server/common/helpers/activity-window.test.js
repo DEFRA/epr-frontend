@@ -98,6 +98,10 @@ describe(findActivityWindow, () => {
       [
         'a last day that is not a date',
         { ...open, period: { to: '27/02/2027' } }
+      ],
+      [
+        'a last day that is not a real day',
+        { ...open, period: { to: '2027-02-31' } }
       ]
     ])
   )('fails on %s', async ([, attributes], { msw }) => {

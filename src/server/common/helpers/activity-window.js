@@ -9,6 +9,7 @@ import {
   MEDIA_TYPES,
   strictly
 } from '#server/common/helpers/backend-client.js'
+import { isCalendarDate } from '#server/common/helpers/calendar-date.js'
 import { notFound } from '#server/common/helpers/logging/cdp-boom.js'
 
 /**
@@ -35,7 +36,9 @@ import { notFound } from '#server/common/helpers/logging/cdp-boom.js'
  * @typedef {{ address: ActivityWindowAddress, event: CdpBoomEvent }} ActivityWindowGate
  */
 
-const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/
+const calendarDate = Joi.string().custom((value, helpers) =>
+  isCalendarDate(value) ? value : helpers.error('any.invalid')
+)
 
 /**
  * @param {string} type
@@ -55,7 +58,7 @@ const windowDocumentSchema = (type) =>
           otherwise: Joi.forbidden()
         }),
         period: Joi.object({
-          to: Joi.string().pattern(CALENDAR_DATE).required()
+          to: calendarDate.required()
         }).required()
       }).required()
     }).required()
