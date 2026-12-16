@@ -1,3 +1,4 @@
+import Boom from '@hapi/boom'
 import Joi from 'joi'
 
 import { statusCodes } from '#server/common/constants/status-codes.js'
@@ -55,16 +56,10 @@ const windowDocumentSchema = (type) =>
         }),
         period: Joi.object({
           to: Joi.string().pattern(CALENDAR_DATE).required()
-        })
-          .unknown()
-          .required()
-      })
-        .unknown()
-        .required()
-    })
-      .unknown()
-      .required()
-  }).unknown()
+        }).required()
+      }).required()
+    }).required()
+  }).prefs({ allowUnknown: true })
 
 /**
  * The window at a backend address, or null where the backend has none: the
@@ -82,11 +77,11 @@ export const findActivityWindow = async ({ path, type }, backendToken) => {
 
     return data.attributes
   } catch (error) {
-    if (error.output?.statusCode === statusCodes.notFound) {
-      return null
+    if (!Boom.isBoom(error, statusCodes.notFound)) {
+      throw error
     }
 
-    throw error
+    return null
   }
 }
 
