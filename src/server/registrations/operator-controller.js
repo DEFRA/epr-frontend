@@ -2,6 +2,10 @@ import { config } from '#config/config.js'
 import { LEDGER_KINDS } from '#domain/ledger-kinds.js'
 import { hasWriteScope } from '#server/auth/scopes.js'
 import { errorCodes } from '#server/common/enums/error-codes.js'
+import {
+  findActivityWindow,
+  isActivityWindowOpen
+} from '#server/common/helpers/activity-window.js'
 import { notFound } from '#server/common/helpers/logging/cdp-boom.js'
 import { getMaterialDisplayName } from '#server/common/helpers/materials/get-display-material.js'
 import { findRecordIds } from '#server/common/helpers/natural-keys/find-record-ids.js'
@@ -22,9 +26,10 @@ import {
 import { fetchAccreditationBalance } from '#server/common/helpers/waste-balance/fetch-accreditation-balance.js'
 import { getStatusClass } from '#server/organisations/helpers/status-helpers.js'
 import { homePath } from '#server/organisations/home-page.js'
+import { summaryLogUploadWindowAddress } from '#server/summary-log-upload/upload-window.js'
+import { followingYear } from '#server/common/helpers/year.js'
 import {
   accreditationPath,
-  registeredOnlyPath,
   reportsListPath,
   summaryLogUploadPathUnder
 } from '#server/reports/helpers/report-paths.js'
@@ -41,6 +46,9 @@ import capitalize from 'lodash-es/capitalize.js'
  * @import { DecemberBalanceBreakdown } from '#server/common/helpers/waste-balance/december-balance.js'
  * @import { WasteBalance } from '#server/common/helpers/waste-balance/types.js'
  * @import { AccreditationKeys, RegistrationKeys } from '#server/reports/helpers/report-paths.js'
+ * @import { ActivityWindow } from '#server/common/helpers/activity-window.js'
+ * @import { MaterialsHomepage } from '#server/common/helpers/organisations/registration-in-view.js'
+ * @import { SummaryLogUploadWindowKey } from '#server/summary-log-upload/upload-window.js'
  */
 
 const VIEW = 'registrations/index'
@@ -76,13 +84,23 @@ const VIEW = 'registrations/index'
  *   registration: TaggedReference;
  *   reports: { link: Link };
  *   siteName: string | null;
- *   uploadSummaryLogUrl: string;
+ *   summaryLog: SummaryLogCard;
  *   wasteBalance: {
  *     availableAmount: number | null;
  *     noteTypePlural: 'PRNs' | 'PERNs';
  *     breakdown: DecemberBalanceBreakdown | null;
  *   };
  * }} RegistrationViewModel
+ */
+
+/**
+ * The summary log card: the upload while the year's window is open, why not
+ * once it has closed, or none where no upload is possible.
+ * @typedef {(
+ *   { open: true; uploadUrl: string }
+ *   | { open: false; uploadsClosedMessage: string; changesInFollowingYearMessage: string | null }
+ *   | null
+ * )} SummaryLogCard
  */
 
 /**
@@ -217,13 +235,96 @@ const toRegAccredOffer = ({ request, keys, registration, reapply }) => {
 }
 
 /**
+ * The summary log upload window, or null where it cannot be read: one card
+ * missing is better than the whole page failing.
+ * @param {HapiRequest} request
+ * @param {SummaryLogUploadWindowKey} key
+ * @returns {Promise<ActivityWindow | null>}
+ */
+const readSummaryLogUploadWindow = async (request, key) => {
+  try {
+    return await findActivityWindow(
+      summaryLogUploadWindowAddress(key),
+      request.auth.credentials.backendToken
+    )
+  } catch (error) {
+    request.logger.warn({
+      message: 'Failed to read the summary log upload window',
+      err: error,
+      event: {
+        action: 'read_summary_log_upload_window',
+        reason: `year=${key.year} kind=${key.kind}`
+      }
+    })
+    return null
+  }
+}
+
+/**
+ * A session holding no write scope cannot upload, so it is offered no card.
+ * Once the year has closed, the card points to next year's summary log where
+ * the registration can upload one.
+ * @param {{
+ *   request: HapiRequest,
+ *   keys: RegistrationKeys,
+ *   registration: RegistrationView,
+ *   year: Year,
+ *   homepage: MaterialsHomepage | null
+ * }} params
+ * @returns {Promise<SummaryLogCard>}
+ */
+const toSummaryLogCard = async ({
+  request,
+  keys,
+  registration,
+  year,
+  homepage
+}) => {
+  if (!hasWriteScope(request.auth.credentials) || homepage === null) {
+    return null
+  }
+
+  const window = await readSummaryLogUploadWindow(request, {
+    keys,
+    year,
+    kind: homepage.kind
+  })
+
+  if (window === null) {
+    return null
+  }
+
+  if (isActivityWindowOpen(window)) {
+    return {
+      open: true,
+      uploadUrl: request.localiseUrl(summaryLogUploadPathUnder(homepage.path))
+    }
+  }
+
+  const nextYear = followingYear(year)
+
+  return {
+    open: false,
+    uploadsClosedMessage: request.t('registrations:summaryLogUploadsClosed', {
+      year
+    }),
+    changesInFollowingYearMessage:
+      materialsHomepage(keys, registration, nextYear) === null
+        ? null
+        : request.t('registrations:summaryLogChangesInFollowingYear', {
+            nextYear
+          })
+  }
+}
+
+/**
  * The page's registration content, the same with or without an accreditation.
  * @param {{
  *   request: HapiRequest,
  *   keys: RegistrationKeys,
  *   registration: RegistrationView,
  *   year: Year,
- *   homepagePath: string
+ *   summaryLog: SummaryLogCard
  * }} params
  * @returns {Omit<RegistrationViewModel, 'accreditation' | 'prns' | 'regAccredOffer'>}
  */
@@ -232,7 +333,7 @@ const buildRegistrationViewModel = ({
   keys,
   registration,
   year,
-  homepagePath
+  summaryLog
 }) => {
   const { t: localise, localiseUrl } = request
   const { isExporter, noteTypePlural } = getNoteTypeDisplayNames(registration)
@@ -266,7 +367,7 @@ const buildRegistrationViewModel = ({
       }
     },
     siteName,
-    uploadSummaryLogUrl: localiseUrl(summaryLogUploadPathUnder(homepagePath)),
+    summaryLog,
     wasteBalance: { availableAmount: null, noteTypePlural, breakdown: null }
   }
 }
@@ -281,7 +382,8 @@ const buildRegistrationViewModel = ({
  *   accreditation: Accreditation,
  *   wasteBalance: WasteBalance | null,
  *   showsDecember: boolean,
- *   regAccredOffer: RegAccredOffer | null
+ *   regAccredOffer: RegAccredOffer | null,
+ *   summaryLog: SummaryLogCard
  * }} params
  * @returns {RegistrationViewModel}
  */
@@ -293,7 +395,8 @@ const buildViewModel = ({
   accreditation,
   wasteBalance,
   showsDecember,
-  regAccredOffer
+  regAccredOffer,
+  summaryLog
 }) => {
   const { noteType, noteTypePlural } = getNoteTypeDisplayNames(registration)
   const path = accreditationPath(keys)
@@ -304,9 +407,7 @@ const buildViewModel = ({
       keys,
       registration,
       year,
-      homepagePath: isAccreditationActive(accreditation)
-        ? path
-        : registeredOnlyPath({ ...keys, year })
+      summaryLog
     }),
     accreditation: toAccreditationTag(accreditation),
     prns: toPrns(
@@ -330,7 +431,8 @@ const buildViewModel = ({
  *   keys: RegistrationKeys,
  *   registration: RegistrationView,
  *   year: Year,
- *   regAccredOffer: RegAccredOffer | null
+ *   regAccredOffer: RegAccredOffer | null,
+ *   summaryLog: SummaryLogCard
  * }} params
  * @returns {RegistrationViewModel}
  */
@@ -339,14 +441,15 @@ const buildRegisteredOnlyViewModel = ({
   keys,
   registration,
   year,
-  regAccredOffer
+  regAccredOffer,
+  summaryLog
 }) => ({
   ...buildRegistrationViewModel({
     request,
     keys,
     registration,
     year,
-    homepagePath: registeredOnlyPath({ ...keys, year })
+    summaryLog
   }),
   accreditation: { exists: false },
   prns: null,
@@ -419,6 +522,13 @@ export const registeredOnlyYearController = {
         keys,
         registration,
         year,
+        summaryLog: await toSummaryLogCard({
+          request,
+          keys,
+          registration,
+          year,
+          homepage
+        }),
         regAccredOffer: toRegAccredOffer({
           request,
           keys,
@@ -452,7 +562,7 @@ export const controller = {
     ])
     const accreditation = accreditationIn(registration, keys.year)
 
-    const [wasteBalance, showsDecember] = await Promise.all([
+    const [wasteBalance, showsDecember, summaryLog] = await Promise.all([
       fetchAccreditationBalance({
         organisationNumber: number,
         year,
@@ -460,7 +570,18 @@ export const controller = {
         backendToken,
         logger: request.logger
       }),
-      showsDecemberBalance({ keys, backendToken, logger: request.logger })
+      showsDecemberBalance({ keys, backendToken, logger: request.logger }),
+      toSummaryLogCard({
+        request,
+        keys: { organisationNumber: number, registrationNumber },
+        registration,
+        year,
+        homepage: materialsHomepage(
+          { organisationNumber: number, registrationNumber },
+          registration,
+          year
+        )
+      })
     ])
 
     return h.view(
@@ -473,6 +594,7 @@ export const controller = {
         accreditation,
         wasteBalance,
         showsDecember,
+        summaryLog,
         regAccredOffer: toRegAccredOffer({
           request,
           keys,

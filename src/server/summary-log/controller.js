@@ -15,6 +15,11 @@ import {
 } from '#server/reports/helpers/report-paths.js'
 import { requiresResubmission } from './closed-period-changes.js'
 import { renderCheckView } from './check-controller.js'
+import { requiredLedgerKind, requiredYear } from './required-fields.js'
+import {
+  uploadWindowClosedPage,
+  whileUploadWindowOpen
+} from './upload-window-closed.js'
 import { buildValidationFailuresViewModel } from './validation-failures-view-model.js'
 
 /**
@@ -173,37 +178,6 @@ const getStatusData = async (request, keys, summaryLogId, backendToken) => {
 }
 
 /**
- * The submit response carries no year, but every summary log the backend
- * serves does, so a missing year where one is read is a contract violation.
- * @param {Year | undefined} value
- * @returns {Year}
- */
-const requiredYear = (value) => {
-  if (value === undefined) {
-    throw new Error('Expected year for summary log')
-  }
-
-  return value
-}
-
-/** @type {ReadonlySet<unknown>} */
-const ledgerKinds = new Set(Object.values(LEDGER_KINDS))
-
-/**
- * Logs stored before the backend stamped their ledger answer without one, and
- * the status read keeps a value failing its schema; we refuse to guess either.
- * @param {LedgerAccreditation | undefined} value
- * @returns {LedgerKind}
- */
-const requiredLedgerKind = (value) => {
-  if (!ledgerKinds.has(value?.kind)) {
-    throw new Error('Expected a known ledgerAccreditation for summary log')
-  }
-
-  return /** @type {LedgerKind} */ (value?.kind)
-}
-
-/**
  * Renders the submitting page while submission is in progress
  * @param {ResponseToolkit} h - Hapi response toolkit
  * @param {(key: string) => string} localise - i18n localisation function
@@ -334,11 +308,7 @@ const renderProgressView = (h, localise, { status, pollUrl }) => {
  */
 const viewResolvers = {
   [summaryLogStatuses.submitting]: renderSubmittingView,
-  [summaryLogStatuses.superseded]: renderSupersededView,
-  [summaryLogStatuses.invalid]: renderValidationFailuresView,
-  [summaryLogStatuses.rejected]: renderValidationFailuresView,
-  [summaryLogStatuses.validationFailed]: renderValidationFailuresView,
-  [summaryLogStatuses.submissionFailed]: renderValidationFailuresView
+  [summaryLogStatuses.superseded]: renderSupersededView
 }
 
 /**
@@ -504,18 +474,6 @@ export const summaryLogUploadProgressController = {
     const pollUrl = `${registrationPath}/summary-logs/${summaryLogId}`
     const redirectUrl = `${registrationPath}/summary-logs/{summaryLogId}`
 
-    const { uploadUrl, cancelUrl } = REUPLOAD_STATES.has(status)
-      ? await getReuploadLinks(
-          keys,
-          {
-            year: requiredYear(year),
-            kind: requiredLedgerKind(ledgerAccreditation)
-          },
-          redirectUrl,
-          session
-        )
-      : { cancelUrl: registrationPath }
-
     /** @type {RenderContext} */
     const context = {
       status,
@@ -529,9 +487,25 @@ export const summaryLogUploadProgressController = {
       registrationPath,
       summaryLogId,
       pollUrl,
-      uploadUrl,
-      cancelUrl,
+      cancelUrl: registrationPath,
       year
+    }
+
+    if (REUPLOAD_STATES.has(status)) {
+      const upload = {
+        keys,
+        year: requiredYear(year),
+        kind: requiredLedgerKind(ledgerAccreditation)
+      }
+
+      return whileUploadWindowOpen(
+        async () =>
+          renderValidationFailuresView(h, localise, {
+            ...context,
+            ...(await getReuploadLinks(keys, upload, redirectUrl, session))
+          }),
+        () => uploadWindowClosedPage(request, h, upload)
+      )
     }
 
     if (PASSED_VALIDATION_STATES.has(status)) {

@@ -150,7 +150,9 @@
   "reportsDescription": "Create and manage your reports.",
   "reportsDescriptionReadOnly": "View the reports submitted for this registration.",
   "summaryLog": "Summary log",
+  "summaryLogChangesInFollowingYear": "All changes or adjustments need to be made in your {{nextYear}} summary log now.",
   "summaryLogDescription": "Upload your summary log to record new packaging waste or adjust previously submitted data.",
+  "summaryLogUploadsClosed": "The {{year}} upload window has closed. You can no longer record packaging waste or adjust data for {{year}}.",
   "unknownSite": "Unknown site",
   "uploadSummaryLog": "Upload your summary log",
   "wasteBalance": {

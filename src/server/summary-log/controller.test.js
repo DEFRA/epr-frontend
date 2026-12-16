@@ -23,6 +23,7 @@ import {
   buildRegistrationWithAccreditation
 } from '#server/common/test-helpers/organisation-view-fixtures.js'
 import { IDENTITIES } from '#server/common/test-helpers/identity-helper.js'
+import { uploadsClosedRefusal } from '#server/common/test-helpers/summary-log-upload-window.js'
 import { extractCookieValues } from '#server/common/test-helpers/cookie-helper.js'
 import { getCsrfToken } from '#server/common/test-helpers/csrf-helper.js'
 import { it } from '#vite/fixtures/server.js'
@@ -6174,5 +6175,77 @@ describe('summary log check view', () => {
         expect(rowBullets(main)).toStrictEqual(['Row ID: 2'])
       }
     )
+  })
+})
+
+describe('once the upload window has closed', () => {
+  const registrationPath =
+    '/organisations/500118/registrations/R26ER5001180041PL'
+  const url = `${registrationPath}/summary-logs/789`
+
+  beforeEach(() => {
+    mockInitiateSummaryLogUpload
+      .mockReset()
+      .mockRejectedValue(uploadsClosedRefusal())
+  })
+
+  it.for(['invalid', 'rejected', 'validation_failed', 'submission_failed'])(
+    'shows the closed page for a summary log in status %s once its re-upload is refused',
+    async (status, { server }) => {
+      mockFetchSummaryLogStatus
+        .mockReset()
+        .mockResolvedValue(failedStatus({ status }))
+
+      const { statusCode, result } = await server.inject({
+        method: 'GET',
+        url,
+        auth: mockAuth
+      })
+
+      expect(statusCode).toBe(statusCodes.ok)
+
+      const main = getByRole(new JSDOM(result).window.document.body, 'main')
+
+      expect(getByRole(main, 'heading', { level: 1 }).textContent.trim()).toBe(
+        'You can no longer upload a 2026 summary log'
+      )
+      expect(
+        getByText(
+          main,
+          'The 2026 upload window has closed. You can no longer record packaging waste or adjust data for 2026.'
+        )
+      ).toBeDefined()
+      expect(
+        getByRole(main, 'link', { name: 'Return to home' }).getAttribute('href')
+      ).toBe(`${registrationPath}/2026`)
+    }
+  )
+
+  it('shows the failures to a session that cannot write, starting no re-upload', async ({
+    server
+  }) => {
+    mockFetchSummaryLogStatus
+      .mockReset()
+      .mockResolvedValue(failedStatus({ status: 'invalid' }))
+
+    const { statusCode, result } = await server.inject({
+      method: 'GET',
+      url,
+      auth: buildMockAuth({
+        provider: OIDC_ENTRA_ID,
+        idToken: 'test-id-token',
+        ...sessionIdentity(IDENTITIES.regulator)
+      })
+    })
+
+    expect(statusCode).toBe(statusCodes.ok)
+    expect(
+      getByRole(
+        getByRole(new JSDOM(result).window.document.body, 'main'),
+        'heading',
+        { level: 1 }
+      ).textContent.trim()
+    ).toBe('Your summary log cannot be uploaded')
+    expect(mockInitiateSummaryLogUpload).not.toHaveBeenCalled()
   })
 })

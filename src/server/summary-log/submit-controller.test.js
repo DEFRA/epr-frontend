@@ -9,6 +9,7 @@ import { fetchSummaryLogStatus } from '#server/common/helpers/upload/fetch-summa
 import { toYear } from '#server/common/helpers/year.js'
 import { buildMockAuth } from '#server/common/test-helpers/auth-helper.js'
 import { getCsrfToken } from '#server/common/test-helpers/csrf-helper.js'
+import { uploadsClosedRefusal } from '#server/common/test-helpers/summary-log-upload-window.js'
 import { asHtml, documentOf } from '#server/common/test-helpers/dom.js'
 import {
   buildOrganisationView,
@@ -244,6 +245,98 @@ describe('#submitSummaryLogController', () => {
     expect(homePageHref(result)).toBe(`/organisations/${organisationNumber}`)
   })
 
+  it("shows the closed page when the backend refuses because the year's uploads have closed", async ({
+    server,
+    msw
+  }) => {
+    const { submitSummaryLog: submitToBackend } =
+      /** @type {typeof SubmitSummaryLog} */ (
+        await vi.importActual(
+          '#server/common/helpers/summary-log/submit-summary-log.js'
+        )
+      )
+    vi.mocked(submitSummaryLog).mockImplementationOnce(submitToBackend)
+    msw.use(
+      http.post(`${config.get('eprBackendUrl')}${url}`, () =>
+        HttpResponse.json(
+          {
+            errors: [
+              {
+                status: '409',
+                code: 'summary-log-uploads-closed',
+                title: 'Summary log uploads for this year have closed',
+                meta: { reason: 'deadlinePassed', period: { to: '2027-02-27' } }
+              }
+            ]
+          },
+          {
+            status: statusCodes.conflict,
+            headers: { 'content-type': 'application/vnd.api+json' }
+          }
+        )
+      )
+    )
+
+    const getUrl = `/organisations/${organisationNumber}/registrations/${registrationNumber}/summary-logs/${summaryLogId}`
+    const { cookie, crumb } = await getCsrfToken(server, getUrl, {
+      auth: mockAuth
+    })
+
+    vi.mocked(fetchSummaryLogStatus).mockResolvedValueOnce({
+      status: 'validated',
+      year: toYear(2026),
+      ledgerAccreditation: {
+        kind: 'accredited',
+        accreditationNumber: 'ACC-2026-001'
+      }
+    })
+
+    const { result, statusCode } = await server.inject({
+      method: 'POST',
+      url,
+      auth: mockAuth,
+      headers: { cookie },
+      payload: { crumb }
+    })
+
+    expect(statusCode).toBe(statusCodes.ok)
+
+    const page = documentOf(asHtml(result))
+
+    expect(getByRole(page, 'heading', { level: 1 }).textContent.trim()).toBe(
+      'You can no longer upload a 2026 summary log'
+    )
+    expect(
+      getByRole(page, 'link', { name: 'Return to home' }).getAttribute('href')
+    ).toBe(
+      `/organisations/${organisationNumber}/registrations/${registrationNumber}/accreditations/2026`
+    )
+  })
+
+  it('fails when the backend refuses a summary log it has not stored', async ({
+    server
+  }) => {
+    vi.mocked(submitSummaryLog).mockRejectedValueOnce(uploadsClosedRefusal())
+
+    const getUrl = `/organisations/${organisationNumber}/registrations/${registrationNumber}/summary-logs/${summaryLogId}`
+    const { cookie, crumb } = await getCsrfToken(server, getUrl, {
+      auth: mockAuth
+    })
+    vi.mocked(fetchSummaryLogStatus).mockResolvedValueOnce({
+      status: 'preprocessing'
+    })
+
+    const { statusCode } = await server.inject({
+      method: 'POST',
+      url,
+      auth: mockAuth,
+      headers: { cookie },
+      payload: { crumb }
+    })
+
+    expect(statusCode).toBe(statusCodes.internalServerError)
+  })
+
   it('should allow non-conflict backend errors to bubble up', async ({
     server
   }) => {
@@ -336,3 +429,5 @@ describe('#submitSummaryLogController', () => {
     expect(response.headers.location).toBe('/logged-out')
   })
 })
+
+/** @import * as SubmitSummaryLog from '#server/common/helpers/summary-log/submit-summary-log.js' */
