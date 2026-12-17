@@ -812,7 +812,7 @@ describe('#summaryLogUploadController', () => {
       }
     )
 
-    it('waits the configured amount of time for the check', async ({
+    it('shows the section when the check answers slowly but within the timeout', async ({
       server,
       msw
     }) => {
