@@ -75,7 +75,7 @@
     "aws-embedded-metrics": "4.2.1",
     "blankie": "5.0.0",
     "convict": "6.2.5",
-    "cssnano": "10.0.2",
+    "cssnano": "10.1.1",
     "date-fns": "4.4.0",
     "decimal.js": "10.6.0",
     "global-agent": "3.0.0",
