@@ -817,23 +817,28 @@ describe('#summaryLogUploadController', () => {
       }
     )
 
-    it('waits longer than two seconds for the check by default', async ({
+    it('waits the configured amount of time for the check', async ({
       server,
       msw
     }) => {
       answersIncompleteLoadsCheck(msw, {
         status: 'available',
-        answeredAfter: 2200
+        answeredAfter: 200
       })
+      config.set('incompleteLoadsCheckTimeout', 1000)
 
-      const { result } = await server.inject({
-        method: 'GET',
-        url,
-        auth: mockAuth
-      })
+      try {
+        const { result } = await server.inject({
+          method: 'GET',
+          url,
+          auth: mockAuth
+        })
 
-      expect(downloadLink(mainOf(result))).not.toBeNull()
-    }, 10_000)
+        expect(downloadLink(mainOf(result))).not.toBeNull()
+      } finally {
+        config.reset('incompleteLoadsCheckTimeout')
+      }
+    })
 
     it('logs a distinct action when the check times out', async ({
       server,
