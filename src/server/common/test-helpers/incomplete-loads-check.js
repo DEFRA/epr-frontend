@@ -26,12 +26,12 @@ export const answersIncompleteLoadsCheck = (
   const resolver = async ({ request, params }) => {
     requests.push({ url: request.url, accept: request.headers.get('accept') })
 
-    if (answer) {
-      return answer()
-    }
-
     if (answeredAfter) {
       await delay(answeredAfter)
+    }
+
+    if (answer) {
+      return answer()
     }
 
     const self = new URL(request.url).pathname
