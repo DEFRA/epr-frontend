@@ -145,8 +145,8 @@ export const ENTRA_ID_SIGN_IN_COOKIE = 'entra-id-sign-in'
  * @param {string} clientId
  * @returns {EntraIdSignIn['signIn']}
  */
-const createSignIn = (oidcConfig, clientId) => async (request, h) => {
-  const redirect = await preLogin({
+const createSignIn = (oidcConfig, clientId) => (request, h) =>
+  preLogin({
     oidcConfig,
     opts: {
       cookie: ENTRA_ID_SIGN_IN_COOKIE,
@@ -154,21 +154,15 @@ const createSignIn = (oidcConfig, clientId) => async (request, h) => {
         externalBaseUrl: getRedirectUrl(request, '/'),
         loginCallbackUri: paths.auth.entraId.callback,
         scope: entraIdScopes(clientId).join(' '),
-        responseMode: 'form_post'
+        responseMode: 'form_post',
+        ...(Object.hasOwn(request.query, SELECT_ACCOUNT_QUERY) && {
+          prompt: 'select_account'
+        })
       }
     },
     h,
     logger: request.logger
   })
-
-  if (Object.hasOwn(request.query, SELECT_ACCOUNT_QUERY)) {
-    const authorizeUrl = new URL(redirect.headers.location)
-    authorizeUrl.searchParams.set('prompt', 'select_account')
-    redirect.location(authorizeUrl.href)
-  }
-
-  return redirect
-}
 
 /**
  * @param {Configuration} oidcConfig - The OIDC client for Entra ID
