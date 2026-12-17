@@ -1,4 +1,4 @@
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 
 import { config } from '#config/config.js'
 import { MEDIA_TYPES } from '#server/common/helpers/backend-client.js'
@@ -13,21 +13,25 @@ const backendRegistrationPath = `${config.get('eprBackendUrl')}/organisations/:o
  * Answers the incomplete loads check for either kind of stream as the backend
  * does, and records the URL and `Accept` header of each request made for it.
  * @param {SetupServer} msw
- * @param {{ status?: string, answer?: () => Response | Promise<Response> }} [options]
+ * @param {{ status?: string, answeredAfter?: number, answer?: () => Response | Promise<Response> }} [options]
  */
 export const answersIncompleteLoadsCheck = (
   msw,
-  { status = 'noSubmittedSummaryLog', answer } = {}
+  { status = 'noSubmittedSummaryLog', answeredAfter, answer } = {}
 ) => {
   /** @type {{ url: string, accept: string | null }[]} */
   const requests = []
 
   /** @type {Parameters<typeof http.get>[1]} */
-  const resolver = ({ request, params }) => {
+  const resolver = async ({ request, params }) => {
     requests.push({ url: request.url, accept: request.headers.get('accept') })
 
     if (answer) {
       return answer()
+    }
+
+    if (answeredAfter) {
+      await delay(answeredAfter)
     }
 
     const self = new URL(request.url).pathname

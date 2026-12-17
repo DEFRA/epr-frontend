@@ -781,13 +781,6 @@ describe('#summaryLogUploadController', () => {
             },
             { headers: { 'content-type': 'application/vnd.api+json' } }
           )
-      },
-      {
-        description: 'no answer in time',
-        answer: async () => {
-          await delay('infinite')
-          return HttpResponse.json({})
-        }
       }
     ])(
       'shows the upload page without the section, logging a warning, for $description',
@@ -823,6 +816,61 @@ describe('#summaryLogUploadController', () => {
         }
       }
     )
+
+    it('waits longer than two seconds for the check by default', async ({
+      server,
+      msw
+    }) => {
+      answersIncompleteLoadsCheck(msw, {
+        status: 'available',
+        answeredAfter: 2200
+      })
+
+      const { result } = await server.inject({
+        method: 'GET',
+        url,
+        auth: mockAuth
+      })
+
+      expect(downloadLink(mainOf(result))).not.toBeNull()
+    }, 10_000)
+
+    it('logs a distinct action when the check times out', async ({
+      server,
+      msw
+    }) => {
+      answersIncompleteLoadsCheck(msw, {
+        answer: async () => {
+          await delay('infinite')
+          return HttpResponse.json({})
+        }
+      })
+      config.set('incompleteLoadsCheckTimeout', 10)
+
+      try {
+        const { result, statusCode } = await server.inject({
+          method: 'GET',
+          url,
+          auth: mockAuth
+        })
+
+        expect(statusCode).toBe(statusCodes.ok)
+        expect(downloadLink(mainOf(result))).toBeNull()
+        expect(server.loggerMocks.warn).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: 'Failed to check for incomplete loads',
+            err: expect.any(Error),
+            event: {
+              category: 'upload',
+              action: 'incomplete-loads-check-timed-out',
+              reference: `organisationNumber=${organisationNumber}, registrationNumber=${registrationNumber}, year=2026, accredited=false`
+            }
+          })
+        )
+      } finally {
+        config.reset('incompleteLoadsCheckTimeout')
+      }
+    })
   })
 
   describe('session validation', () => {
