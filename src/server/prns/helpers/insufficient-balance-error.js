@@ -14,9 +14,21 @@ export const EXCEEDED_BALANCE = Object.freeze(
 
 /** @typedef {(typeof EXCEEDED_BALANCE)[keyof typeof EXCEEDED_BALANCE]} ExceededBalance */
 
+const EXCEEDED_BALANCE_VALUES = new Set(Object.values(EXCEEDED_BALANCE))
+
+/**
+ * Reads an exceeded balance from a query parameter, ignoring anything else.
+ * @param {unknown} value
+ * @returns {ExceededBalance | undefined}
+ */
+export const toExceededBalance = (value) =>
+  EXCEEDED_BALANCE_VALUES.has(/** @type {ExceededBalance} */ (value))
+    ? /** @type {ExceededBalance} */ (value)
+    : undefined
+
 /**
  * @typedef {Boom & {
- *   output: { payload: { code: string, exceededBalance?: string } }
+ *   output: { payload: { code: string, exceededBalance?: ExceededBalance } }
  * }} InsufficientBalanceRefusal
  */
 
@@ -32,12 +44,13 @@ export const isInsufficientBalanceRefusal = (error) =>
  * The tonnage error for a refused raise. In pool mode the operator chose a
  * pot themselves, so the message names that pot, or the total when the
  * combined balance was the lower; otherwise the page shows one balance and
- * the general message fits.
+ * the general message fits, as it does when the balance can't be read to
+ * state the total.
  * @param {(key: string, params?: object) => string} localise
  * @param {{
  *   decemberWasteControlMode: string,
  *   isDecemberWaste?: boolean,
- *   exceededBalance?: string,
+ *   exceededBalance?: ExceededBalance,
  *   noteType: string,
  *   wasteBalance: WasteBalance | null
  * }} refusal
@@ -58,10 +71,12 @@ export function insufficientBalanceMessage(
   }
 
   if (exceededBalance === EXCEEDED_BALANCE.combined) {
-    return localise('prns:errors:insufficientTotalBalance', {
-      noteType,
-      balance: formatTonnage(wasteBalance?.availableAmount)
-    })
+    return wasteBalance
+      ? localise('prns:errors:insufficientTotalBalance', {
+          noteType,
+          balance: formatTonnage(wasteBalance.availableAmount)
+        })
+      : localise('prns:insufficientBalanceError')
   }
 
   return localise(

@@ -26,7 +26,10 @@ import {
 import { tonnageToWords } from './helpers/tonnage-to-words.js'
 import { buildCreatePrnViewData } from './view-data.js'
 
-/** @import { ValidationErrorItem } from 'joi' */
+/**
+ * @import { ValidationErrorItem } from 'joi'
+ * @import { ExceededBalance } from './helpers/insufficient-balance-error.js'
+ */
 
 const MIN_TONNAGE = 1
 
@@ -183,7 +186,7 @@ async function fetchCreatePrnViewDataInputs(request, keys) {
  * @param {HapiRequest & { params: PrnListParams, payload: CreatePrnPayload }} request
  * @param {ResponseToolkit} h
  * @param {Array<WasteOrganisation>} organisations
- * @param {string} [exceededBalance]
+ * @param {ExceededBalance} [exceededBalance]
  */
 async function handleInsufficientBalance(
   request,

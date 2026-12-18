@@ -5,7 +5,8 @@ import { DECEMBER_WASTE_CONTROL } from './december-waste-control.js'
 import {
   EXCEEDED_BALANCE,
   insufficientBalanceMessage,
-  isInsufficientBalanceRefusal
+  isInsufficientBalanceRefusal,
+  toExceededBalance
 } from './insufficient-balance-error.js'
 
 const localise = (key, params) =>
@@ -67,15 +68,13 @@ describe(insufficientBalanceMessage, () => {
     )
   })
 
-  it('states a zero total balance when the balance could not be read', () => {
+  it('gives the general message when the combined balance was exceeded but the balance could not be read', () => {
     expect(
       messageFor({
         exceededBalance: EXCEEDED_BALANCE.combined,
         wasteBalance: null
       })
-    ).toBe(
-      'prns:errors:insufficientTotalBalance:{"noteType":"PERN","balance":"0.00"}'
-    )
+    ).toBe('prns:insufficientBalanceError')
   })
 
   it.each([
@@ -108,5 +107,19 @@ describe(isInsufficientBalanceRefusal, () => {
     ['an error that is not a Boom', new Error('Network down')]
   ])('ignores %s', (_case, error) => {
     expect(isInsufficientBalanceRefusal(error)).toBe(false)
+  })
+})
+
+describe(toExceededBalance, () => {
+  it.each(['pool', 'combined'])('accepts %s', (value) => {
+    expect(toExceededBalance(value)).toBe(value)
+  })
+
+  it.each([
+    ['an unknown word', 'total'],
+    ['a repeated parameter', ['combined', 'combined']],
+    ['nothing', undefined]
+  ])('ignores %s', (_case, value) => {
+    expect(toExceededBalance(value)).toBeUndefined()
   })
 })

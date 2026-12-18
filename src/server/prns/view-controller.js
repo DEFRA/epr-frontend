@@ -118,7 +118,7 @@ export const viewPostController = {
  * longer fits the waste balance, and returns the operator to the create form.
  * @param {HapiRequest} request
  * @param {ResponseToolkit} h
- * @param {DraftParams & { exceededBalance?: string }} params
+ * @param {DraftParams & { exceededBalance?: ExceededBalance }} params
  */
 const discardDraftOverBalance = async (
   request,
@@ -130,7 +130,10 @@ const discardDraftOverBalance = async (
     event: {
       action: 'prn_tonnage_exceeds_balance',
       reference: prnId,
-      reason: `tonnage=${prnDraft.tonnage} exceededBalance=${exceededBalance}`
+      reason: [
+        `tonnage=${prnDraft.tonnage}`,
+        ...(exceededBalance ? [`exceededBalance=${exceededBalance}`] : [])
+      ].join(' ')
     }
   })
 
@@ -493,6 +496,7 @@ function buildExistingPrnDetailRows({
 /**
  * @import { ResponseToolkit } from '@hapi/hapi'
  * @import { Localise } from '../common/hapi-types.js'
+ * @import { ExceededBalance } from './helpers/insufficient-balance-error.js'
  * @import { HapiRequest, HapiServerRoute } from '#server/common/hapi-types.js'
  * @import { UserSession } from '#server/auth/types/session.js'
  * @import { AccreditationKeys } from '#server/reports/helpers/report-paths.js'

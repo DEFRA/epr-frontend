@@ -2085,6 +2085,26 @@ describe('#viewController', () => {
         )
       })
 
+      it('discards the draft and redirects without naming a balance when the backend refusal names none', async ({
+        server
+      }) => {
+        const Boom = await import('@hapi/boom')
+        const refusal = Boom.default.conflict(
+          'Insufficient available waste balance'
+        )
+        refusal.output.payload.code = 'INSUFFICIENT_AVAILABLE_BALANCE'
+        vi.mocked(updatePrnStatus).mockRejectedValueOnce(refusal)
+
+        const { headers } = await createThenConfirm(server)
+
+        expect(headers.location).toBe(`${createUrl}?error=insufficient_balance`)
+        expect(server.loggerMocks.warn).toHaveBeenCalledWith(
+          expect.objectContaining({
+            event: expect.objectContaining({ reason: 'tonnage=100' })
+          })
+        )
+      })
+
       it('confirms without reading the waste balance', async ({ server }) => {
         const { headers } = await createThenConfirm(server)
 

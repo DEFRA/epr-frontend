@@ -8,7 +8,10 @@ import { toAccreditationKeys } from './helpers/fetch-prn-context.js'
 import { fetchPrnWasteBalance } from './helpers/fetch-prn-waste-balance.js'
 import { prnsPath } from './helpers/prn-resource.js'
 import { resolveDecemberWasteControl } from './helpers/resolve-december-waste-choice.js'
-import { insufficientBalanceMessage } from './helpers/insufficient-balance-error.js'
+import {
+  insufficientBalanceMessage,
+  toExceededBalance
+} from './helpers/insufficient-balance-error.js'
 import { buildCreatePrnViewData } from './view-data.js'
 
 /**
@@ -21,7 +24,7 @@ import { buildCreatePrnViewData } from './view-data.js'
  * @param {{
  *   decemberWasteControlMode: string,
  *   pool?: string,
- *   exceededBalance?: string,
+ *   exceededBalance?: ExceededBalance,
  *   noteType: string,
  *   wasteBalance: WasteBalance | null
  * }} redirect
@@ -101,9 +104,7 @@ export const controller = {
       const { errors, errorSummary } = buildInsufficientBalanceError(localise, {
         decemberWasteControlMode: decemberWasteControl.mode,
         pool: /** @type {string | undefined} */ (request.query.pool),
-        exceededBalance: /** @type {string | undefined} */ (
-          request.query.exceededBalance
-        ),
+        exceededBalance: toExceededBalance(request.query.exceededBalance),
         noteType,
         wasteBalance
       })
@@ -119,4 +120,5 @@ export const controller = {
  * @import { HapiRequest, HapiServerRoute } from '#server/common/hapi-types.js'
  * @import { PrnListParams } from './helpers/session-types.js'
  * @import { WasteBalance } from '#server/common/helpers/waste-balance/types.js'
+ * @import { ExceededBalance } from './helpers/insufficient-balance-error.js'
  */
