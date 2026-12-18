@@ -277,7 +277,7 @@ export const config = convict({
   incompleteLoadsCheckTimeout: {
     doc: 'Milliseconds the summary log upload page waits for the previous year incomplete loads check before showing the page without it',
     format: 'nat',
-    default: 2000,
+    default: 5000,
     env: 'INCOMPLETE_LOADS_CHECK_TIMEOUT'
   },
   wasteOrganisationsApi: {

@@ -53,6 +53,15 @@ export const incompleteLoadsRecordsPath = ({ keys, ...stream }) =>
   incompleteLoadsRecordsPathUnder(registrationPath(keys), stream)
 
 /**
+ * `AbortSignal.timeout` aborts the request with a `TimeoutError`, which the
+ * backend client keeps as the cause of the error it throws.
+ * @param {unknown} err
+ */
+const isTimeout = (err) =>
+  /** @type {{ cause?: { name?: string } }} */ (err)?.cause?.name ===
+  'TimeoutError'
+
+/**
  * The download's address when the backend has the stream's incomplete loads
  * to list. The check is speculative, so a failure hides the download rather
  * than the upload page.
@@ -82,7 +91,9 @@ export const incompleteLoadsDownloadUrl = async (request, stream) => {
       err,
       event: {
         category: 'upload',
-        action: 'incomplete-loads-check-failed',
+        action: isTimeout(err)
+          ? 'incomplete-loads-check-timed-out'
+          : 'incomplete-loads-check-failed',
         reference: `organisationNumber=${keys.organisationNumber}, registrationNumber=${keys.registrationNumber}, year=${year}, accredited=${accredited}`
       }
     })
