@@ -1,4 +1,5 @@
 import { LEDGER_KINDS } from '#domain/ledger-kinds.js'
+import { readActivityWindowOrNone } from '#server/common/helpers/activity-window.js'
 import { registrationPath } from '#server/reports/helpers/report-paths.js'
 
 /** The `code` of the backend's refusal once a year's uploads have closed. */
@@ -28,8 +29,24 @@ export const summaryLogUploadWindowAddress = ({ keys, year, kind }) => ({
 })
 
 /**
+ * @param {SummaryLogUploadWindowKey} key
+ * @param {{ backendToken: BackendToken, logger: TypedLogger }} reader
+ * @returns {Promise<ActivityWindow | null>}
+ */
+export const readSummaryLogUploadWindow = (key, reader) =>
+  readActivityWindowOrNone(summaryLogUploadWindowAddress(key), reader, {
+    message: 'Failed to read the summary log upload window',
+    event: {
+      action: 'read_summary_log_upload_window',
+      reason: `year=${key.year} kind=${key.kind}`
+    }
+  })
+
+/**
  * @import { LedgerKind } from '#domain/ledger-kinds.js'
- * @import { ActivityWindowAddress } from '#server/common/helpers/activity-window.js'
+ * @import { ActivityWindow, ActivityWindowAddress } from '#server/common/helpers/activity-window.js'
+ * @import { BackendToken } from '#server/common/helpers/backend-token.js'
+ * @import { TypedLogger } from '#server/common/helpers/logging/logger.js'
  * @import { Year } from '#server/common/helpers/year.js'
  * @import { RegistrationKeys } from '#server/reports/helpers/report-paths.js'
  */

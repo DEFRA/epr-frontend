@@ -83,10 +83,49 @@ export const findActivityWindow = async ({ path, type }, backendToken) => {
 }
 
 /**
+ * Says what failed when a window cannot be read.
+ * @typedef {{ message: string, event: { action: string, reason: string } }} ActivityWindowReadFailure
+ */
+
+/**
+ * The window, or null where it cannot be read: one card or banner missing is
+ * better than the whole page failing.
+ * @param {ActivityWindowAddress} address
+ * @param {{ backendToken: BackendToken, logger: TypedLogger }} reader
+ * @param {ActivityWindowReadFailure} failure
+ * @returns {Promise<ActivityWindow | null>}
+ */
+export const readActivityWindowOrNone = async (
+  address,
+  { backendToken, logger },
+  failure
+) => {
+  try {
+    return await findActivityWindow(address, backendToken)
+  } catch (error) {
+    logger.warn({ ...failure, err: error })
+    return null
+  }
+}
+
+/**
  * @param {ActivityWindow | null} window
  */
 export const isActivityWindowOpen = (window) =>
   window?.status === ACTIVITY_WINDOW_STATUS.OPEN
+
+/**
+ * Whether an open window's last day is at most `daysBeforeLastDay` away.
+ * @param {ActivityWindow} window
+ * @param {CalendarDate} today
+ * @param {number} daysBeforeLastDay
+ */
+export const isActivityWindowClosingSoon = (window, today, daysBeforeLastDay) =>
+  isActivityWindowOpen(window) &&
+  today >=
+    Temporal.PlainDate.from(window.period.to)
+      .subtract({ days: daysBeforeLastDay })
+      .toString()
 
 /**
  * Whether a backend refusal is the JSON:API one with that code.
@@ -108,4 +147,5 @@ export const isBackendRefusalWithCode = (error, code) => {
 /**
  * @import { BackendToken } from '#server/common/helpers/backend-token.js'
  * @import { CalendarDate } from '#server/common/helpers/calendar-date.js'
+ * @import { TypedLogger } from '#server/common/helpers/logging/logger.js'
  */

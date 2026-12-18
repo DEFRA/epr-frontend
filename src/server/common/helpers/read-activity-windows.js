@@ -1,0 +1,55 @@
+import { LEDGER_KINDS } from '#domain/ledger-kinds.js'
+import { materialsHomepage } from '#server/common/helpers/organisations/registration-in-view.js'
+import { readPrnIssuingWindow } from '#server/prns/issuing-window.js'
+import { readSummaryLogUploadWindow } from '#server/summary-log-upload/upload-window.js'
+
+/**
+ * Each window of a registration's year. A window is null where the year has
+ * no such window, the backend has none, or it could not be read.
+ * @typedef {{
+ *   summaryLogUploads: ActivityWindow | null,
+ *   prnIssuing: ActivityWindow | null
+ * }} ActivityWindows
+ */
+
+/** @type {Readonly<ActivityWindows>} */
+export const NO_ACTIVITY_WINDOWS = Object.freeze({
+  summaryLogUploads: null,
+  prnIssuing: null
+})
+
+/**
+ * Every window of a registration's year, each read once: summary log uploads
+ * where it has standing, PRN issuing where it is accredited.
+ * @param {{ keys: RegistrationKeys, registration: RegistrationView, year: Year }} subject
+ * @param {{ backendToken: BackendToken, logger: TypedLogger }} reader
+ * @returns {Promise<ActivityWindows>}
+ */
+export const readActivityWindows = async (
+  { keys, registration, year },
+  reader
+) => {
+  const homepage = materialsHomepage(keys, registration, year)
+
+  if (homepage === null) {
+    return NO_ACTIVITY_WINDOWS
+  }
+
+  const [summaryLogUploads, prnIssuing] = await Promise.all([
+    readSummaryLogUploadWindow({ keys, year, kind: homepage.kind }, reader),
+    homepage.kind === LEDGER_KINDS.ACCREDITED
+      ? readPrnIssuingWindow({ keys, year }, reader)
+      : null
+  ])
+
+  return { summaryLogUploads, prnIssuing }
+}
+
+/**
+ * @import { ActivityWindow } from '#server/common/helpers/activity-window.js'
+ * @import { BackendToken } from '#server/common/helpers/backend-token.js'
+ * @import { TypedLogger } from '#server/common/helpers/logging/logger.js'
+ * @import { RegistrationView } from '#server/common/helpers/organisations/organisation-view.js'
+ * @import { Year } from '#server/common/helpers/year.js'
+ * @import { RegistrationKeys } from '#server/reports/helpers/report-paths.js'
+ */
