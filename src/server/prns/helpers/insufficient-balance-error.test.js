@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest'
 import { DECEMBER_WASTE_CONTROL } from './december-waste-control.js'
 import {
   EXCEEDED_BALANCE,
+  insufficientBalanceError,
   insufficientBalanceMessage,
-  isInsufficientBalanceRefusal,
-  toExceededBalance
+  isInsufficientBalanceRefusal
 } from './insufficient-balance-error.js'
 
 const localise = (key, params) =>
@@ -27,6 +27,7 @@ const messageFor = (refusal) =>
   insufficientBalanceMessage(localise, {
     decemberWasteControlMode: DECEMBER_WASTE_CONTROL.selectPool,
     isDecemberWaste: true,
+    exceededBalance: EXCEEDED_BALANCE.pool,
     noteType: 'PERN',
     wasteBalance,
     ...refusal
@@ -60,12 +61,6 @@ describe(insufficientBalanceMessage, () => {
         exceededBalance: EXCEEDED_BALANCE.pool
       })
     ).toMatch(/^prns:errors:insufficientNonDecemberBalance/)
-  })
-
-  it('states the pool balance in pool mode when the backend names no exceeded balance', () => {
-    expect(messageFor({ exceededBalance: undefined })).toMatch(
-      /^prns:errors:insufficientDecemberBalance/
-    )
   })
 
   it('names the total balance without a figure when the combined balance was exceeded but the balance could not be read', () => {
@@ -112,16 +107,21 @@ describe(isInsufficientBalanceRefusal, () => {
   })
 })
 
-describe(toExceededBalance, () => {
-  it.each(['pool', 'combined'])('accepts %s', (value) => {
-    expect(toExceededBalance(value)).toBe(value)
-  })
-
-  it.each([
-    ['an unknown word', 'total'],
-    ['a repeated parameter', ['combined', 'combined']],
-    ['nothing', undefined]
-  ])('ignores %s', (_case, value) => {
-    expect(toExceededBalance(value)).toBeUndefined()
+describe(insufficientBalanceError, () => {
+  it('puts the message inline on the tonnage field and in the summary', () => {
+    expect(
+      insufficientBalanceError(localise, {
+        decemberWasteControlMode: DECEMBER_WASTE_CONTROL.none,
+        exceededBalance: EXCEEDED_BALANCE.pool,
+        noteType: 'PRN',
+        wasteBalance
+      })
+    ).toStrictEqual({
+      errors: { tonnage: { text: 'prns:insufficientBalanceError' } },
+      errorSummary: {
+        title: 'prns:errorSummaryTitle',
+        list: [{ text: 'prns:insufficientBalanceError', href: '#tonnage' }]
+      }
+    })
   })
 })

@@ -23,7 +23,10 @@ import { JOURNEY } from '#server/common/helpers/metrics/constants.js'
 import { metrics } from '#server/common/helpers/metrics/index.js'
 import { toAccreditationKeys } from './helpers/fetch-prn-context.js'
 import { buildNoteBreadcrumbs } from './helpers/build-note-breadcrumbs.js'
-import { isInsufficientBalanceRefusal } from './helpers/insufficient-balance-error.js'
+import {
+  INSUFFICIENT_BALANCE_ERROR,
+  isInsufficientBalanceRefusal
+} from './helpers/insufficient-balance-error.js'
 import { fetchPackagingRecyclingNote } from './helpers/fetch-packaging-recycling-note.js'
 import { getStatusConfig } from './helpers/get-status-config.js'
 import { noteReturn } from './helpers/note-return-path.js'
@@ -118,7 +121,7 @@ export const viewPostController = {
  * longer fits the waste balance, and returns the operator to the create form.
  * @param {HapiRequest} request
  * @param {ResponseToolkit} h
- * @param {DraftParams & { exceededBalance?: ExceededBalance }} params
+ * @param {DraftParams & { exceededBalance: ExceededBalance }} params
  */
 const discardDraftOverBalance = async (
   request,
@@ -130,10 +133,7 @@ const discardDraftOverBalance = async (
     event: {
       action: 'prn_tonnage_exceeds_balance',
       reference: prnId,
-      reason: [
-        `tonnage=${prnDraft.tonnage}`,
-        ...(exceededBalance ? [`exceededBalance=${exceededBalance}`] : [])
-      ].join(' ')
+      reason: `tonnage=${prnDraft.tonnage} exceededBalance=${exceededBalance}`
     }
   })
 
@@ -147,9 +147,9 @@ const discardDraftOverBalance = async (
   request.yar.clear('prnDraft')
 
   const query = new URLSearchParams({
-    error: 'insufficient_balance',
+    error: INSUFFICIENT_BALANCE_ERROR,
     ...(prnDraft.isDecemberWaste && { pool: 'december' }),
-    ...(exceededBalance && { exceededBalance })
+    exceededBalance
   })
 
   return h.redirect(`${prnsPath(keys)}/create?${query}`)

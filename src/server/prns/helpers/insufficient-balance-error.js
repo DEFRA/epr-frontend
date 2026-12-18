@@ -8,37 +8,27 @@ import { DECEMBER_WASTE_CONTROL } from './december-waste-control.js'
  */
 const INSUFFICIENT_BALANCE_CODE = 'INSUFFICIENT_AVAILABLE_BALANCE'
 
+/** The create page's `error` query value after a raise refused at confirm. */
+export const INSUFFICIENT_BALANCE_ERROR = 'insufficient_balance'
+
 export const EXCEEDED_BALANCE = Object.freeze(
   /** @type {const} */ ({ pool: 'pool', combined: 'combined' })
 )
 
 /** @typedef {(typeof EXCEEDED_BALANCE)[keyof typeof EXCEEDED_BALANCE]} ExceededBalance */
 
-const EXCEEDED_BALANCE_VALUES = new Set(Object.values(EXCEEDED_BALANCE))
-
-/**
- * Reads an exceeded balance from a query parameter, ignoring anything else.
- * @param {unknown} value
- * @returns {ExceededBalance | undefined}
- */
-export const toExceededBalance = (value) =>
-  EXCEEDED_BALANCE_VALUES.has(/** @type {ExceededBalance} */ (value))
-    ? /** @type {ExceededBalance} */ (value)
-    : undefined
-
 /**
  * @typedef {Boom & {
- *   output: { payload: { code: string, exceededBalance?: ExceededBalance } }
+ *   output: { payload: { code: string, exceededBalance: ExceededBalance } }
  * }} InsufficientBalanceRefusal
  */
 
 /**
- * @param {unknown} error
+ * @param {Error & { output?: { payload: Payload & { code?: unknown } } }} error
  * @returns {error is InsufficientBalanceRefusal}
  */
 export const isInsufficientBalanceRefusal = (error) =>
-  /** @type {{ output?: { payload?: { code?: unknown } } } | null} */ (error)
-    ?.output?.payload?.code === INSUFFICIENT_BALANCE_CODE
+  error.output?.payload?.code === INSUFFICIENT_BALANCE_CODE
 
 /**
  * The tonnage error for a refused raise. In pool mode the operator chose a
@@ -50,7 +40,7 @@ export const isInsufficientBalanceRefusal = (error) =>
  * @param {{
  *   decemberWasteControlMode: string,
  *   isDecemberWaste?: boolean,
- *   exceededBalance?: ExceededBalance,
+ *   exceededBalance: ExceededBalance,
  *   noteType: string,
  *   wasteBalance: WasteBalance | null
  * }} refusal
@@ -89,6 +79,27 @@ export function insufficientBalanceMessage(
 }
 
 /**
- * @import { Boom } from '@hapi/boom'
+ * The create page's tonnage error for a refused raise, inline on the field and
+ * in the error summary.
+ * @param {(key: string, params?: object) => string} localise
+ * @param {Parameters<typeof insufficientBalanceMessage>[1]} refusal
+ * @returns {{
+ *   errors: { tonnage: { text: string } },
+ *   errorSummary: { title: string, list: Array<{ text: string, href: string }> }
+ * }}
+ */
+export const insufficientBalanceError = (localise, refusal) => {
+  const message = insufficientBalanceMessage(localise, refusal)
+  return {
+    errors: { tonnage: { text: message } },
+    errorSummary: {
+      title: localise('prns:errorSummaryTitle'),
+      list: [{ text: message, href: '#tonnage' }]
+    }
+  }
+}
+
+/**
+ * @import { Boom, Payload } from '@hapi/boom'
  * @import { WasteBalance } from '#server/common/helpers/waste-balance/types.js'
  */

@@ -767,6 +767,7 @@ describe('#postCreatePrnController', () => {
       }) => {
         const boom = Boom.conflict('Insufficient available waste balance')
         boom.output.payload.code = 'INSUFFICIENT_AVAILABLE_BALANCE'
+        boom.output.payload.exceededBalance = 'pool'
         vi.mocked(createPrn).mockRejectedValue(boom)
 
         const { cookie, crumb } = await getCsrfToken(server, url, {
@@ -806,6 +807,7 @@ describe('#postCreatePrnController', () => {
       }) => {
         const boom = Boom.conflict('Insufficient available waste balance')
         boom.output.payload.code = 'INSUFFICIENT_AVAILABLE_BALANCE'
+        boom.output.payload.exceededBalance = 'pool'
         vi.mocked(createPrn).mockRejectedValue(boom)
 
         const { cookie, crumb } = await getCsrfToken(server, url, {
@@ -864,6 +866,7 @@ describe('#postCreatePrnController', () => {
         })
         const boom = Boom.conflict('Insufficient available waste balance')
         boom.output.payload.code = 'INSUFFICIENT_AVAILABLE_BALANCE'
+        boom.output.payload.exceededBalance = 'pool'
         vi.mocked(createPrn).mockRejectedValue(boom)
 
         const { cookie, crumb } = await getCsrfToken(server, url, {
@@ -908,6 +911,7 @@ describe('#postCreatePrnController', () => {
         })
         const boom = Boom.conflict('Insufficient available waste balance')
         boom.output.payload.code = 'INSUFFICIENT_AVAILABLE_BALANCE'
+        boom.output.payload.exceededBalance = 'pool'
         vi.mocked(createPrn).mockRejectedValue(boom)
 
         const { cookie, crumb } = await getCsrfToken(server, url, {
@@ -954,6 +958,7 @@ describe('#postCreatePrnController', () => {
         })
         const boom = Boom.conflict('Insufficient available waste balance')
         boom.output.payload.code = 'INSUFFICIENT_AVAILABLE_BALANCE'
+        boom.output.payload.exceededBalance = 'pool'
         vi.mocked(createPrn).mockRejectedValue(boom)
 
         const { cookie, crumb } = await getCsrfToken(server, url, {

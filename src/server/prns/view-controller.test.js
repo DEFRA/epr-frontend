@@ -1,3 +1,5 @@
+import Boom from '@hapi/boom'
+
 import { toYear } from '#server/common/helpers/year.js'
 import { config } from '#config/config.js'
 import { statusCodes } from '#server/common/constants/status-codes.js'
@@ -1113,9 +1115,8 @@ describe('#viewController', () => {
       })
 
       it('returns 404 when registration not found', async ({ server }) => {
-        const Boom = await import('@hapi/boom')
         vi.mocked(fetchRequiredAccreditation).mockRejectedValue(
-          Boom.default.notFound('Registration not found')
+          Boom.notFound('Registration not found')
         )
 
         const { statusCode } = await server.inject({
@@ -1128,9 +1129,8 @@ describe('#viewController', () => {
       })
 
       it('returns 404 when PRN not found', async ({ server }) => {
-        const Boom = await import('@hapi/boom')
         vi.mocked(fetchPackagingRecyclingNote).mockRejectedValue(
-          Boom.default.notFound('PRN not found')
+          Boom.notFound('PRN not found')
         )
 
         const { statusCode } = await server.inject({
@@ -1956,9 +1956,8 @@ describe('#viewController', () => {
       })
 
       it('re-throws Boom errors from updatePrnStatus', async ({ server }) => {
-        const Boom = await import('@hapi/boom')
         vi.mocked(updatePrnStatus).mockRejectedValueOnce(
-          Boom.default.forbidden('Not authorised')
+          Boom.forbidden('Not authorised')
         )
 
         const { cookie: csrfCookie, crumb } = await getCsrfToken(
@@ -2028,11 +2027,8 @@ describe('#viewController', () => {
        * The backend's refusal of a raise its balances cannot cover.
        * @param {string} exceededBalance
        */
-      const insufficientBalanceRefusal = async (exceededBalance) => {
-        const Boom = await import('@hapi/boom')
-        const refusal = Boom.default.conflict(
-          'Insufficient available waste balance'
-        )
+      const insufficientBalanceRefusal = (exceededBalance) => {
+        const refusal = Boom.conflict('Insufficient available waste balance')
         refusal.output.payload.code = 'INSUFFICIENT_AVAILABLE_BALANCE'
         refusal.output.payload.exceededBalance = exceededBalance
         return refusal
@@ -2045,7 +2041,7 @@ describe('#viewController', () => {
           asCreatePrnResponse({ ...mockPrnCreated, isDecemberWaste: true })
         )
         vi.mocked(updatePrnStatus).mockRejectedValueOnce(
-          await insufficientBalanceRefusal('combined')
+          insufficientBalanceRefusal('combined')
         )
 
         const { statusCode, headers } = await createThenConfirm(server)
@@ -2074,7 +2070,7 @@ describe('#viewController', () => {
         server
       }) => {
         vi.mocked(updatePrnStatus).mockRejectedValueOnce(
-          await insufficientBalanceRefusal('pool')
+          insufficientBalanceRefusal('pool')
         )
 
         const { statusCode, headers } = await createThenConfirm(server)
@@ -2082,26 +2078,6 @@ describe('#viewController', () => {
         expect(statusCode).toBe(statusCodes.found)
         expect(headers.location).toBe(
           `${createUrl}?error=insufficient_balance&exceededBalance=pool`
-        )
-      })
-
-      it('discards the draft and redirects without naming a balance when the backend refusal names none', async ({
-        server
-      }) => {
-        const Boom = await import('@hapi/boom')
-        const refusal = Boom.default.conflict(
-          'Insufficient available waste balance'
-        )
-        refusal.output.payload.code = 'INSUFFICIENT_AVAILABLE_BALANCE'
-        vi.mocked(updatePrnStatus).mockRejectedValueOnce(refusal)
-
-        const { headers } = await createThenConfirm(server)
-
-        expect(headers.location).toBe(`${createUrl}?error=insufficient_balance`)
-        expect(server.loggerMocks.warn).toHaveBeenCalledWith(
-          expect.objectContaining({
-            event: expect.objectContaining({ reason: 'tonnage=100' })
-          })
         )
       })
 
@@ -2118,7 +2094,7 @@ describe('#viewController', () => {
         server
       }) => {
         vi.mocked(updatePrnStatus)
-          .mockRejectedValueOnce(await insufficientBalanceRefusal('pool'))
+          .mockRejectedValueOnce(insufficientBalanceRefusal('pool'))
           .mockRejectedValueOnce(new Error('Backend error'))
 
         const { statusCode } = await createThenConfirm(server)

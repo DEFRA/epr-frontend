@@ -20,7 +20,7 @@ import { fetchPrnWasteBalance } from './helpers/fetch-prn-waste-balance.js'
 import { prnsPath } from './helpers/prn-resource.js'
 import { resolveDecemberWasteControl } from './helpers/resolve-december-waste-choice.js'
 import {
-  insufficientBalanceMessage,
+  insufficientBalanceError,
   isInsufficientBalanceRefusal
 } from './helpers/insufficient-balance-error.js'
 import { tonnageToWords } from './helpers/tonnage-to-words.js'
@@ -186,7 +186,7 @@ async function fetchCreatePrnViewDataInputs(request, keys) {
  * @param {HapiRequest & { params: PrnListParams, payload: CreatePrnPayload }} request
  * @param {ResponseToolkit} h
  * @param {Array<WasteOrganisation>} organisations
- * @param {ExceededBalance} [exceededBalance]
+ * @param {ExceededBalance} exceededBalance
  */
 async function handleInsufficientBalance(
   request,
@@ -195,24 +195,17 @@ async function handleInsufficientBalance(
   exceededBalance
 ) {
   const keys = toAccreditationKeys(request.params)
-  const { t: localise } = request
 
   const { registration, wasteBalance, decemberWasteControl } =
     await fetchCreatePrnViewDataInputs(request, keys)
 
-  const message = insufficientBalanceMessage(localise, {
+  const { errors, errorSummary } = insufficientBalanceError(request.t, {
     decemberWasteControlMode: decemberWasteControl.mode,
     isDecemberWaste: request.payload.isDecemberWaste,
     exceededBalance,
     noteType: getNoteType(request.payload.wasteProcessingType),
     wasteBalance
   })
-
-  const errors = { tonnage: { text: message } }
-  const errorSummary = {
-    title: localise(ERROR_SUMMARY_TITLE_KEY),
-    list: [{ text: message, href: '#tonnage' }]
-  }
 
   const viewData = buildCreatePrnViewData(request, {
     keys,

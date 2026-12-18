@@ -890,7 +890,7 @@ describe('#createPrnController', () => {
       }) => {
         const { result, statusCode } = await server.inject({
           method: 'GET',
-          url: `${reprocessorUrl}?error=insufficient_balance`,
+          url: `${reprocessorUrl}?error=insufficient_balance&exceededBalance=pool`,
           auth: mockAuth
         })
 
@@ -966,6 +966,44 @@ describe('#createPrnController', () => {
             'The tonnage you entered exceeds your available waste balance'
           )
         ).toBeDefined()
+      })
+
+      it('shows the error inline on the tonnage field as well as in the summary', async ({
+        server
+      }) => {
+        const { result } = await server.inject({
+          method: 'GET',
+          url: `${reprocessorUrl}?error=insufficient_balance&exceededBalance=pool`,
+          auth: mockAuth
+        })
+
+        const tonnageError = new JSDOM(result).window.document.querySelector(
+          '#tonnage-error'
+        )
+        expect(tonnageError?.textContent).toContain(
+          'The tonnage you entered exceeds your available waste balance'
+        )
+      })
+
+      it.for([
+        ['an unknown error', '?error=something_else'],
+        [
+          'an unknown exceeded balance',
+          '?error=insufficient_balance&exceededBalance=total'
+        ],
+        [
+          'an unknown pool',
+          '?error=insufficient_balance&pool=general&exceededBalance=pool'
+        ],
+        ['no exceeded balance', '?error=insufficient_balance']
+      ])('answers 400 for a query with %s', async ([, query], { server }) => {
+        const { statusCode } = await server.inject({
+          method: 'GET',
+          url: `${reprocessorUrl}${query}`,
+          auth: mockAuth
+        })
+
+        expect(statusCode).toBe(statusCodes.badRequest)
       })
 
       it('should not display error summary when no error query param', async ({

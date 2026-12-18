@@ -1,3 +1,7 @@
+import Joi from 'joi'
+
+import { errorCodes } from '#server/common/enums/error-codes.js'
+import { badRequest } from '#server/common/helpers/logging/cdp-boom.js'
 import { JOURNEY } from '#server/common/helpers/metrics/constants.js'
 import { metrics } from '#server/common/helpers/metrics/index.js'
 import { fetchRequiredAccreditation } from '#server/common/helpers/organisations/fetch-registration-with-accreditation.js'
@@ -9,51 +13,53 @@ import { fetchPrnWasteBalance } from './helpers/fetch-prn-waste-balance.js'
 import { prnsPath } from './helpers/prn-resource.js'
 import { resolveDecemberWasteControl } from './helpers/resolve-december-waste-choice.js'
 import {
-  insufficientBalanceMessage,
-  toExceededBalance
+  EXCEEDED_BALANCE,
+  INSUFFICIENT_BALANCE_ERROR,
+  insufficientBalanceError
 } from './helpers/insufficient-balance-error.js'
 import { buildCreatePrnViewData } from './view-data.js'
 
 /**
- * Build error data for insufficient balance redirect. `pool` and
- * `exceededBalance` come from discardDraftOverBalance in view-controller.js,
- * the only writer of the redirect: `pool` is `'december'` when the discarded
- * draft drew its December pool, and `exceededBalance` relays the backend's
- * refusal.
- * @param {(key: string, params?: object) => string} localise
- * @param {{
- *   decemberWasteControlMode: string,
- *   pool?: string,
- *   exceededBalance?: ExceededBalance,
- *   noteType: string,
- *   wasteBalance: WasteBalance | null
- * }} redirect
- * @returns {{errors: object, errorSummary: {title: string, list: Array}}}
+ * Where `discardDraftOverBalance` in view-controller.js, the only writer of
+ * the redirect, sends a draft the backend refused at confirm: `pool` is
+ * `'december'` when the draft drew its December pool, and `exceededBalance`
+ * relays the backend's refusal.
  */
-function buildInsufficientBalanceError(
-  localise,
-  { decemberWasteControlMode, pool, exceededBalance, noteType, wasteBalance }
-) {
-  const message = insufficientBalanceMessage(localise, {
-    decemberWasteControlMode,
-    isDecemberWaste: pool === 'december',
-    exceededBalance,
-    noteType,
-    wasteBalance
+const createPageQuery = Joi.object({
+  error: Joi.valid(INSUFFICIENT_BALANCE_ERROR),
+  pool: Joi.valid('december'),
+  exceededBalance: Joi.valid(...Object.values(EXCEEDED_BALANCE)).when('error', {
+    is: Joi.exist(),
+    then: Joi.required()
   })
-  return {
-    errors: {},
-    errorSummary: {
-      title: localise('prns:errorSummaryTitle'),
-      list: [{ text: message, href: '#tonnage' }]
-    }
-  }
-}
+}).unknown()
+
+/**
+ * @typedef {{ error?: undefined }
+ *   | { error: typeof INSUFFICIENT_BALANCE_ERROR, pool?: 'december', exceededBalance: ExceededBalance }} CreatePageQuery
+ */
 
 /** @satisfies {Partial<HapiServerRoute<HapiRequest>>} */
 export const controller = {
+  options: {
+    validate: {
+      query: createPageQuery,
+      failAction: () => {
+        throw badRequest(
+          'Create PRN query invalid',
+          errorCodes.prnCreateQueryInvalid,
+          {
+            event: {
+              action: 'prn_create_query_invalid',
+              reason: 'query not written by the insufficient balance redirect'
+            }
+          }
+        )
+      }
+    }
+  },
   /**
-   * @param {HapiRequest & { params: PrnListParams }} request
+   * @param {HapiRequest & { params: PrnListParams, query: CreatePageQuery }} request
    * @param {ResponseToolkit} h
    */
   async handler(request, h) {
@@ -95,16 +101,13 @@ export const controller = {
 
     await metrics.journey.start(request, JOURNEY.createPrn, prnsPath(keys))
 
-    // Check for insufficient balance error from redirect
+    const { query } = request
 
-    const { t: localise } = request
-    const errorParam = request.query.error
-
-    if (errorParam === 'insufficient_balance') {
-      const { errors, errorSummary } = buildInsufficientBalanceError(localise, {
+    if (query.error === INSUFFICIENT_BALANCE_ERROR) {
+      const { errors, errorSummary } = insufficientBalanceError(request.t, {
         decemberWasteControlMode: decemberWasteControl.mode,
-        pool: /** @type {string | undefined} */ (request.query.pool),
-        exceededBalance: toExceededBalance(request.query.exceededBalance),
+        isDecemberWaste: query.pool === 'december',
+        exceededBalance: query.exceededBalance,
         noteType,
         wasteBalance
       })
@@ -119,6 +122,5 @@ export const controller = {
  * @import { ResponseToolkit } from '@hapi/hapi'
  * @import { HapiRequest, HapiServerRoute } from '#server/common/hapi-types.js'
  * @import { PrnListParams } from './helpers/session-types.js'
- * @import { WasteBalance } from '#server/common/helpers/waste-balance/types.js'
  * @import { ExceededBalance } from './helpers/insufficient-balance-error.js'
  */
