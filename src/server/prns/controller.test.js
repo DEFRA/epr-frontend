@@ -916,6 +916,58 @@ describe('#createPrnController', () => {
         ).toBeDefined()
       })
 
+      it('shows the total balance message when redirected after the combined balance was exceeded in pool mode', async ({
+        server
+      }) => {
+        vi.mocked(fetchDecemberPrnEligibility).mockResolvedValue({
+          mode: 'pool',
+          windowOpen: true
+        })
+        vi.mocked(fetchPrnWasteBalance).mockResolvedValue({
+          amount: -1,
+          availableAmount: -1,
+          decemberAmount: 10,
+          decemberAvailableAmount: 10,
+          nonDecemberAvailableAmount: -11
+        })
+
+        const { result } = await server.inject({
+          method: 'GET',
+          url: `${reprocessorUrl}?error=insufficient_balance&pool=december&exceededBalance=combined`,
+          auth: mockAuth
+        })
+
+        const errorSummary = new JSDOM(result).window.document.querySelector(
+          '.govuk-error-summary'
+        )
+        expect(
+          getByText(
+            errorSummary,
+            'The PRN tonnage entered is more than your available total tonnage waste balance (-1.00)'
+          )
+        ).toBeDefined()
+      })
+
+      it('shows the general message when redirected after the combined balance was exceeded outside pool mode', async ({
+        server
+      }) => {
+        const { result } = await server.inject({
+          method: 'GET',
+          url: `${reprocessorUrl}?error=insufficient_balance&exceededBalance=combined`,
+          auth: mockAuth
+        })
+
+        const errorSummary = new JSDOM(result).window.document.querySelector(
+          '.govuk-error-summary'
+        )
+        expect(
+          getByText(
+            errorSummary,
+            'The tonnage you entered exceeds your available waste balance'
+          )
+        ).toBeDefined()
+      })
+
       it('should not display error summary when no error query param', async ({
         server
       }) => {

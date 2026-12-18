@@ -983,6 +983,58 @@ describe('#postCreatePrnController', () => {
           'exceeds your available non-December waste balance'
         )
       })
+
+      it('shows the total balance message when the backend rejects with the combined balance exceeded', async ({
+        server
+      }) => {
+        vi.mocked(fetchDecemberPrnEligibility).mockResolvedValue({
+          mode: 'pool',
+          windowOpen: true
+        })
+        vi.mocked(fetchPrnWasteBalance).mockResolvedValue({
+          amount: -1,
+          availableAmount: -1,
+          decemberAmount: 10,
+          decemberAvailableAmount: 10,
+          nonDecemberAvailableAmount: -11
+        })
+        const boom = Boom.conflict(
+          'Insufficient combined available waste balance'
+        )
+        boom.output.payload.code = 'INSUFFICIENT_AVAILABLE_BALANCE'
+        boom.output.payload.exceededBalance = 'combined'
+        vi.mocked(createPrn).mockRejectedValue(boom)
+
+        const { cookie, crumb } = await getCsrfToken(server, url, {
+          auth: mockAuth
+        })
+
+        const { result, statusCode } = await server.inject({
+          method: 'POST',
+          url,
+          auth: mockAuth,
+          headers: { cookie },
+          payload: {
+            ...validPayload,
+            tonnage: '10',
+            isDecemberWaste: 'true',
+            crumb
+          }
+        })
+
+        expect(statusCode).toBe(statusCodes.ok)
+
+        const { body } = new JSDOM(result).window.document
+        const expected =
+          'The PRN tonnage entered is more than your available total tonnage waste balance (-1.00)'
+
+        expect(body.querySelector('#tonnage-error').textContent).toContain(
+          expected
+        )
+        expect(
+          getByText(body.querySelector('.govuk-error-summary'), expected)
+        ).toBeDefined()
+      })
     })
 
     describe('when API call fails', () => {

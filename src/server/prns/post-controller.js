@@ -19,7 +19,10 @@ import { toAccreditationKeys } from './helpers/fetch-prn-context.js'
 import { fetchPrnWasteBalance } from './helpers/fetch-prn-waste-balance.js'
 import { prnsPath } from './helpers/prn-resource.js'
 import { resolveDecemberWasteControl } from './helpers/resolve-december-waste-choice.js'
-import { resolveInsufficientBalanceMessageKey } from './helpers/insufficient-balance-error.js'
+import {
+  insufficientBalanceMessage,
+  isInsufficientBalanceRefusal
+} from './helpers/insufficient-balance-error.js'
 import { tonnageToWords } from './helpers/tonnage-to-words.js'
 import { buildCreatePrnViewData } from './view-data.js'
 
@@ -29,13 +32,6 @@ const MIN_TONNAGE = 1
 
 const CREATE_VIEW = 'prns/create'
 const ERROR_SUMMARY_TITLE_KEY = 'prns:errorSummaryTitle'
-
-// Contract shared with the backend: the create-draft route returns this code
-// in the 409 body when the requested tonnage exceeds the available balance.
-// The backend owns the rule; the frontend only renders its verdict. Until the
-// backend emits this code the branch is inert, so behaviour degrades to the
-// existing confirm-time check.
-const INSUFFICIENT_BALANCE_CODE = 'INSUFFICIENT_AVAILABLE_BALANCE'
 
 const ERROR_KEYS = Object.freeze({
   notesTooLong: 'notesTooLong',
@@ -182,25 +178,32 @@ async function fetchCreatePrnViewDataInputs(request, keys) {
 /**
  * Re-render the create form when the backend rejects draft creation because
  * the entered tonnage exceeds the available waste balance. The rejection
- * decision is the backend's; the frontend picks the message wording from
- * which pot the operator submitted, since the backend's 409 carries no pool
- * discriminator by design (ADR-0049).
+ * decision is the backend's: its 409 says which balance was exceeded, and the
+ * pool is the one the operator submitted.
  * @param {HapiRequest & { params: PrnListParams, payload: CreatePrnPayload }} request
  * @param {ResponseToolkit} h
  * @param {Array<WasteOrganisation>} organisations
+ * @param {string} [exceededBalance]
  */
-async function handleInsufficientBalance(request, h, organisations) {
+async function handleInsufficientBalance(
+  request,
+  h,
+  organisations,
+  exceededBalance
+) {
   const keys = toAccreditationKeys(request.params)
   const { t: localise } = request
 
   const { registration, wasteBalance, decemberWasteControl } =
     await fetchCreatePrnViewDataInputs(request, keys)
 
-  const messageKey = resolveInsufficientBalanceMessageKey(
-    decemberWasteControl.mode,
-    request.payload.isDecemberWaste
-  )
-  const message = localise(messageKey)
+  const message = insufficientBalanceMessage(localise, {
+    decemberWasteControlMode: decemberWasteControl.mode,
+    isDecemberWaste: request.payload.isDecemberWaste,
+    exceededBalance,
+    noteType: getNoteType(request.payload.wasteProcessingType),
+    wasteBalance
+  })
 
   const errors = { tonnage: { text: message } }
   const errorSummary = {
@@ -396,8 +399,13 @@ export const postController = {
 
       return h.redirect(`${prnsPath(keys)}/${result.id}/view`)
     } catch (error) {
-      if (error.output?.payload?.code === INSUFFICIENT_BALANCE_CODE) {
-        return handleInsufficientBalance(request, h, organisations)
+      if (isInsufficientBalanceRefusal(error)) {
+        return handleInsufficientBalance(
+          request,
+          h,
+          organisations,
+          error.output.payload.exceededBalance
+        )
       }
 
       if (isClosedYearRefusal(error)) {

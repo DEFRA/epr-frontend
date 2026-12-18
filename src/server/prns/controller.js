@@ -8,29 +8,36 @@ import { toAccreditationKeys } from './helpers/fetch-prn-context.js'
 import { fetchPrnWasteBalance } from './helpers/fetch-prn-waste-balance.js'
 import { prnsPath } from './helpers/prn-resource.js'
 import { resolveDecemberWasteControl } from './helpers/resolve-december-waste-choice.js'
-import { resolveInsufficientBalanceMessageKey } from './helpers/insufficient-balance-error.js'
+import { insufficientBalanceMessage } from './helpers/insufficient-balance-error.js'
 import { buildCreatePrnViewData } from './view-data.js'
 
 /**
- * Build error data for insufficient balance redirect. `pool` is `'december'`
- * when the discarded draft over-spent its December pool - see
- * discardDraftOverBalance in view-controller.js, the only writer of the
- * `pool` query param.
- * @param {(key: string) => string} localise
- * @param {string} decemberWasteControlMode
- * @param {string} [pool]
+ * Build error data for insufficient balance redirect. `pool` and
+ * `exceededBalance` come from discardDraftOverBalance in view-controller.js,
+ * the only writer of the redirect: `pool` is `'december'` when the discarded
+ * draft drew its December pool, and `exceededBalance` relays the backend's
+ * refusal.
+ * @param {(key: string, params?: object) => string} localise
+ * @param {{
+ *   decemberWasteControlMode: string,
+ *   pool?: string,
+ *   exceededBalance?: string,
+ *   noteType: string,
+ *   wasteBalance: WasteBalance | null
+ * }} redirect
  * @returns {{errors: object, errorSummary: {title: string, list: Array}}}
  */
 function buildInsufficientBalanceError(
   localise,
-  decemberWasteControlMode,
-  pool
+  { decemberWasteControlMode, pool, exceededBalance, noteType, wasteBalance }
 ) {
-  const messageKey = resolveInsufficientBalanceMessageKey(
+  const message = insufficientBalanceMessage(localise, {
     decemberWasteControlMode,
-    pool === 'december'
-  )
-  const message = localise(messageKey)
+    isDecemberWaste: pool === 'december',
+    exceededBalance,
+    noteType,
+    wasteBalance
+  })
   return {
     errors: {},
     errorSummary: {
@@ -67,7 +74,7 @@ export const controller = {
         fetchDecemberPrnEligibility(keys, backendToken)
       ])
 
-    const { noteTypePlural } = getNoteTypeDisplayNames(registration)
+    const { noteType, noteTypePlural } = getNoteTypeDisplayNames(registration)
     const decemberWasteControl = resolveDecemberWasteControl(
       decemberPrnEligibility,
       request.t,
@@ -91,11 +98,15 @@ export const controller = {
     const errorParam = request.query.error
 
     if (errorParam === 'insufficient_balance') {
-      const { errors, errorSummary } = buildInsufficientBalanceError(
-        localise,
-        decemberWasteControl.mode,
-        /** @type {string | undefined} */ (request.query.pool)
-      )
+      const { errors, errorSummary } = buildInsufficientBalanceError(localise, {
+        decemberWasteControlMode: decemberWasteControl.mode,
+        pool: /** @type {string | undefined} */ (request.query.pool),
+        exceededBalance: /** @type {string | undefined} */ (
+          request.query.exceededBalance
+        ),
+        noteType,
+        wasteBalance
+      })
       return h.view('prns/create', { ...viewData, errors, errorSummary })
     }
 
@@ -107,4 +118,5 @@ export const controller = {
  * @import { ResponseToolkit } from '@hapi/hapi'
  * @import { HapiRequest, HapiServerRoute } from '#server/common/hapi-types.js'
  * @import { PrnListParams } from './helpers/session-types.js'
+ * @import { WasteBalance } from '#server/common/helpers/waste-balance/types.js'
  */

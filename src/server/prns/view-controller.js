@@ -7,9 +7,6 @@ import {
 } from '#server/common/helpers/logging/cdp-boom.js'
 import { fetchRequiredAccreditation } from '#server/common/helpers/organisations/fetch-registration-with-accreditation.js'
 import { getNoteTypeDisplayNames } from '#server/common/helpers/prns/registration-helpers.js'
-import { availableForPool } from '#server/common/helpers/waste-balance/available-for-pool.js'
-import { fetchDecemberPrnEligibility } from './helpers/fetch-december-prn-eligibility.js'
-import { DECEMBER_WASTE_CONTROL } from './helpers/december-waste-control.js'
 import { buildAccreditationRows } from './helpers/build-accreditation-rows.js'
 import {
   closedYearSendsTo,
@@ -25,8 +22,8 @@ import { getIssuedToOrgDisplayName } from '#server/common/helpers/waste-organisa
 import { JOURNEY } from '#server/common/helpers/metrics/constants.js'
 import { metrics } from '#server/common/helpers/metrics/index.js'
 import { toAccreditationKeys } from './helpers/fetch-prn-context.js'
-import { fetchOrganisationWasteBalances } from '#server/common/helpers/waste-balance/fetch-organisation-waste-balances.js'
 import { buildNoteBreadcrumbs } from './helpers/build-note-breadcrumbs.js'
+import { isInsufficientBalanceRefusal } from './helpers/insufficient-balance-error.js'
 import { fetchPackagingRecyclingNote } from './helpers/fetch-packaging-recycling-note.js'
 import { getStatusConfig } from './helpers/get-status-config.js'
 import { noteReturn } from './helpers/note-return-path.js'
@@ -83,38 +80,16 @@ export const viewPostController = {
     }
 
     try {
-      const [{ accreditation }, eligibility] = await Promise.all([
-        fetchRequiredAccreditation(keys, backendToken),
-        fetchDecemberPrnEligibility(keys, backendToken)
-      ])
+      const { accreditation } = await fetchRequiredAccreditation(
+        keys,
+        backendToken
+      )
 
       if (!isYearOpen(accreditation)) {
         return h.redirect(closedYearSendsTo.note(request.params))
       }
 
-      // A failed read fails the confirmation, so an outage never discards a draft
-      const balances = await fetchOrganisationWasteBalances(
-        keys.organisationNumber,
-        keys.year,
-        backendToken
-      )
-      const balance = balances[accreditation.accreditationNumber] ?? {
-        amount: 0,
-        availableAmount: 0
-      }
-      const availableAmount = availableForPool(
-        balance,
-        prnDraft.isDecemberWaste &&
-          eligibility.mode === DECEMBER_WASTE_CONTROL.selectPool
-      )
-      const draftParams = { keys, prnId, prnDraft }
-
-      return await (prnDraft.tonnage > availableAmount
-        ? discardDraftOverBalance(request, h, {
-            ...draftParams,
-            availableAmount
-          })
-        : confirmDraft(request, h, draftParams))
+      return await confirmDraft(request, h, { keys, prnId, prnDraft })
     } catch (error) {
       if (isClosedYearRefusal(error)) {
         return h.redirect(closedYearSendsTo.note(request.params))
@@ -139,22 +114,23 @@ export const viewPostController = {
 }
 
 /**
- * Discards a draft whose tonnage no longer fits the available waste balance.
+ * Discards a draft the backend refused to confirm because its tonnage no
+ * longer fits the waste balance, and returns the operator to the create form.
  * @param {HapiRequest} request
  * @param {ResponseToolkit} h
- * @param {DraftParams & { availableAmount: number }} params
+ * @param {DraftParams & { exceededBalance?: string }} params
  */
 const discardDraftOverBalance = async (
   request,
   h,
-  { keys, prnId, availableAmount, prnDraft }
+  { keys, prnId, prnDraft, exceededBalance }
 ) => {
   request.logger.warn({
     message: 'PRN tonnage exceeds available waste balance',
     event: {
       action: 'prn_tonnage_exceeds_balance',
       reference: prnId,
-      reason: `tonnage=${prnDraft.tonnage} availableAmount=${availableAmount}`
+      reason: `tonnage=${prnDraft.tonnage} exceededBalance=${exceededBalance}`
     }
   })
 
@@ -167,40 +143,56 @@ const discardDraftOverBalance = async (
 
   request.yar.clear('prnDraft')
 
-  const poolParam = prnDraft.isDecemberWaste ? '&pool=december' : ''
+  const query = new URLSearchParams({
+    error: 'insufficient_balance',
+    ...(prnDraft.isDecemberWaste && { pool: 'december' }),
+    ...(exceededBalance && { exceededBalance })
+  })
 
-  return h.redirect(
-    `${prnsPath(keys)}/create?error=insufficient_balance${poolParam}`
-  )
+  return h.redirect(`${prnsPath(keys)}/create?${query}`)
 }
 
 /**
- * Moves a draft to awaiting authorisation, ending the create journey.
+ * Moves a draft to awaiting authorisation, ending the create journey. The
+ * backend decides whether the waste balance covers it; a refusal discards
+ * the draft.
  * @param {HapiRequest} request
  * @param {ResponseToolkit} h
  * @param {DraftParams} params
  */
 const confirmDraft = async (request, h, { keys, prnId, prnDraft }) => {
-  const result = await updatePrnStatus(
-    keys,
-    prnId,
-    { status: prnStatuses.awaitingAuthorisation },
-    request.auth.credentials.backendToken
-  )
+  try {
+    const result = await updatePrnStatus(
+      keys,
+      prnId,
+      { status: prnStatuses.awaitingAuthorisation },
+      request.auth.credentials.backendToken
+    )
 
-  request.yar.clear('prnDraft')
-  request.yar.set('prnCreated', {
-    id: result.id,
-    tonnage: result.tonnage,
-    material: result.material,
-    status: result.status,
-    wasteProcessingType: prnDraft.wasteProcessingType,
-    isDecemberWaste: prnDraft.isDecemberWaste
-  })
+    request.yar.clear('prnDraft')
+    request.yar.set('prnCreated', {
+      id: result.id,
+      tonnage: result.tonnage,
+      material: result.material,
+      status: result.status,
+      wasteProcessingType: prnDraft.wasteProcessingType,
+      isDecemberWaste: prnDraft.isDecemberWaste
+    })
 
-  await metrics.journey.end(request, JOURNEY.createPrn, prnsPath(keys))
+    await metrics.journey.end(request, JOURNEY.createPrn, prnsPath(keys))
 
-  return h.redirect(`${prnsPath(keys)}/${prnId}/created`)
+    return h.redirect(`${prnsPath(keys)}/${prnId}/created`)
+  } catch (error) {
+    if (isInsufficientBalanceRefusal(error)) {
+      return discardDraftOverBalance(request, h, {
+        keys,
+        prnId,
+        prnDraft,
+        exceededBalance: error.output.payload.exceededBalance
+      })
+    }
+    throw error
+  }
 }
 
 /**

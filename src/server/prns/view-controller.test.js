@@ -61,7 +61,10 @@ const { updatePrnStatus } = await import('./helpers/update-prn-status.js')
 const { fetchOrganisationWasteBalances } =
   await import('#server/common/helpers/waste-balance/fetch-organisation-waste-balances.js')
 
-/** @import { WasteBalance } from '#server/common/helpers/waste-balance/types.js' */
+/**
+ * @import { HapiServer } from '#server/common/hapi-types.js'
+ * @import { WasteBalance } from '#server/common/helpers/waste-balance/types.js'
+ */
 
 /**
  * The organisation's balances, holding this accreditation's when given one.
@@ -1988,14 +1991,11 @@ describe('#viewController', () => {
         expect(statusCode).toBe(statusCodes.forbidden)
       })
 
-      it('cancels draft and redirects to error when tonnage exceeds available waste balance', async ({
-        server
-      }) => {
-        mockBalance({
-          amount: 1000,
-          availableAmount: 50
-        })
-
+      /**
+       * Creates the draft, then confirms it, returning the confirm response.
+       * @param {HapiServer} server
+       */
+      const createThenConfirm = async (server) => {
         const { cookie: csrfCookie, crumb } = await getCsrfToken(
           server,
           createUrl,
@@ -2010,356 +2010,100 @@ describe('#viewController', () => {
           payload: { ...validPayload, crumb }
         })
 
-        const createCookieValues = extractCookieValues(
-          createResponse.headers['set-cookie']
-        )
-        const cookies = mergeCookies(csrfCookie, ...createCookieValues)
-
-        const { statusCode, headers } = await server.inject({
+        return server.inject({
           method: 'POST',
           url: viewUrl,
           auth: mockAuth,
-          headers: { cookie: cookies },
+          headers: {
+            cookie: mergeCookies(
+              csrfCookie,
+              ...extractCookieValues(createResponse.headers['set-cookie'])
+            )
+          },
           payload: { crumb }
         })
+      }
+
+      /**
+       * The backend's refusal of a raise its balances cannot cover.
+       * @param {string} exceededBalance
+       */
+      const insufficientBalanceRefusal = async (exceededBalance) => {
+        const Boom = await import('@hapi/boom')
+        const refusal = Boom.default.conflict(
+          'Insufficient available waste balance'
+        )
+        refusal.output.payload.code = 'INSUFFICIENT_AVAILABLE_BALANCE'
+        refusal.output.payload.exceededBalance = exceededBalance
+        return refusal
+      }
+
+      it('discards the draft and redirects naming the combined balance when the backend refuses the confirm', async ({
+        server
+      }) => {
+        vi.mocked(createPrn).mockResolvedValue(
+          asCreatePrnResponse({ ...mockPrnCreated, isDecemberWaste: true })
+        )
+        vi.mocked(updatePrnStatus).mockRejectedValueOnce(
+          await insufficientBalanceRefusal('combined')
+        )
+
+        const { statusCode, headers } = await createThenConfirm(server)
 
         expect(statusCode).toBe(statusCodes.found)
-        expect(headers.location).toContain(createUrl)
-        expect(headers.location).toContain('error=insufficient_balance')
-        expect(updatePrnStatus).toHaveBeenCalledWith(
+        expect(headers.location).toBe(
+          `${createUrl}?error=insufficient_balance&pool=december&exceededBalance=combined`
+        )
+        expect(updatePrnStatus).toHaveBeenLastCalledWith(
           keys,
           prnId,
           { status: 'discarded' },
           mockCredentials.backendToken
         )
-
         expect(server.loggerMocks.warn).toHaveBeenCalledWith({
           message: 'PRN tonnage exceeds available waste balance',
           event: {
             action: 'prn_tonnage_exceeds_balance',
             reference: prnId,
-            reason: 'tonnage=100 availableAmount=50'
+            reason: 'tonnage=100 exceededBalance=combined'
           }
         })
       })
 
-      it('proceeds when tonnage is within available waste balance', async ({
+      it('discards the draft and redirects naming the pool when the backend refuses the confirm', async ({
         server
       }) => {
-        mockBalance({
-          amount: 1000,
-          availableAmount: 100
-        })
-
-        const { cookie: csrfCookie, crumb } = await getCsrfToken(
-          server,
-          createUrl,
-          { auth: mockAuth }
+        vi.mocked(updatePrnStatus).mockRejectedValueOnce(
+          await insufficientBalanceRefusal('pool')
         )
 
-        const createResponse = await server.inject({
-          method: 'POST',
-          url: createUrl,
-          auth: mockAuth,
-          headers: { cookie: csrfCookie },
-          payload: { ...validPayload, crumb }
-        })
-
-        const createCookieValues = extractCookieValues(
-          createResponse.headers['set-cookie']
-        )
-        const cookies = mergeCookies(csrfCookie, ...createCookieValues)
-
-        const { statusCode, headers } = await server.inject({
-          method: 'POST',
-          url: viewUrl,
-          auth: mockAuth,
-          headers: { cookie: cookies },
-          payload: { crumb }
-        })
-
-        const createdUrl = `/organisations/${organisationNumber}/registrations/${registrationNumber}/accreditations/${year}/packaging-recycling-notes/${prnId}/created`
+        const { statusCode, headers } = await createThenConfirm(server)
 
         expect(statusCode).toBe(statusCodes.found)
-        expect(headers.location).toBe(createdUrl)
-        expect(updatePrnStatus).toHaveBeenCalledWith(
-          keys,
-          prnId,
-          { status: 'awaiting_authorisation' },
-          mockCredentials.backendToken
+        expect(headers.location).toBe(
+          `${createUrl}?error=insufficient_balance&exceededBalance=pool`
         )
       })
 
-      it('discards a December draft whose tonnage fits the total but not the December pool', async ({
-        server
-      }) => {
-        vi.mocked(createPrn).mockResolvedValue(
-          asCreatePrnResponse({ ...mockPrnCreated, isDecemberWaste: true })
+      it('confirms without reading the waste balance', async ({ server }) => {
+        const { headers } = await createThenConfirm(server)
+
+        expect(headers.location).toBe(
+          `/organisations/${organisationNumber}/registrations/${registrationNumber}/accreditations/${year}/packaging-recycling-notes/${prnId}/created`
         )
-        mockBalance({
-          amount: 1000,
-          availableAmount: 1000,
-          decemberAmount: 60,
-          decemberAvailableAmount: 60
-        })
-        vi.mocked(fetchDecemberPrnEligibility).mockResolvedValue({
-          mode: 'pool',
-          windowOpen: true
-        })
-
-        const { cookie: csrfCookie, crumb } = await getCsrfToken(
-          server,
-          createUrl,
-          { auth: mockAuth }
-        )
-
-        const createResponse = await server.inject({
-          method: 'POST',
-          url: createUrl,
-          auth: mockAuth,
-          headers: { cookie: csrfCookie },
-          payload: { ...validPayload, tonnage: '100', crumb }
-        })
-
-        const createCookieValues = extractCookieValues(
-          createResponse.headers['set-cookie']
-        )
-        const cookies = mergeCookies(csrfCookie, ...createCookieValues)
-
-        const { statusCode, headers } = await server.inject({
-          method: 'POST',
-          url: viewUrl,
-          auth: mockAuth,
-          headers: { cookie: cookies },
-          payload: { crumb }
-        })
-
-        expect(statusCode).toBe(statusCodes.found)
-        expect(headers.location).toContain('error=insufficient_balance')
+        expect(fetchOrganisationWasteBalances).not.toHaveBeenCalled()
       })
 
-      it('confirms a general draft whose tonnage fits total minus the reserved December pool', async ({
+      it('throws a 500 when discarding the refused draft fails', async ({
         server
       }) => {
-        vi.mocked(createPrn).mockResolvedValue(
-          asCreatePrnResponse({ ...mockPrnCreated, isDecemberWaste: false })
-        )
-        mockBalance({
-          amount: 1000,
-          availableAmount: 1100,
-          decemberAmount: 50,
-          decemberAvailableAmount: 50,
-          nonDecemberAvailableAmount: 1050
-        })
-        vi.mocked(fetchDecemberPrnEligibility).mockResolvedValue({
-          mode: 'pool',
-          windowOpen: true
-        })
+        vi.mocked(updatePrnStatus)
+          .mockRejectedValueOnce(await insufficientBalanceRefusal('pool'))
+          .mockRejectedValueOnce(new Error('Backend error'))
 
-        const { cookie: csrfCookie, crumb } = await getCsrfToken(
-          server,
-          createUrl,
-          { auth: mockAuth }
-        )
-
-        const createResponse = await server.inject({
-          method: 'POST',
-          url: createUrl,
-          auth: mockAuth,
-          headers: { cookie: csrfCookie },
-          payload: { ...validPayload, tonnage: '100', crumb }
-        })
-
-        const createCookieValues = extractCookieValues(
-          createResponse.headers['set-cookie']
-        )
-        const cookies = mergeCookies(csrfCookie, ...createCookieValues)
-
-        const { statusCode, headers } = await server.inject({
-          method: 'POST',
-          url: viewUrl,
-          auth: mockAuth,
-          headers: { cookie: cookies },
-          payload: { crumb }
-        })
-
-        const createdUrl = `/organisations/${organisationNumber}/registrations/${registrationNumber}/accreditations/${year}/packaging-recycling-notes/${prnId}/created`
-
-        expect(statusCode).toBe(statusCodes.found)
-        expect(headers.location).toBe(createdUrl)
-      })
-
-      it('discards a general draft whose tonnage exceeds total minus the reserved December pool', async ({
-        server
-      }) => {
-        vi.mocked(createPrn).mockResolvedValue(
-          asCreatePrnResponse({ ...mockPrnCreated, isDecemberWaste: false })
-        )
-        mockBalance({
-          amount: 1000,
-          availableAmount: 130,
-          decemberAmount: 50,
-          decemberAvailableAmount: 50,
-          nonDecemberAvailableAmount: 80
-        })
-        vi.mocked(fetchDecemberPrnEligibility).mockResolvedValue({
-          mode: 'pool',
-          windowOpen: true
-        })
-
-        const { cookie: csrfCookie, crumb } = await getCsrfToken(
-          server,
-          createUrl,
-          { auth: mockAuth }
-        )
-
-        const createResponse = await server.inject({
-          method: 'POST',
-          url: createUrl,
-          auth: mockAuth,
-          headers: { cookie: csrfCookie },
-          payload: { ...validPayload, tonnage: '100', crumb }
-        })
-
-        const createCookieValues = extractCookieValues(
-          createResponse.headers['set-cookie']
-        )
-        const cookies = mergeCookies(csrfCookie, ...createCookieValues)
-
-        const { statusCode, headers } = await server.inject({
-          method: 'POST',
-          url: viewUrl,
-          auth: mockAuth,
-          headers: { cookie: cookies },
-          payload: { crumb }
-        })
-
-        expect(statusCode).toBe(statusCodes.found)
-        expect(headers.location).toContain('error=insufficient_balance')
-      })
-
-      it('confirms a disclosure-only December draft against the total, when the accreditation has no separate December pool', async ({
-        server
-      }) => {
-        vi.mocked(createPrn).mockResolvedValue(
-          asCreatePrnResponse({ ...mockPrnCreated, isDecemberWaste: true })
-        )
-        mockBalance({
-          amount: 1000,
-          availableAmount: 1000
-        })
-
-        const { cookie: csrfCookie, crumb } = await getCsrfToken(
-          server,
-          createUrl,
-          { auth: mockAuth }
-        )
-
-        const createResponse = await server.inject({
-          method: 'POST',
-          url: createUrl,
-          auth: mockAuth,
-          headers: { cookie: csrfCookie },
-          payload: { ...validPayload, tonnage: '100', crumb }
-        })
-
-        const createCookieValues = extractCookieValues(
-          createResponse.headers['set-cookie']
-        )
-        const cookies = mergeCookies(csrfCookie, ...createCookieValues)
-
-        const { statusCode, headers } = await server.inject({
-          method: 'POST',
-          url: viewUrl,
-          auth: mockAuth,
-          headers: { cookie: cookies },
-          payload: { crumb }
-        })
-
-        const createdUrl = `/organisations/${organisationNumber}/registrations/${registrationNumber}/accreditations/${year}/packaging-recycling-notes/${prnId}/created`
-
-        expect(statusCode).toBe(statusCodes.found)
-        expect(headers.location).toBe(createdUrl)
-      })
-
-      it('treats an accreditation with no balance as zero available', async ({
-        server
-      }) => {
-        mockBalance(null)
-
-        const { cookie: csrfCookie, crumb } = await getCsrfToken(
-          server,
-          createUrl,
-          { auth: mockAuth }
-        )
-
-        const createResponse = await server.inject({
-          method: 'POST',
-          url: createUrl,
-          auth: mockAuth,
-          headers: { cookie: csrfCookie },
-          payload: { ...validPayload, crumb }
-        })
-
-        const createCookieValues = extractCookieValues(
-          createResponse.headers['set-cookie']
-        )
-        const cookies = mergeCookies(csrfCookie, ...createCookieValues)
-
-        const { statusCode, headers } = await server.inject({
-          method: 'POST',
-          url: viewUrl,
-          auth: mockAuth,
-          headers: { cookie: cookies },
-          payload: { crumb }
-        })
-
-        expect(statusCode).toBe(statusCodes.found)
-        expect(headers.location).toContain('error=insufficient_balance')
-        expect(updatePrnStatus).toHaveBeenCalledWith(
-          keys,
-          prnId,
-          { status: 'discarded' },
-          mockCredentials.backendToken
-        )
-      })
-
-      it('keeps the draft when the waste balance cannot be read', async ({
-        server
-      }) => {
-        vi.mocked(fetchOrganisationWasteBalances).mockRejectedValue(
-          new Error('backend unavailable')
-        )
-
-        const { cookie: csrfCookie, crumb } = await getCsrfToken(
-          server,
-          createUrl,
-          { auth: mockAuth }
-        )
-
-        const createResponse = await server.inject({
-          method: 'POST',
-          url: createUrl,
-          auth: mockAuth,
-          headers: { cookie: csrfCookie },
-          payload: { ...validPayload, crumb }
-        })
-
-        const cookies = mergeCookies(
-          csrfCookie,
-          ...extractCookieValues(createResponse.headers['set-cookie'])
-        )
-
-        const { statusCode } = await server.inject({
-          method: 'POST',
-          url: viewUrl,
-          auth: mockAuth,
-          headers: { cookie: cookies },
-          payload: { crumb }
-        })
+        const { statusCode } = await createThenConfirm(server)
 
         expect(statusCode).toBe(statusCodes.internalServerError)
-        expect(updatePrnStatus).not.toHaveBeenCalled()
       })
     })
   })
