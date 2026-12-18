@@ -44,8 +44,8 @@ export const isInsufficientBalanceRefusal = (error) =>
  * The tonnage error for a refused raise. In pool mode the operator chose a
  * pot themselves, so the message names that pot, or the total when the
  * combined balance was the lower; otherwise the page shows one balance and
- * the general message fits, as it does when the balance can't be read to
- * state the total.
+ * the general message fits. When the balance can't be read, the total
+ * message leaves out the figure.
  * @param {(key: string, params?: object) => string} localise
  * @param {{
  *   decemberWasteControlMode: string,
@@ -76,7 +76,9 @@ export function insufficientBalanceMessage(
           noteType,
           balance: formatTonnage(wasteBalance.availableAmount)
         })
-      : localise('prns:insufficientBalanceError')
+      : localise('prns:errors:insufficientTotalBalanceWithoutFigure', {
+          noteType
+        })
   }
 
   return localise(

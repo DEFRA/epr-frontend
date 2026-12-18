@@ -68,13 +68,15 @@ describe(insufficientBalanceMessage, () => {
     )
   })
 
-  it('gives the general message when the combined balance was exceeded but the balance could not be read', () => {
+  it('names the total balance without a figure when the combined balance was exceeded but the balance could not be read', () => {
     expect(
       messageFor({
         exceededBalance: EXCEEDED_BALANCE.combined,
         wasteBalance: null
       })
-    ).toBe('prns:insufficientBalanceError')
+    ).toBe(
+      'prns:errors:insufficientTotalBalanceWithoutFigure:{"noteType":"PERN"}'
+    )
   })
 
   it.each([
