@@ -16,15 +16,18 @@ export const prnIssuingWindowAddress = ({ keys, year }) => ({
 })
 
 /**
- * @param {PrnIssuingWindowKey} key
- * @param {{ backendToken: BackendToken, logger: TypedLogger }} reader
+ * @param {PrnIssuingWindowKey & { backendToken: BackendToken, logger: TypedLogger }} params
  * @returns {Promise<ActivityWindow | null>}
  */
-export const readPrnIssuingWindow = (key, reader) =>
-  readActivityWindowOrNone(prnIssuingWindowAddress(key), reader, {
-    message: 'Failed to read the PRN issuing window',
-    event: { action: 'read_prn_issuing_window', reason: `year=${key.year}` }
-  })
+export const readPrnIssuingWindow = ({ backendToken, logger, ...key }) =>
+  readActivityWindowOrNone(
+    prnIssuingWindowAddress(key),
+    { backendToken, logger },
+    {
+      message: 'Failed to read the PRN issuing window',
+      event: { action: 'read_prn_issuing_window', reason: `year=${key.year}` }
+    }
+  )
 
 /**
  * @import { ActivityWindow, ActivityWindowAddress } from '#server/common/helpers/activity-window.js'

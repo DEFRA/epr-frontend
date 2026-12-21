@@ -54,10 +54,23 @@ export const isCalendarDate = (value) => {
 
 /**
  * @param {CalendarDate} date
+ * @param {number} days
  * @returns {CalendarDate}
  */
-export const dayBefore = (date) => {
+export const daysBefore = (date, days) => {
   const shifted = new Date(date)
-  shifted.setUTCDate(shifted.getUTCDate() - 1)
+  shifted.setUTCDate(shifted.getUTCDate() - days)
   return utcCalendarDate(shifted)
 }
+
+/**
+ * @param {CalendarDate} date
+ * @returns {CalendarDate}
+ */
+export const dayBefore = (date) => daysBefore(date, 1)
+
+/**
+ * @param {CalendarDate} date
+ * @param {CalendarDate} earliest
+ */
+export const isOnOrAfter = (date, earliest) => date >= earliest

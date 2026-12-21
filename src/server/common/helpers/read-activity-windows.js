@@ -21,14 +21,22 @@ export const NO_ACTIVITY_WINDOWS = Object.freeze({
 /**
  * Every window of a registration's year, each read once: summary log uploads
  * where it has standing, PRN issuing where it is accredited.
- * @param {{ keys: RegistrationKeys, registration: RegistrationView, year: Year }} subject
- * @param {{ backendToken: BackendToken, logger: TypedLogger }} reader
+ * @param {{
+ *   keys: RegistrationKeys,
+ *   registration: RegistrationView,
+ *   year: Year,
+ *   backendToken: BackendToken,
+ *   logger: TypedLogger
+ * }} params
  * @returns {Promise<ActivityWindows>}
  */
-export const readActivityWindows = async (
-  { keys, registration, year },
-  reader
-) => {
+export const readActivityWindows = async ({
+  keys,
+  registration,
+  year,
+  backendToken,
+  logger
+}) => {
   const homepage = materialsHomepage(keys, registration, year)
 
   if (homepage === null) {
@@ -36,9 +44,15 @@ export const readActivityWindows = async (
   }
 
   const [summaryLogUploads, prnIssuing] = await Promise.all([
-    readSummaryLogUploadWindow({ keys, year, kind: homepage.kind }, reader),
+    readSummaryLogUploadWindow({
+      keys,
+      year,
+      kind: homepage.kind,
+      backendToken,
+      logger
+    }),
     homepage.kind === LEDGER_KINDS.ACCREDITED
-      ? readPrnIssuingWindow({ keys, year }, reader)
+      ? readPrnIssuingWindow({ keys, year, backendToken, logger })
       : null
   ])
 

@@ -11,6 +11,7 @@ import { createMockLogger } from '#server/common/test-helpers/logger-helper.js'
 import { test } from '#vite/fixtures/server.js'
 
 import {
+  closingSoonFrom,
   findActivityWindow,
   isActivityWindowClosingSoon,
   isBackendRefusalWithCode,
@@ -142,7 +143,7 @@ describe(isBackendRefusalWithCode, () => {
 })
 
 describe(readActivityWindowOrNone, () => {
-  const logEvent = {
+  const failureLog = {
     message: 'Failed to read the thing window',
     event: { action: 'read_thing_window', reason: 'year=2026' }
   }
@@ -152,7 +153,7 @@ describe(readActivityWindowOrNone, () => {
     const logger = createMockLogger()
 
     await expect(
-      readActivityWindowOrNone(address, { backendToken, logger }, logEvent)
+      readActivityWindowOrNone(address, { backendToken, logger }, failureLog)
     ).resolves.toStrictEqual(open)
     expect(logger.warn).not.toHaveBeenCalled()
   })
@@ -167,7 +168,7 @@ describe(readActivityWindowOrNone, () => {
     const logger = createMockLogger()
 
     await expect(
-      readActivityWindowOrNone(address, { backendToken, logger }, logEvent)
+      readActivityWindowOrNone(address, { backendToken, logger }, failureLog)
     ).resolves.toBeNull()
     expect(logger.warn).not.toHaveBeenCalled()
   })
@@ -185,10 +186,10 @@ describe(readActivityWindowOrNone, () => {
     const logger = createMockLogger()
 
     await expect(
-      readActivityWindowOrNone(address, { backendToken, logger }, logEvent)
+      readActivityWindowOrNone(address, { backendToken, logger }, failureLog)
     ).resolves.toBeNull()
     expect(logger.warn).toHaveBeenCalledWith({
-      ...logEvent,
+      ...failureLog,
       err: expect.any(Error)
     })
   })
@@ -227,12 +228,25 @@ describe(isActivityWindowClosingSoon, () => {
     ]
   ])('%s', (_title, window, today, closingSoon) => {
     expect(
-      isActivityWindowClosingSoon(
-        /** @type {ActivityWindow} */ (window),
-        toCalendarDate(today),
+      isActivityWindowClosingSoon(/** @type {ActivityWindow} */ (window), {
+        today: toCalendarDate(today),
+        daysBeforeLastDay: 14
+      })
+    ).toBe(closingSoon)
+  })
+})
+
+describe(closingSoonFrom, () => {
+  it('names the day the given number of days before the last day', () => {
+    expect(
+      closingSoonFrom(
+        {
+          status: ACTIVITY_WINDOW_STATUS.OPEN,
+          period: { to: toCalendarDate('2027-01-31') }
+        },
         14
       )
-    ).toBe(closingSoon)
+    ).toBe('2027-01-17')
   })
 })
 

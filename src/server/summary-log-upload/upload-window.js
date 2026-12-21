@@ -29,18 +29,21 @@ export const summaryLogUploadWindowAddress = ({ keys, year, kind }) => ({
 })
 
 /**
- * @param {SummaryLogUploadWindowKey} key
- * @param {{ backendToken: BackendToken, logger: TypedLogger }} reader
+ * @param {SummaryLogUploadWindowKey & { backendToken: BackendToken, logger: TypedLogger }} params
  * @returns {Promise<ActivityWindow | null>}
  */
-export const readSummaryLogUploadWindow = (key, reader) =>
-  readActivityWindowOrNone(summaryLogUploadWindowAddress(key), reader, {
-    message: 'Failed to read the summary log upload window',
-    event: {
-      action: 'read_summary_log_upload_window',
-      reason: `year=${key.year} kind=${key.kind}`
+export const readSummaryLogUploadWindow = ({ backendToken, logger, ...key }) =>
+  readActivityWindowOrNone(
+    summaryLogUploadWindowAddress(key),
+    { backendToken, logger },
+    {
+      message: 'Failed to read the summary log upload window',
+      event: {
+        action: 'read_summary_log_upload_window',
+        reason: `year=${key.year} kind=${key.kind}`
+      }
     }
-  })
+  )
 
 /**
  * @import { LedgerKind } from '#domain/ledger-kinds.js'

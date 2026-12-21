@@ -24,7 +24,7 @@ const keys = {
   registrationNumber: toRegistrationNumber('R26ER5001180114PL')
 }
 const year = toYear(2026)
-const reader = () => ({
+const session = () => ({
   backendToken: toBackendToken('mock-token'),
   logger: createMockLogger()
 })
@@ -50,7 +50,12 @@ describe(readActivityWindows, () => {
     answersPrnIssuingWindow(msw)
 
     await expect(
-      readActivityWindows({ keys, registration: accredited, year }, reader())
+      readActivityWindows({
+        keys,
+        registration: accredited,
+        year,
+        ...session()
+      })
     ).resolves.toStrictEqual({
       summaryLogUploads: open('2027-02-27'),
       prnIssuing: open('2027-01-31')
@@ -61,10 +66,12 @@ describe(readActivityWindows, () => {
     const uploads = answersSummaryLogUploadWindow(msw)
     const prns = answersPrnIssuingWindow(msw)
 
-    await readActivityWindows(
-      { keys, registration: accredited, year },
-      reader()
-    )
+    await readActivityWindows({
+      keys,
+      registration: accredited,
+      year,
+      ...session()
+    })
 
     expect(pathsOf(uploads)).toStrictEqual([
       '/organisations/500001/registrations/R26ER5001180114PL/accreditations/2026/summary-log-upload-window'
@@ -81,10 +88,12 @@ describe(readActivityWindows, () => {
     const prns = answersPrnIssuingWindow(msw)
 
     await expect(
-      readActivityWindows(
-        { keys, registration: registeredOnly, year },
-        reader()
-      )
+      readActivityWindows({
+        keys,
+        registration: registeredOnly,
+        year,
+        ...session()
+      })
     ).resolves.toStrictEqual({
       summaryLogUploads: open('2027-02-27'),
       prnIssuing: null
@@ -102,10 +111,12 @@ describe(readActivityWindows, () => {
     const prns = answersPrnIssuingWindow(msw)
 
     await expect(
-      readActivityWindows(
-        { keys, registration: accredited, year: toYear(2030) },
-        reader()
-      )
+      readActivityWindows({
+        keys,
+        registration: accredited,
+        year: toYear(2030),
+        ...session()
+      })
     ).resolves.toStrictEqual(NO_ACTIVITY_WINDOWS)
     expect([...uploads, ...prns]).toStrictEqual([])
   })
@@ -123,7 +134,12 @@ describe(readActivityWindows, () => {
     )
 
     await expect(
-      readActivityWindows({ keys, registration: accredited, year }, reader())
+      readActivityWindows({
+        keys,
+        registration: accredited,
+        year,
+        ...session()
+      })
     ).resolves.toStrictEqual({
       summaryLogUploads: open('2027-02-27'),
       prnIssuing: null

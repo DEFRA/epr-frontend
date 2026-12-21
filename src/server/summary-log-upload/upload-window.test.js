@@ -58,7 +58,8 @@ describe(readSummaryLogUploadWindow, () => {
     const requests = answersSummaryLogUploadWindow(msw)
 
     await expect(
-      readSummaryLogUploadWindow(upload, {
+      readSummaryLogUploadWindow({
+        ...upload,
         backendToken,
         logger: createMockLogger()
       })
@@ -79,7 +80,7 @@ describe(readSummaryLogUploadWindow, () => {
     const logger = createMockLogger()
 
     await expect(
-      readSummaryLogUploadWindow(upload, { backendToken, logger })
+      readSummaryLogUploadWindow({ ...upload, backendToken, logger })
     ).resolves.toBeNull()
     expect(logger.warn).toHaveBeenCalledWith({
       message: 'Failed to read the summary log upload window',

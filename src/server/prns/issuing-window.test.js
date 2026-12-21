@@ -37,10 +37,12 @@ describe(readPrnIssuingWindow, () => {
     const requests = answersPrnIssuingWindow(msw)
 
     await expect(
-      readPrnIssuingWindow(
-        { keys, year: toYear(2026) },
-        { backendToken, logger: createMockLogger() }
-      )
+      readPrnIssuingWindow({
+        keys,
+        year: toYear(2026),
+        backendToken,
+        logger: createMockLogger()
+      })
     ).resolves.toStrictEqual({ status: 'open', period: { to: '2027-01-31' } })
     expect(requests.map((url) => new URL(url).pathname)).toStrictEqual([path])
   })
@@ -58,10 +60,7 @@ describe(readPrnIssuingWindow, () => {
     const logger = createMockLogger()
 
     await expect(
-      readPrnIssuingWindow(
-        { keys, year: toYear(2026) },
-        { backendToken, logger }
-      )
+      readPrnIssuingWindow({ keys, year: toYear(2026), backendToken, logger })
     ).resolves.toBeNull()
     expect(logger.warn).toHaveBeenCalledWith({
       message: 'Failed to read the PRN issuing window',

@@ -3,8 +3,7 @@ import { formatDate } from '#server/common/helpers/format-date.js'
 
 /**
  * @import { HapiRequest } from '#server/common/hapi-types.js'
- * @import { ActivityWindow } from '#server/common/helpers/activity-window.js'
- * @import { CalendarDate } from '#server/common/helpers/calendar-date.js'
+ * @import { ActivityWindow, ClosingSoonWarning } from '#server/common/helpers/activity-window.js'
  * @import { ActivityWindows } from '#server/common/helpers/read-activity-windows.js'
  * @import { Year } from '#server/common/helpers/year.js'
  */
@@ -23,7 +22,7 @@ import { formatDate } from '#server/common/helpers/format-date.js'
 /**
  * @typedef {{
  *   windowOf: (activityWindows: ActivityWindows) => ActivityWindow | null,
- *   text: (wording: ClosingSoonWording & { lastDay: string }) => string
+ *   messageOf: (wording: ClosingSoonWording & { lastDay: string }) => string
  * }} ClosingSoonBannerDefinition
  */
 
@@ -31,7 +30,7 @@ import { formatDate } from '#server/common/helpers/format-date.js'
 const BANNERS = [
   {
     windowOf: (activityWindows) => activityWindows.prnIssuing,
-    text: ({ localise, year, lastDay, noteType, noteTypePlural }) =>
+    messageOf: ({ localise, year, lastDay, noteType, noteTypePlural }) =>
       localise('registrations:prnIssuingClosingSoon', {
         year,
         lastDay,
@@ -43,24 +42,23 @@ const BANNERS = [
 
 /**
  * A banner for each window whose last day is near.
- * @param {ClosingSoonWording & {
- *   activityWindows: ActivityWindows,
- *   today: CalendarDate,
- *   daysBeforeLastDay: number
- * }} params
+ * @param {ActivityWindows} activityWindows
+ * @param {ClosingSoonWarning} warning
+ * @param {ClosingSoonWording} wording
  * @returns {ClosingSoonBanner[]}
  */
-export const closingSoonBanners = ({
-  activityWindows,
-  today,
-  daysBeforeLastDay,
-  ...wording
-}) =>
-  BANNERS.flatMap(({ windowOf, text }) => {
+export const closingSoonBanners = (activityWindows, warning, wording) =>
+  BANNERS.flatMap(({ windowOf, messageOf }) => {
     const window = windowOf(activityWindows)
 
-    return window !== null &&
-      isActivityWindowClosingSoon(window, today, daysBeforeLastDay)
-      ? [{ text: text({ ...wording, lastDay: formatDate(window.period.to) }) }]
+    return window !== null && isActivityWindowClosingSoon(window, warning)
+      ? [
+          {
+            text: messageOf({
+              ...wording,
+              lastDay: formatDate(window.period.to)
+            })
+          }
+        ]
       : []
   })

@@ -25,17 +25,18 @@ const bannersFor = ({ activityWindows, today }) => {
   const localise = vi.fn((key, params) => `${key} ${JSON.stringify(params)}`)
   return {
     localise,
-    banners: closingSoonBanners({
+    banners: closingSoonBanners(
       activityWindows,
-      today: toCalendarDate(today),
-      daysBeforeLastDay: 14,
-      year: toYear(2026),
-      noteType: 'PRN',
-      noteTypePlural: 'PRNs',
-      localise: /** @type {HapiRequest['t']} */ (
-        /** @type {unknown} */ (localise)
-      )
-    })
+      { today: toCalendarDate(today), daysBeforeLastDay: 14 },
+      {
+        year: toYear(2026),
+        noteType: 'PRN',
+        noteTypePlural: 'PRNs',
+        localise: /** @type {HapiRequest['t']} */ (
+          /** @type {unknown} */ (localise)
+        )
+      }
+    )
   }
 }
 

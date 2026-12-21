@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 import {
   dayBefore,
+  daysBefore,
   isCalendarDate,
+  isOnOrAfter,
   toCalendarDate,
   utcCalendarDate
 } from './calendar-date.js'
@@ -66,5 +68,27 @@ describe(dayBefore, () => {
   it('crosses into the previous month and year', () => {
     expect(dayBefore(toCalendarDate('2026-03-01'))).toBe('2026-02-28')
     expect(dayBefore(toCalendarDate('2026-01-01'))).toBe('2025-12-31')
+  })
+})
+
+describe(daysBefore, () => {
+  it('names the day that many days earlier', () => {
+    expect(daysBefore(toCalendarDate('2027-01-31'), 14)).toBe('2027-01-17')
+  })
+
+  it('crosses into the previous month and year', () => {
+    expect(daysBefore(toCalendarDate('2027-01-10'), 14)).toBe('2026-12-27')
+  })
+})
+
+describe(isOnOrAfter, () => {
+  it.each([
+    ['the day before', '2027-01-16', false],
+    ['the same day', '2027-01-17', true],
+    ['the day after', '2027-01-18', true]
+  ])('answers %s as %s', (_, date, onOrAfter) => {
+    expect(
+      isOnOrAfter(toCalendarDate(date), toCalendarDate('2027-01-17'))
+    ).toBe(onOrAfter)
   })
 })

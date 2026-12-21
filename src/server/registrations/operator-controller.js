@@ -247,7 +247,8 @@ const toRegAccredOffer = ({ request, keys, registration, reapply }) => {
  */
 const readActivityWindowsForSession = (request, subject) =>
   hasWriteScope(request.auth.credentials)
-    ? readActivityWindows(subject, {
+    ? readActivityWindows({
+        ...subject,
         backendToken: request.auth.credentials.backendToken,
         logger: request.logger
       })
@@ -335,15 +336,14 @@ const buildRegistrationViewModel = ({
         exporting: isExporter
       })
     ),
-    closingSoonBanners: closingSoonBanners({
+    closingSoonBanners: closingSoonBanners(
       activityWindows,
-      today: utcCalendarDate(new Date()),
-      daysBeforeLastDay: config.get('closingSoonBanner.daysBeforeLastDay'),
-      year,
-      noteType,
-      noteTypePlural,
-      localise
-    }),
+      {
+        today: utcCalendarDate(new Date()),
+        daysBeforeLastDay: config.get('closingSoonBanner.daysBeforeLastDay')
+      },
+      { year, noteType, noteTypePlural, localise }
+    ),
     contactRegulatorUrl: localiseUrl('/contact'),
     hasSiteName: !!siteName,
     heading: localise('registrations:heading', { material, year }),
