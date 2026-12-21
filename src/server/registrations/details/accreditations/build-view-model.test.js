@@ -509,8 +509,8 @@ describe('the reports table on the accreditation details view model', () => {
     expect(reportRows([aPeriod()])).toStrictEqual([
       [
         { text: 'August, 2026' },
-        { text: '20 Sept 2026' },
-        { text: '15 Sept 2026, 4:09pm' },
+        { text: '20 Sep 2026' },
+        { text: '15 Sep 2026, 4:09pm' },
         {
           html: '<strong class="govuk-tag govuk-tag--green">Submitted</strong>'
         },
@@ -530,7 +530,7 @@ describe('the reports table on the accreditation details view model', () => {
     ).toStrictEqual([
       [
         { text: 'July, 2026' },
-        { text: '20 Sept 2026' },
+        { text: '20 Sep 2026' },
         { text: '' },
         { html: '<strong class="govuk-tag govuk-tag--red">Overdue</strong>' },
         { text: '', classes: 'govuk-!-text-align-right' }

@@ -10,7 +10,6 @@ import {
 import { cancelledController } from './cancelled-controller.js'
 import { controller } from './controller.js'
 import { createdController } from './created-controller.js'
-import { closedWithTheYear, closedYearSendsTo } from './helpers/closed-year.js'
 import {
   deleteGetController,
   deletePostController
@@ -19,6 +18,7 @@ import {
   discardGetController,
   discardPostController
 } from './discard-controller.js'
+import { onlyWhileIssuingWindowOpen } from './helpers/issuing-window-closed.js'
 import { issueController } from './issue-controller.js'
 import { issuedController } from './issued-controller.js'
 import { listController } from './list-controller.js'
@@ -55,14 +55,11 @@ export const prns = {
           method: 'GET',
           path: basePath
         },
-        closedWithTheYear(
-          {
-            ...controller,
-            method: 'GET',
-            path: `${basePath}/create`
-          },
-          closedYearSendsTo.list
-        ),
+        onlyWhileIssuingWindowOpen({
+          ...controller,
+          method: 'GET',
+          path: `${basePath}/create`
+        }),
         {
           ...postController,
           method: 'POST',
@@ -88,31 +85,31 @@ export const prns = {
           method: 'GET',
           path: `${basePath}/{prnId}/created`
         },
-        {
+        onlyWhileIssuingWindowOpen({
           ...deleteGetController,
           method: 'GET',
           path: `${basePath}/{prnId}/delete`
-        },
+        }),
         {
           ...deletePostController,
           method: 'POST',
           path: `${basePath}/{prnId}/delete`
         },
-        {
+        onlyWhileIssuingWindowOpen({
           ...discardGetController,
           method: 'GET',
           path: `${basePath}/{prnId}/discard`
-        },
+        }),
         {
           ...discardPostController,
           method: 'POST',
           path: `${basePath}/{prnId}/discard`
         },
-        {
+        onlyWhileIssuingWindowOpen({
           ...cancelGetController,
           method: 'GET',
           path: `${basePath}/{prnId}/cancel`
-        },
+        }),
         {
           ...cancelPostController,
           method: 'POST',

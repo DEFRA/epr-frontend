@@ -56,28 +56,7 @@
         </div>
 
         {% if accreditation.exists %}
-        {% if wasteBalance.breakdown %}
-        {% include "partials/waste-balance/december-balance-panel.njk" %}
-        {% else %}
-        <div class="govuk-summary-card epr-waste-balance-banner govuk-!-margin-top-6 govuk-!-margin-bottom-8">
-          <div class="govuk-summary-card__title-wrapper govuk-!-padding-6">
-            <div>
-              <h2 class="govuk-summary-card__title" data-testid="waste-balance-amount">
-                {{ wasteBalance.availableAmount | formatTonnage }} {{ localise("registrations:wasteBalance.units") }}
-              </h2>
-              <p class="govuk-body-l govuk-!-margin-bottom-0 govuk-!-font-weight-bold"
-                  data-testid="waste-balance-subtitle">
-                {{ localise("registrations:wasteBalance.available.title") }}
-              </p>
-            </div>
-            </div>
-            <div class="govuk-summary-card__content govuk-!-padding-4">
-              <p class="govuk-body govuk-!-margin-bottom-0" data-testid="waste-balance-explanation">
-                {{ localise("registrations:wasteBalance.available.description", { noteTypePlural: wasteBalance.noteTypePlural }) }}
-              </p>
-            </div>
-        </div>
-        {% endif %}
+        {% include "partials/waste-balance/waste-balance-panel.njk" %}
         {% endif %}
 
         <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
@@ -124,7 +103,11 @@
                     {{ prns.title }}
                   </h3>
                   <p class="govuk-body-s govuk-!-margin-bottom-0">
-                    {{ prns.description }}
+                    {% if prns.open %}
+                      {{ prns.description }}
+                    {% else %}
+                      {{ prns.issuingClosedMessage }}
+                    {% endif %}
                   </p>
                 </div>
               </div>
@@ -132,11 +115,15 @@
                   {# Issuing a note changes the operator's data, so a session
                      holding no write scope is offered only the list. #}
                   <p class="govuk-body">
+                    {% if prns.open %}
                     {% if hasWriteScope %}
-                    <a href="{{ prns.link.href }}" class="govuk-link">{{ prns.link.text }}</a>
+                    <a href="{{ prns.createLink.href }}" class="govuk-link">{{ prns.createLink.text }}</a>
                     <br>
                     {% endif %}
                     <a href="{{ prns.manageLink.href }}" class="govuk-link">{{ prns.manageLink.text }}</a>
+                    {% else %}
+                    <a href="{{ prns.viewLink.href }}" class="govuk-link">{{ prns.viewLink.text }}</a>
+                    {% endif %}
                   </p>
               </div>
             </div>

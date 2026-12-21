@@ -21,10 +21,8 @@ import {
   readActivityWindows
 } from '#server/common/helpers/read-activity-windows.js'
 import { redirectPreservingMethod } from '#server/common/helpers/redirect-preserving-method.js'
-import {
-  showsDecemberBalance,
-  toDecemberBalanceBreakdown
-} from '#server/common/helpers/waste-balance/december-balance.js'
+import { readDecemberPool } from '#server/common/helpers/waste-balance/december-balance.js'
+import { toWasteBalancePanel } from '#server/common/helpers/waste-balance/waste-balance-panel.js'
 import { fetchAccreditationBalance } from '#server/common/helpers/waste-balance/fetch-accreditation-balance.js'
 import { getStatusClass } from '#server/organisations/helpers/status-helpers.js'
 import { homePath } from '#server/organisations/home-page.js'
@@ -45,7 +43,8 @@ import capitalize from 'lodash-es/capitalize.js'
  * @import { Year } from '#server/common/helpers/year.js'
  * @import { Accreditation, RegistrationView } from '#server/common/helpers/organisations/organisation-view.js'
  * @import { RegAccredOffer, RegAccredOfferParams } from '#server/common/helpers/reg-accred-offer/build-reg-accred-offer.js'
- * @import { DecemberBalanceBreakdown } from '#server/common/helpers/waste-balance/december-balance.js'
+ * @import { WasteBalancePanel } from '#server/common/helpers/waste-balance/waste-balance-panel.js'
+ * @import { DecemberPool } from '#server/prns/helpers/december-waste-control.js'
  * @import { WasteBalance } from '#server/common/helpers/waste-balance/types.js'
  * @import { AccreditationKeys, RegistrationKeys } from '#server/reports/helpers/report-paths.js'
  * @import { ActivityWindow } from '#server/common/helpers/activity-window.js'
@@ -83,18 +82,23 @@ const VIEW = 'registrations/index'
  *   heading: string;
  *   isExporter: boolean;
  *   pageTitle: string;
- *   prns: { description: string; link: Link; manageLink: Link; title: string } | null;
+ *   prns: PrnsCard | null;
  *   regAccredOffer: RegAccredOffer | null;
  *   registration: TaggedReference;
  *   reports: { link: Link };
  *   siteName: string | null;
  *   summaryLog: SummaryLogCard;
- *   wasteBalance: {
- *     availableAmount: number | null;
- *     noteTypePlural: 'PRNs' | 'PERNs';
- *     breakdown: DecemberBalanceBreakdown | null;
- *   };
+ *   wasteBalance: WasteBalancePanel | null;
  * }} RegistrationViewModel
+ */
+
+/**
+ * The PRNs card: create and manage while the year's issuing window is open,
+ * why not and a link to the year's notes once it has closed.
+ * @typedef {(
+ *   { open: true; title: string; description: string; createLink: Link; manageLink: Link }
+ *   | { open: false; title: string; issuingClosedMessage: string; viewLink: Link }
+ * )} PrnsCard
  */
 
 /**
@@ -181,19 +185,46 @@ const toSiteName = (registration, localise) => {
 
 /**
  * @param {HapiRequest} request
- * @param {{ noteType: 'PRN' | 'PERN', noteTypePlural: 'PRNs' | 'PERNs' }} noteTypes
- * @param {string} notesPath
- * @returns {NonNullable<RegistrationViewModel['prns']>}
+ * @param {{
+ *   noteType: 'PRN' | 'PERN',
+ *   noteTypePlural: 'PRNs' | 'PERNs',
+ *   notesPath: string,
+ *   year: Year,
+ *   issuingWindowOpen: boolean
+ * }} card
+ * @returns {PrnsCard}
  */
-const toPrns = (request, { noteType, noteTypePlural }, notesPath) => {
+const toPrnsCard = (
+  request,
+  { noteType, noteTypePlural, notesPath, year, issuingWindowOpen }
+) => {
   const { t: localise } = request
+  const title = localise('registrations:notes.title', { noteTypePlural })
+
+  if (!issuingWindowOpen) {
+    return {
+      open: false,
+      title,
+      issuingClosedMessage: localise('registrations:notes.issuingClosed', {
+        year,
+        noteType,
+        noteTypePlural
+      }),
+      viewLink: {
+        href: request.localiseUrl(notesPath),
+        text: localise('registrations:notes.viewYear', { year, noteTypePlural })
+      }
+    }
+  }
 
   return {
+    open: true,
+    title,
     description: localise(
       keyForSession(request, 'registrations:notes.description'),
       { noteTypePlural }
     ),
-    link: {
+    createLink: {
       href: request.localiseUrl(`${notesPath}/create`),
       text: localise('registrations:notes.createNew', { noteType })
     },
@@ -202,8 +233,7 @@ const toPrns = (request, { noteType, noteTypePlural }, notesPath) => {
       text: localise(keyForSession(request, 'registrations:notes.manage'), {
         noteTypePlural
       })
-    },
-    title: localise('registrations:notes.title', { noteTypePlural })
+    }
   }
 }
 
@@ -239,20 +269,32 @@ const toRegAccredOffer = ({ request, keys, registration, reapply }) => {
 }
 
 /**
- * The year's windows, or none for a session holding no write scope: every
- * card and banner they feed is a write it cannot make.
+ * The year's windows. A session holding no write scope reads no summary log
+ * upload window, which feeds only a write it cannot make; every session reads
+ * the PRN issuing window, which decides the PRNs card it sees.
  * @param {HapiRequest} request
  * @param {{ keys: RegistrationKeys, registration: RegistrationView, year: Year }} subject
  * @returns {Promise<ActivityWindows>}
  */
 const readActivityWindowsForSession = (request, subject) =>
+  readActivityWindows({
+    ...subject,
+    readsSummaryLogUploads: hasWriteScope(request.auth.credentials),
+    backendToken: request.auth.credentials.backendToken,
+    logger: request.logger
+  })
+
+/**
+ * The closing-soon banners warn of writes, so a session holding no write
+ * scope is shown none.
+ * @param {HapiRequest} request
+ * @param {ActivityWindows} activityWindows
+ * @returns {ActivityWindows}
+ */
+const windowsWarnedOf = (request, activityWindows) =>
   hasWriteScope(request.auth.credentials)
-    ? readActivityWindows({
-        ...subject,
-        backendToken: request.auth.credentials.backendToken,
-        logger: request.logger
-      })
-    : Promise.resolve(NO_ACTIVITY_WINDOWS)
+    ? activityWindows
+    : NO_ACTIVITY_WINDOWS
 
 /**
  * No card where there is no window to upload in, including for a session
@@ -337,7 +379,7 @@ const buildRegistrationViewModel = ({
       })
     ),
     closingSoonBanners: closingSoonBanners(
-      activityWindows,
+      windowsWarnedOf(request, activityWindows),
       {
         today: utcCalendarDate(new Date()),
         daysBeforeLastDay: config.get('closingSoonBanner.daysBeforeLastDay')
@@ -365,7 +407,7 @@ const buildRegistrationViewModel = ({
     },
     siteName,
     summaryLog,
-    wasteBalance: { availableAmount: null, noteTypePlural, breakdown: null }
+    wasteBalance: null
   }
 }
 
@@ -378,7 +420,7 @@ const buildRegistrationViewModel = ({
  *   year: Year,
  *   accreditation: Accreditation,
  *   wasteBalance: WasteBalance | null,
- *   showsDecember: boolean,
+ *   decemberPool: DecemberPool,
  *   regAccredOffer: RegAccredOffer | null,
  *   summaryLog: SummaryLogCard,
  *   activityWindows: ActivityWindows
@@ -392,13 +434,13 @@ const buildViewModel = ({
   year,
   accreditation,
   wasteBalance,
-  showsDecember,
+  decemberPool,
   regAccredOffer,
   summaryLog,
   activityWindows
 }) => {
   const { noteType, noteTypePlural } = getNoteTypeDisplayNames(registration)
-  const path = accreditationPath(keys)
+  const issuingWindowOpen = isActivityWindowOpen(activityWindows.prnIssuing)
 
   return {
     ...buildRegistrationViewModel({
@@ -410,17 +452,22 @@ const buildViewModel = ({
       activityWindows
     }),
     accreditation: toAccreditationTag(accreditation),
-    prns: toPrns(
-      request,
-      { noteType, noteTypePlural },
-      `${path}/packaging-recycling-notes`
-    ),
-    regAccredOffer,
-    wasteBalance: {
-      availableAmount: wasteBalance?.availableAmount ?? null,
+    prns: toPrnsCard(request, {
+      noteType,
       noteTypePlural,
-      breakdown: toDecemberBalanceBreakdown({ showsDecember, wasteBalance })
-    }
+      notesPath: `${accreditationPath(keys)}/packaging-recycling-notes`,
+      year,
+      issuingWindowOpen
+    }),
+    regAccredOffer,
+    wasteBalance: toWasteBalancePanel({
+      wasteBalance,
+      decemberPool,
+      issuingWindowOpen,
+      noteTypePlural,
+      year,
+      localise: request.t
+    })
   }
 }
 
@@ -575,7 +622,7 @@ export const controller = {
 
     const registrationKeys = { organisationNumber: number, registrationNumber }
 
-    const [wasteBalance, showsDecember, activityWindows] = await Promise.all([
+    const [wasteBalance, decemberPool, activityWindows] = await Promise.all([
       fetchAccreditationBalance({
         organisationNumber: number,
         year,
@@ -583,7 +630,7 @@ export const controller = {
         backendToken,
         logger: request.logger
       }),
-      showsDecemberBalance({ keys, backendToken, logger: request.logger }),
+      readDecemberPool({ keys, backendToken, logger: request.logger }),
       readActivityWindowsForSession(request, {
         keys: registrationKeys,
         registration,
@@ -609,7 +656,7 @@ export const controller = {
         year,
         accreditation,
         wasteBalance,
-        showsDecember,
+        decemberPool,
         summaryLog,
         activityWindows,
         regAccredOffer: toRegAccredOffer({

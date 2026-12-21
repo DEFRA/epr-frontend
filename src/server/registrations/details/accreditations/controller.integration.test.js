@@ -580,8 +580,8 @@ describe('the accreditation details page', () => {
     expect(firstRow?.firstElementChild?.tagName).toBe('TH')
     expect(cells).toStrictEqual([
       'August, 2026',
-      '20 Sept 2026',
-      '15 Sept 2026, 4:09pm',
+      '20 Sep 2026',
+      '15 Sep 2026, 4:09pm',
       'Submitted',
       'View August, 2026'
     ])

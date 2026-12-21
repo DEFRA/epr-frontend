@@ -2,9 +2,9 @@ import { statusCodes } from '#server/common/constants/status-codes.js'
 import { JOURNEY } from '#server/common/helpers/metrics/constants.js'
 import { metrics } from '#server/common/helpers/metrics/index.js'
 import {
-  closedYearSendsTo,
-  isClosedYearRefusal
-} from './helpers/closed-year.js'
+  isIssuingWindowClosedRefusal,
+  issuingWindowClosedPage
+} from './helpers/issuing-window-closed.js'
 import { toAccreditationKeys } from './helpers/fetch-prn-context.js'
 import { prnsPath } from './helpers/prn-resource.js'
 import { updatePrnStatus } from './helpers/update-prn-status.js'
@@ -43,8 +43,8 @@ export const issueController = {
 
       return h.redirect(`${notePath}/issued`)
     } catch (error) {
-      if (isClosedYearRefusal(error)) {
-        return h.redirect(closedYearSendsTo.note(request.params))
+      if (isIssuingWindowClosedRefusal(error)) {
+        return issuingWindowClosedPage(request, h)
       }
 
       request.logger.error({ message: 'Failed to issue PRN', err: error })

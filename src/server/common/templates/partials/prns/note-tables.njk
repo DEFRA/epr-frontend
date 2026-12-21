@@ -32,14 +32,7 @@
       {% if table.rows | length > 0 %}
         <h2 class="govuk-heading-m">{{ awaitingAuthorisationHeading }}</h2>
         {{ govukTable({
-          head: [
-            { text: table.headings.recipient, classes: "epr-break-word" },
-            { text: table.headings.createdAt },
-            { text: table.headings.tonnage },
-            { text: table.headings.decemberWaste },
-            { text: table.headings.status },
-            { html: '<span class="govuk-visually-hidden">' ~ (table.headings.action | escape) ~ '</span>' }
-          ],
+          head: table.head,
           rows: table.rows
         }) }}
       {% endif %}
@@ -47,14 +40,7 @@
       {% if cancellationTable.rows | length > 0 %}
         <h2 class="govuk-heading-m">{{ awaitingCancellationHeading }}</h2>
         {{ govukTable({
-          head: [
-            { text: cancellationTable.headings.recipient, classes: "epr-break-word" },
-            { text: cancellationTable.headings.createdAt },
-            { text: cancellationTable.headings.tonnage },
-            { text: cancellationTable.headings.decemberWaste },
-            { text: cancellationTable.headings.status },
-            { html: '<span class="govuk-visually-hidden">' ~ (cancellationTable.headings.action | escape) ~ '</span>' }
-          ],
+          head: cancellationTable.head,
           rows: cancellationTable.rows
         }) }}
       {% endif %}

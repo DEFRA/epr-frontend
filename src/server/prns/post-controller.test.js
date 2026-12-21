@@ -12,6 +12,11 @@ import {
 } from '#server/common/test-helpers/organisation-view-fixtures.js'
 import { getCsrfToken } from '#server/common/test-helpers/csrf-helper.js'
 import { beforeEach, it } from '#vite/fixtures/server.js'
+import {
+  answersPrnWindowsOpen,
+  issuingWindowClosedRefusal
+} from '#server/common/test-helpers/prn-issuing-window.js'
+import { declarationsClosedRefusal } from '#server/common/test-helpers/december-waste-declaration-window.js'
 import Boom from '@hapi/boom'
 import { getByRole, getByText } from '@testing-library/dom'
 import { JSDOM } from 'jsdom'
@@ -98,12 +103,12 @@ const validPayload = {
 }
 
 describe('#postCreatePrnController', () => {
-  beforeEach(() => {
+  beforeEach(({ msw }) => {
+    answersPrnWindowsOpen(msw)
     vi.clearAllMocks()
     vi.mocked(fetchRequiredAccreditation).mockResolvedValue(fixtureReprocessor)
     vi.mocked(fetchDecemberPrnEligibility).mockResolvedValue({
-      mode: 'none',
-      windowOpen: false
+      mode: 'none'
     })
   })
 
@@ -720,17 +725,44 @@ describe('#postCreatePrnController', () => {
       })
     })
 
-    it('should send the session back to the list when the backend says the year has closed', async ({
+    it('shows the issuing window closed page when the backend refuses the note as closed', async ({
       server
     }) => {
       vi.mocked(fetchRequiredAccreditation).mockResolvedValue(
         fixtureReprocessor
       )
-      const boom = Boom.conflict(
-        'The deadline for a 2026 relevant year was 31 January 2027.'
+      vi.mocked(createPrn).mockRejectedValue(issuingWindowClosedRefusal())
+
+      const { cookie, crumb } = await getCsrfToken(server, url, {
+        auth: mockAuth
+      })
+
+      const { statusCode, result } = await server.inject({
+        method: 'POST',
+        url,
+        auth: mockAuth,
+        headers: { cookie },
+        payload: { ...validPayload, crumb }
+      })
+
+      const main = getByRole(new JSDOM(result).window.document.body, 'main')
+
+      expect(statusCode).toBe(statusCodes.ok)
+      expect(
+        getByRole(main, 'heading', {
+          level: 1,
+          name: 'The 2026 PRN issuing window has closed'
+        })
+      ).toBeDefined()
+    })
+
+    it('returns to the create page when December waste declarations have closed', async ({
+      server
+    }) => {
+      vi.mocked(fetchRequiredAccreditation).mockResolvedValue(
+        fixtureReprocessor
       )
-      boom.output.payload.code = 'RELEVANT_YEAR_CLOSED'
-      vi.mocked(createPrn).mockRejectedValue(boom)
+      vi.mocked(createPrn).mockRejectedValue(declarationsClosedRefusal())
 
       const { cookie, crumb } = await getCsrfToken(server, url, {
         auth: mockAuth
@@ -745,7 +777,7 @@ describe('#postCreatePrnController', () => {
       })
 
       expect(statusCode).toBe(statusCodes.found)
-      expect(headers.location).toBe(prnsBase)
+      expect(headers.location).toBe(url)
     })
 
     describe('consume backend insufficient-balance verdict', () => {
@@ -861,8 +893,7 @@ describe('#postCreatePrnController', () => {
         server
       }) => {
         vi.mocked(fetchDecemberPrnEligibility).mockResolvedValue({
-          mode: 'manual',
-          windowOpen: true
+          mode: 'manual'
         })
         const boom = Boom.conflict('Insufficient available waste balance')
         boom.output.payload.code = 'INSUFFICIENT_AVAILABLE_BALANCE'
@@ -899,8 +930,7 @@ describe('#postCreatePrnController', () => {
         server
       }) => {
         vi.mocked(fetchDecemberPrnEligibility).mockResolvedValue({
-          mode: 'pool',
-          windowOpen: true
+          mode: 'pool'
         })
         vi.mocked(fetchPrnWasteBalance).mockResolvedValue({
           amount: 60,
@@ -946,8 +976,7 @@ describe('#postCreatePrnController', () => {
         server
       }) => {
         vi.mocked(fetchDecemberPrnEligibility).mockResolvedValue({
-          mode: 'pool',
-          windowOpen: true
+          mode: 'pool'
         })
         vi.mocked(fetchPrnWasteBalance).mockResolvedValue({
           amount: 60,
@@ -993,8 +1022,7 @@ describe('#postCreatePrnController', () => {
         server
       }) => {
         vi.mocked(fetchDecemberPrnEligibility).mockResolvedValue({
-          mode: 'pool',
-          windowOpen: true
+          mode: 'pool'
         })
         vi.mocked(fetchPrnWasteBalance).mockResolvedValue({
           amount: -1,

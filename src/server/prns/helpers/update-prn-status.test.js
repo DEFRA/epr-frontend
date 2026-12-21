@@ -8,7 +8,8 @@ import { toRegistrationNumber } from '#server/common/helpers/registration-number
 import { buildPrnResource } from '#server/common/test-helpers/prn-fixtures.js'
 import { it } from '#vite/fixtures/server.js'
 
-import { isClosedYearRefusal } from './closed-year.js'
+import { isIssuingWindowClosedRefusal } from './issuing-window-closed.js'
+import { issuingWindowClosedBody } from '#server/common/test-helpers/prn-issuing-window.js'
 import { updatePrnStatus } from './update-prn-status.js'
 
 describe(updatePrnStatus, () => {
@@ -58,21 +59,12 @@ describe(updatePrnStatus, () => {
     ])
   })
 
-  it('should reject as a closed-year refusal when the backend says the year has closed', async ({
+  it('should reject as an issuing window closed refusal when the backend says the window has closed', async ({
     msw
   }) => {
     msw.use(
       http.post(/\/status$/, () =>
-        HttpResponse.json(
-          {
-            statusCode: 409,
-            error: 'Conflict',
-            message:
-              'The deadline for a 2026 relevant year was 31 January 2027.',
-            code: 'RELEVANT_YEAR_CLOSED'
-          },
-          { status: 409 }
-        )
+        HttpResponse.json(issuingWindowClosedBody, { status: 409 })
       )
     )
 
@@ -87,6 +79,6 @@ describe(updatePrnStatus, () => {
       toBackendToken('a-token')
     ).catch((rejected) => rejected)
 
-    expect(isClosedYearRefusal(error)).toBe(true)
+    expect(isIssuingWindowClosedRefusal(error)).toBe(true)
   })
 })

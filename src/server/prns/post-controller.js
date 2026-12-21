@@ -9,16 +9,19 @@ import {
 } from '#server/common/helpers/logging/cdp-boom.js'
 import Joi from 'joi'
 import { NOTES_MAX_LENGTH } from './constants.js'
+import { isDecemberWasteDeclarationsClosedRefusal } from './december-waste-declaration-window.js'
 import {
-  closedYearSendsTo,
-  isClosedYearRefusal
-} from './helpers/closed-year.js'
+  isIssuingWindowClosedRefusal,
+  issuingWindowClosedPage
+} from './helpers/issuing-window-closed.js'
 import { createPrn } from './helpers/create-prn.js'
-import { fetchDecemberPrnEligibility } from './helpers/fetch-december-prn-eligibility.js'
 import { toAccreditationKeys } from './helpers/fetch-prn-context.js'
 import { fetchPrnWasteBalance } from './helpers/fetch-prn-waste-balance.js'
 import { prnsPath } from './helpers/prn-resource.js'
-import { resolveDecemberWasteControl } from './helpers/resolve-december-waste-choice.js'
+import {
+  readDecemberWasteChoice,
+  resolveDecemberWasteControl
+} from './helpers/resolve-december-waste-choice.js'
 import {
   insufficientBalanceError,
   isInsufficientBalanceRefusal
@@ -151,10 +154,10 @@ function buildValidationErrors(validationError, localise, wasteProcessingType) {
 async function fetchCreatePrnViewDataInputs(request, keys) {
   const { backendToken } = request.auth.credentials
 
-  const [{ registration, accreditation }, decemberPrnEligibility] =
+  const [{ registration, accreditation }, decemberWasteChoice] =
     await Promise.all([
       fetchRequiredAccreditation(keys, backendToken),
-      fetchDecemberPrnEligibility(keys, backendToken)
+      readDecemberWasteChoice(keys, backendToken)
     ])
 
   const wasteBalance = await fetchPrnWasteBalance({
@@ -170,7 +173,7 @@ async function fetchCreatePrnViewDataInputs(request, keys) {
     registration,
     wasteBalance,
     decemberWasteControl: resolveDecemberWasteControl(
-      decemberPrnEligibility,
+      decemberWasteChoice,
       request.t,
       noteTypePlural,
       wasteBalance
@@ -404,8 +407,12 @@ export const postController = {
         )
       }
 
-      if (isClosedYearRefusal(error)) {
-        return h.redirect(closedYearSendsTo.list(request.params))
+      if (isIssuingWindowClosedRefusal(error)) {
+        return issuingWindowClosedPage(request, h)
+      }
+
+      if (isDecemberWasteDeclarationsClosedRefusal(error)) {
+        return h.redirect(`${prnsPath(keys)}/create`)
       }
 
       if (error.isBoom) {

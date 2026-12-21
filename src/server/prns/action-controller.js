@@ -8,8 +8,11 @@ import {
 } from './helpers/build-prn-detail-rows.js'
 import { JOURNEY } from '#server/common/helpers/metrics/constants.js'
 import { metrics } from '#server/common/helpers/metrics/index.js'
-import { isYearOpen } from './helpers/closed-year.js'
-import { fetchPrnContext } from './helpers/fetch-prn-context.js'
+import {
+  fetchPrnContext,
+  toAccreditationKeys
+} from './helpers/fetch-prn-context.js'
+import { isIssuingWindowOpen } from './issuing-window.js'
 import { getStatusConfig } from './helpers/get-status-config.js'
 import { getMaterialDisplayName } from '#server/common/helpers/materials/get-display-material.js'
 import { prnStatuses } from '#server/common/constants/statuses.js'
@@ -22,8 +25,16 @@ export const actionController = {
    */
   async handler(request, h) {
     const { t: localise } = request
-    const { organisation, registration, accreditation, prn, basePath, prnId } =
-      await fetchPrnContext(request)
+    const [
+      { organisation, registration, accreditation, prn, basePath, prnId },
+      issuingWindowOpen
+    ] = await Promise.all([
+      fetchPrnContext(request),
+      isIssuingWindowOpen(
+        toAccreditationKeys(request.params),
+        request.auth.credentials.backendToken
+      )
+    ])
 
     const recipientDisplayName = getIssuedToOrgDisplayName(
       prn.issuedToOrganisation
@@ -32,6 +43,7 @@ export const actionController = {
     const viewData = buildActionViewData({
       accreditation,
       basePath,
+      issuingWindowOpen,
       localise,
       organisation,
       prn,
@@ -54,6 +66,7 @@ export const actionController = {
  * @param {{
  *   accreditation: Accreditation,
  *   basePath: string,
+ *   issuingWindowOpen: boolean,
  *   localise: Localise,
  *   organisation: OrganisationView,
  *   prn: PackagingRecyclingNote,
@@ -66,6 +79,7 @@ export const actionController = {
 function buildActionViewData({
   accreditation,
   basePath,
+  issuingWindowOpen,
   localise,
   organisation,
   prn,
@@ -116,7 +130,7 @@ function buildActionViewData({
       request,
       basePath,
       prnId,
-      yearOpen: isYearOpen(accreditation)
+      issuingWindowOpen
     }),
     returnLink: {
       href: request.localiseUrl(basePath),
@@ -139,27 +153,27 @@ function buildActionButtons({
   request,
   basePath,
   prnId,
-  yearOpen
+  issuingWindowOpen
 }) {
-  const isAwaitingAuthorisation =
-    prn.status === prnStatuses.awaitingAuthorisation
-  const isAwaitingCancellation = prn.status === prnStatuses.awaitingCancellation
+  const offersIssueAndDelete =
+    issuingWindowOpen && prn.status === prnStatuses.awaitingAuthorisation
+  const offersCancel =
+    issuingWindowOpen && prn.status === prnStatuses.awaitingCancellation
 
   return {
-    issueButton:
-      isAwaitingAuthorisation && yearOpen
-        ? {
-            text: localise('prns:action:issueButton', { noteType }),
-            action: request.localiseUrl(`${basePath}/${prnId}/issue`)
-          }
-        : null,
-    deleteButton: isAwaitingAuthorisation
+    issueButton: offersIssueAndDelete
+      ? {
+          text: localise('prns:action:issueButton', { noteType }),
+          action: request.localiseUrl(`${basePath}/${prnId}/issue`)
+        }
+      : null,
+    deleteButton: offersIssueAndDelete
       ? {
           text: localise('prns:action:deleteLink', { noteType }),
           href: request.localiseUrl(`${basePath}/${prnId}/delete`)
         }
       : null,
-    cancelButton: isAwaitingCancellation
+    cancelButton: offersCancel
       ? {
           text: localise('prns:action:cancelButton', { noteType }),
           href: request.localiseUrl(`${basePath}/${prnId}/cancel`)

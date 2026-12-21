@@ -9,6 +9,7 @@ import { buildMockAuth } from '#server/common/test-helpers/auth-helper.js'
 import { buildPackagingRecyclingNote } from '#server/common/test-helpers/prn-fixtures.js'
 import { buildRegistrationWithAccreditation } from '#server/common/test-helpers/organisation-view-fixtures.js'
 import { fetchPackagingRecyclingNotes } from '#server/prns/helpers/fetch-packaging-recycling-notes.js'
+import { isIssuingWindowOpen } from '#server/prns/issuing-window.js'
 
 import { fetchPrnListDetails } from './fetch-prn-list-details.js'
 
@@ -16,6 +17,7 @@ vi.mock(
   import('#server/common/helpers/organisations/fetch-registration-with-accreditation.js')
 )
 vi.mock(import('#server/prns/helpers/fetch-packaging-recycling-notes.js'))
+vi.mock(import('#server/prns/issuing-window.js'))
 
 describe(fetchPrnListDetails, () => {
   const keys = {
@@ -42,17 +44,20 @@ describe(fetchPrnListDetails, () => {
       accreditation
     })
     vi.mocked(fetchPackagingRecyclingNotes).mockResolvedValue(notes)
+    vi.mocked(isIssuingWindowOpen).mockResolvedValue(false)
   })
 
-  it('reads the records and the notes by the numbers and year', async () => {
+  it('reads the records, the notes and the issuing window by the numbers and year', async () => {
     const result = await fetchPrnListDetails({ keys, credentials })
 
     expect(result).toStrictEqual({
       organisation,
       registration,
       accreditation,
-      packagingRecyclingNotes: notes
+      packagingRecyclingNotes: notes,
+      issuingWindowOpen: false
     })
+    expect(isIssuingWindowOpen).toHaveBeenCalledWith(keys, backendToken)
     expect(fetchRequiredAnyAccreditation).toHaveBeenCalledWith(
       keys,
       backendToken

@@ -19,6 +19,7 @@ import {
   buildRegistrationWithAccreditation
 } from '#server/common/test-helpers/organisation-view-fixtures.js'
 import { beforeEach, it } from '#vite/fixtures/server.js'
+import { answersPrnWindowsOpen } from '#server/common/test-helpers/prn-issuing-window.js'
 import { getAllByRole, getByRole } from '@testing-library/dom'
 import { JSDOM } from 'jsdom'
 import { http, HttpResponse } from 'msw'
@@ -99,7 +100,8 @@ const details = {
     }),
     registrationNumber: keys.registrationNumber
   }),
-  packagingRecyclingNotes
+  packagingRecyclingNotes,
+  issuingWindowOpen: true
 }
 
 /**
@@ -132,7 +134,8 @@ describe('the regulator PRNs detailed view', () => {
     config.set('featureFlags.regulatorAccess', true)
   })
 
-  beforeEach(() => {
+  beforeEach(({ msw }) => {
+    answersPrnWindowsOpen(msw)
     vi.mocked(fetchPrnListDetails).mockResolvedValue(details)
   })
 
@@ -292,6 +295,31 @@ describe('the regulator PRNs detailed view', () => {
     ])
   })
 
+  it('shows the unactioned tab, its headings and view links in a new tab once the issuing window has closed', async ({
+    server
+  }) => {
+    vi.mocked(fetchPrnListDetails).mockResolvedValue({
+      ...details,
+      issuingWindowOpen: false
+    })
+
+    const { body } = await visit(server, regulator)
+    const awaiting = panel(body, 'awaiting-action')
+
+    expect(
+      getByRole(documentOf(body), 'link', { name: 'Unactioned' })
+    ).toBeDefined()
+    expect(
+      textOf(getAllByRole(awaiting, 'heading', { level: 2 }))
+    ).toStrictEqual([
+      'PRNs that were awaiting authorisation in 2026',
+      'PRNs that were awaiting cancellation in 2026'
+    ])
+    expect(
+      getAllByRole(awaiting, 'link').map((link) => link.getAttribute('target'))
+    ).toStrictEqual(['_blank', '_blank'])
+  })
+
   it('links each note by number', async ({ server }) => {
     const { body } = await visit(server, regulator)
 
@@ -442,7 +470,7 @@ describe('the regulator PRNs detailed view', () => {
           HttpResponse.json({ items: [] })
         ),
         http.get(`${backendUrl}${path}/december-prn-eligibility`, () =>
-          HttpResponse.json({ mode: 'pool', windowOpen: false })
+          HttpResponse.json({ mode: 'pool' })
         )
       )
     })

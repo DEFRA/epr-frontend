@@ -16,6 +16,12 @@ import { fetchDecemberPrnEligibility } from './helpers/fetch-december-prn-eligib
 import { fetchPrnWasteBalance } from './helpers/fetch-prn-waste-balance.js'
 import { beforeEach, it } from '#vite/fixtures/server.js'
 import {
+  answersPrnIssuingWindow,
+  answersPrnWindowsOpen
+} from '#server/common/test-helpers/prn-issuing-window.js'
+import { answersDecemberWasteDeclarationWindow } from '#server/common/test-helpers/december-waste-declaration-window.js'
+import { ACTIVITY_WINDOW_STATUS } from '#server/common/enums/activity-window-status.js'
+import {
   getByLabelText,
   getByRole,
   getByText,
@@ -27,6 +33,7 @@ import { afterEach, describe, expect, vi } from 'vitest'
 
 /**
  * @import { WasteBalance } from '#server/common/helpers/waste-balance/types.js'
+ * @import { ActivityWindowStatus } from '#server/common/enums/activity-window-status.js'
  * @import { DecemberPrnEligibility } from './helpers/fetch-december-prn-eligibility.js'
  */
 
@@ -106,31 +113,39 @@ const exporterUrl =
   '/organisations/500456/registrations/E26EN0000000002PL/accreditations/2026/packaging-recycling-notes/create'
 
 describe('#createPrnController', () => {
-  beforeEach(() => {
+  beforeEach(({ msw }) => {
+    answersPrnWindowsOpen(msw)
     vi.clearAllMocks()
     vi.mocked(fetchDecemberPrnEligibility).mockResolvedValue({
-      mode: 'none',
-      windowOpen: false
+      mode: 'none'
     })
   })
 
   describe('request handling', () => {
-    it('should send the session back to the list once the year has closed', async ({
-      server
+    it('shows the issuing window closed page once the window has closed', async ({
+      server,
+      msw
     }) => {
-      vi.mocked(fetchRequiredAccreditation).mockResolvedValue({
-        ...fixtureReprocessor,
-        accreditation: buildAccreditationView({ prns: { open: false } })
-      })
+      answersPrnIssuingWindow(msw, { status: ACTIVITY_WINDOW_STATUS.CLOSED })
+      vi.mocked(fetchRequiredAccreditation).mockResolvedValue(
+        fixtureReprocessor
+      )
 
-      const { statusCode, headers } = await server.inject({
+      const { statusCode, result } = await server.inject({
         method: 'GET',
         url: reprocessorUrl,
         auth: mockAuth
       })
 
-      expect(statusCode).toBe(statusCodes.found)
-      expect(headers.location).toBe(reprocessorPrnsPath)
+      const main = getByRole(new JSDOM(result).window.document.body, 'main')
+
+      expect(statusCode).toBe(statusCodes.ok)
+      expect(
+        getByRole(main, 'heading', {
+          level: 1,
+          name: 'The 2026 PRN issuing window has closed'
+        })
+      ).toBeDefined()
     })
 
     describe('page rendering', () => {
@@ -687,8 +702,7 @@ describe('#createPrnController', () => {
           fixtureReprocessor
         )
         vi.mocked(fetchDecemberPrnEligibility).mockResolvedValue({
-          mode: 'manual',
-          windowOpen: true
+          mode: 'manual'
         })
 
         const { result } = await server.inject({
@@ -719,11 +733,12 @@ describe('#createPrnController', () => {
 
     describe('December waste control', () => {
       it.for(
-        /** @satisfies {Array<{ description: string, eligibility: DecemberPrnEligibility, wasteBalance: WasteBalance | null, radios: Array<[string, string]> }>} */ ([
+        /** @satisfies {Array<{ description: string, eligibility: DecemberPrnEligibility, declarationWindow: ActivityWindowStatus, wasteBalance: WasteBalance | null, radios: Array<[string, string]> }>} */ ([
           {
             description:
               'offers a zero December balance when the balance holds no December pool',
-            eligibility: { mode: 'pool', windowOpen: true },
+            eligibility: { mode: 'pool' },
+            declarationWindow: ACTIVITY_WINDOW_STATUS.OPEN,
             wasteBalance: { amount: 60, availableAmount: 60 },
             radios: [
               ['December waste balance (0.00 tonnes)', 'true'],
@@ -733,7 +748,8 @@ describe('#createPrnController', () => {
           {
             description:
               'offers both balances at zero when the balance could not be read',
-            eligibility: { mode: 'pool', windowOpen: true },
+            eligibility: { mode: 'pool' },
+            declarationWindow: ACTIVITY_WINDOW_STATUS.OPEN,
             wasteBalance: null,
             radios: [
               ['December waste balance (0.00 tonnes)', 'true'],
@@ -741,22 +757,31 @@ describe('#createPrnController', () => {
             ]
           },
           {
-            description: 'offers no choice outside the December window',
-            eligibility: { mode: 'pool', windowOpen: false },
+            description:
+              'offers no choice once December waste declarations have closed',
+            eligibility: { mode: 'pool' },
+            declarationWindow: ACTIVITY_WINDOW_STATUS.CLOSED,
             wasteBalance: { amount: 60, availableAmount: 60 },
             radios: []
           },
           {
             description:
               'offers no choice to an accreditation that takes no December waste',
-            eligibility: { mode: 'none', windowOpen: true },
+            eligibility: { mode: 'none' },
+            declarationWindow: ACTIVITY_WINDOW_STATUS.OPEN,
             wasteBalance: { amount: 60, availableAmount: 60 },
             radios: []
           }
         ])
       )(
         '$description',
-        async ({ eligibility, wasteBalance, radios }, { server }) => {
+        async (
+          { eligibility, declarationWindow, wasteBalance, radios },
+          { server, msw }
+        ) => {
+          answersDecemberWasteDeclarationWindow(msw, {
+            status: declarationWindow
+          })
           vi.mocked(fetchRequiredAccreditation).mockResolvedValue(
             fixtureReprocessor
           )
@@ -789,8 +814,7 @@ describe('#createPrnController', () => {
           fixtureReprocessor
         )
         vi.mocked(fetchDecemberPrnEligibility).mockResolvedValue({
-          mode: 'pool',
-          windowOpen: true
+          mode: 'pool'
         })
         vi.mocked(fetchPrnWasteBalance).mockResolvedValue({
           amount: 60,
@@ -920,8 +944,7 @@ describe('#createPrnController', () => {
         server
       }) => {
         vi.mocked(fetchDecemberPrnEligibility).mockResolvedValue({
-          mode: 'pool',
-          windowOpen: true
+          mode: 'pool'
         })
         vi.mocked(fetchPrnWasteBalance).mockResolvedValue({
           amount: -1,

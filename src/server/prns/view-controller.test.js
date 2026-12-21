@@ -33,6 +33,11 @@ import { JOURNEY } from '#server/common/helpers/metrics/constants.js'
 import { metrics } from '#server/common/helpers/metrics/index.js'
 import { beforeEach, it } from '#vite/fixtures/server.js'
 import {
+  answersPrnIssuingWindow,
+  answersPrnWindowsOpen
+} from '#server/common/test-helpers/prn-issuing-window.js'
+import { ACTIVITY_WINDOW_STATUS } from '#server/common/enums/activity-window-status.js'
+import {
   getAllByRole,
   getByRole,
   getByText,
@@ -172,7 +177,8 @@ const mockPernFromBackend = buildPackagingRecyclingNote({
 })
 
 describe('#viewController', () => {
-  beforeEach(() => {
+  beforeEach(({ msw }) => {
+    answersPrnWindowsOpen(msw)
     vi.clearAllMocks()
     vi.mocked(fetchRequiredAccreditation).mockResolvedValue(fixtureReprocessor)
     vi.mocked(fetchPackagingRecyclingNote).mockResolvedValue(mockPrnFromBackend)
@@ -183,8 +189,7 @@ describe('#viewController', () => {
       availableAmount: 500
     })
     vi.mocked(fetchDecemberPrnEligibility).mockResolvedValue({
-      mode: 'none',
-      windowOpen: false
+      mode: 'none'
     })
   })
 
@@ -1508,8 +1513,9 @@ describe('#viewController', () => {
         expect(queryByText(main, /Discard and start again/i)).toBeNull()
       })
 
-      it('should offer only discarding the draft once the year has closed', async ({
-        server
+      it('offers only discarding the draft once the issuing window has closed', async ({
+        server,
+        msw
       }) => {
         const { cookie: csrfCookie, crumb } = await getCsrfToken(
           server,
@@ -1527,10 +1533,7 @@ describe('#viewController', () => {
           csrfCookie,
           ...extractCookieValues(postResponse.headers['set-cookie'])
         )
-        vi.mocked(fetchRequiredAccreditation).mockResolvedValue({
-          ...fixtureReprocessor,
-          accreditation: buildAccreditationView({ prns: { open: false } })
-        })
+        answersPrnIssuingWindow(msw, { status: ACTIVITY_WINDOW_STATUS.CLOSED })
 
         const { result } = await server.inject({
           method: 'GET',

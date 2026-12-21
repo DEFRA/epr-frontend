@@ -1,0 +1,43 @@
+{# The waste balance panel on the accreditation homepage and the PRN list.
+   Expects `wasteBalance`, a WasteBalancePanel: one figure (`available`), or a
+   three-band card with a figure per row (`breakdown`): the heading on the grey
+   band, the rows on the lighter band with GDS row dividers, the hint back on
+   the grey band. The rows use a bordered govuk-summary-list, which stacks on a
+   narrow viewport rather than overflowing. #}
+{% if wasteBalance.kind == "breakdown" %}
+<div class="govuk-summary-card epr-waste-balance-banner epr-waste-balance-banner--breakdown govuk-!-margin-top-6 govuk-!-margin-bottom-6"
+     data-testid="december-balance-panel">
+  <div class="govuk-summary-card__title-wrapper govuk-!-padding-6">
+    <h2 class="govuk-summary-card__title">{{ wasteBalance.title }}</h2>
+  </div>
+  <div class="govuk-summary-card__content">
+    <dl class="govuk-summary-list">
+      {% for row in wasteBalance.rows %}
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">{{ row.label }}</dt>
+        <dd class="govuk-summary-list__value" data-testid="{{ row.testId }}">{{ row.amount }}</dd>
+      </div>
+      {% endfor %}
+    </dl>
+  </div>
+  <div class="epr-waste-balance-banner__hint">
+    <p class="govuk-body govuk-!-margin-bottom-0">{{ wasteBalance.hint }}</p>
+  </div>
+</div>
+{% else %}
+<div class="govuk-summary-card epr-waste-balance-banner govuk-!-margin-top-6 govuk-!-margin-bottom-6">
+  <div class="govuk-summary-card__title-wrapper govuk-!-padding-6">
+    <div>
+      <h2 class="govuk-summary-card__title" data-testid="waste-balance-amount">{{ wasteBalance.amount }}</h2>
+      <p class="govuk-body-l govuk-!-margin-bottom-0 govuk-!-font-weight-bold" data-testid="waste-balance-subtitle">
+        {{ wasteBalance.title }}
+      </p>
+    </div>
+  </div>
+  <div class="govuk-summary-card__content govuk-!-padding-4">
+    <p class="govuk-body govuk-!-margin-bottom-0" data-testid="waste-balance-explanation">
+      {{ wasteBalance.hint }}
+    </p>
+  </div>
+</div>
+{% endif %}

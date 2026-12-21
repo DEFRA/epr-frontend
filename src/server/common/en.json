@@ -57,6 +57,16 @@
       "nonDecember": "Non-December waste balance",
       "total": "Total tonnage",
       "hint": "You can create {{noteTypePlural}} from either waste balance."
+    },
+    "available": {
+      "title": "Available waste balance",
+      "amount": "{{tonnage}} tonnes",
+      "hint": "This is the balance available for creating new {{noteTypePlural}}"
+    },
+    "unused": {
+      "title": "{{year}} unused waste balance",
+      "amount": "{{tonnage}} tonnes (no longer available)",
+      "hint": "You can no longer use your waste balance to create {{noteTypePlural}}."
     }
   }
 }

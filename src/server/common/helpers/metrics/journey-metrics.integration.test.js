@@ -22,6 +22,7 @@ import {
 import { fetchPackagingRecyclingNote } from '#server/prns/helpers/fetch-packaging-recycling-note.js'
 import { updatePrnStatus } from '#server/prns/helpers/update-prn-status.js'
 import { beforeEach, it } from '#vite/fixtures/server.js'
+import { answersPrnWindowsOpen } from '#server/common/test-helpers/prn-issuing-window.js'
 
 /**
  * @import { ServerInjectResponse } from '@hapi/hapi'
@@ -108,7 +109,8 @@ const nextSessionCookie = (cookie, response) => {
 }
 
 describe('journey metrics emit-once, driven through a real session', () => {
-  beforeEach(() => {
+  beforeEach(({ msw }) => {
+    answersPrnWindowsOpen(msw)
     vi.clearAllMocks()
   })
 

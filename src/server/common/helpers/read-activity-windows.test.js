@@ -25,6 +25,7 @@ const keys = {
 }
 const year = toYear(2026)
 const session = () => ({
+  readsSummaryLogUploads: true,
   backendToken: toBackendToken('mock-token'),
   logger: createMockLogger()
 })
@@ -121,9 +122,53 @@ describe(readActivityWindows, () => {
     expect([...uploads, ...prns]).toStrictEqual([])
   })
 
-  test('leaves a window it cannot read as none, reading the others', async ({
+  test('reads no summary log upload window for a session that does not read them', async ({
     msw
   }) => {
+    const uploads = answersSummaryLogUploadWindow(msw)
+    answersPrnIssuingWindow(msw)
+
+    await expect(
+      readActivityWindows({
+        keys,
+        registration: accredited,
+        year,
+        ...session(),
+        readsSummaryLogUploads: false
+      })
+    ).resolves.toStrictEqual({
+      summaryLogUploads: null,
+      prnIssuing: open('2027-01-31')
+    })
+    expect(uploads).toStrictEqual([])
+  })
+
+  test('leaves a summary log upload window it cannot read as none', async ({
+    msw
+  }) => {
+    answersPrnIssuingWindow(msw)
+    msw.use(
+      http.get(
+        `${config.get('eprBackendUrl')}/organisations/500001/registrations/R26ER5001180114PL/accreditations/2026/summary-log-upload-window`,
+        () =>
+          new HttpResponse(null, { status: statusCodes.internalServerError })
+      )
+    )
+
+    await expect(
+      readActivityWindows({
+        keys,
+        registration: accredited,
+        year,
+        ...session()
+      })
+    ).resolves.toStrictEqual({
+      summaryLogUploads: null,
+      prnIssuing: open('2027-01-31')
+    })
+  })
+
+  test('fails when the PRN issuing window cannot be read', async ({ msw }) => {
     answersSummaryLogUploadWindow(msw)
     msw.use(
       http.get(
@@ -140,9 +185,6 @@ describe(readActivityWindows, () => {
         year,
         ...session()
       })
-    ).resolves.toStrictEqual({
-      summaryLogUploads: open('2027-02-27'),
-      prnIssuing: null
-    })
+    ).rejects.toThrow(/500 Internal Server Error/)
   })
 })

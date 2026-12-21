@@ -1,7 +1,6 @@
 import { formatWholeNumberTonnage } from '#config/nunjucks/filters/format-tonnage.js'
 import { TONNAGE_BAND_LIMIT } from '#domain/organisations/model.js'
 import { getNoteTypeDisplayNames } from '#server/common/helpers/prns/registration-helpers.js'
-import { isYearOpen } from '#server/prns/helpers/closed-year.js'
 import { toNoteRows } from '#server/prns/helpers/note-rows.js'
 import { toPrnGroups } from '#server/prns/helpers/prn-groups.js'
 import { buildListViewData } from '#server/prns/list-view-data.js'
@@ -88,7 +87,8 @@ const toTonnageSummaryRows = ({ accreditation, localise, notes }) => {
  *   organisation: OrganisationView,
  *   registration: RegistrationView,
  *   accreditation: Accreditation,
- *   packagingRecyclingNotes: PackagingRecyclingNote[]
+ *   packagingRecyclingNotes: PackagingRecyclingNote[],
+ *   issuingWindowOpen: boolean
  * }} params
  */
 export const buildViewModel = ({
@@ -97,7 +97,8 @@ export const buildViewModel = ({
   organisation,
   registration,
   accreditation,
-  packagingRecyclingNotes
+  packagingRecyclingNotes,
+  issuingWindowOpen
 }) => {
   const { t: localise, localiseUrl } = request
   const { noteTypePlural } = getNoteTypeDisplayNames(registration)
@@ -110,7 +111,7 @@ export const buildViewModel = ({
     keys,
     registration,
     ...toNoteRows(packagingRecyclingNotes),
-    yearOpen: isYearOpen(accreditation)
+    issuingWindowOpen
   })
 
   return {

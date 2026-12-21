@@ -134,7 +134,9 @@
     "descriptionReadOnly": "View the {{noteTypePlural}} issued for this registration.",
     "createNew": "Create new {{noteType}}",
     "manage": "Manage {{noteTypePlural}}",
-    "manageReadOnly": "View {{noteTypePlural}}"
+    "manageReadOnly": "View {{noteTypePlural}}",
+    "issuingClosed": "The {{year}} {{noteType}} issuing window has closed. You can no longer create and manage {{noteTypePlural}} for {{year}}.",
+    "viewYear": "View your {{year}} {{noteTypePlural}}"
   },
   "pageTitle": "{{ siteName }}: {{ material }} ({{ year }})",
   "prnIssuingClosingSoon": "The {{year}} {{noteType}} issuing window is closing soon. You’ll no longer be able to create and manage {{noteTypePlural}} for {{year}} after {{lastDay}}.",
@@ -155,12 +157,5 @@
   "summaryLogDescription": "Upload your summary log to record new packaging waste or adjust previously submitted data.",
   "summaryLogUploadsClosed": "The {{year}} upload window has closed. You can no longer record packaging waste or adjust data for {{year}}.",
   "unknownSite": "Unknown site",
-  "uploadSummaryLog": "Upload your summary log",
-  "wasteBalance": {
-    "units": "tonnes",
-    "available": {
-      "title": "Available waste balance",
-      "description": "This is the balance available for creating new {{noteTypePlural}}"
-    }
-  }
+  "uploadSummaryLog": "Upload your summary log"
 }

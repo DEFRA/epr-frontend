@@ -9,10 +9,9 @@ import { fetchRequiredAccreditation } from '#server/common/helpers/organisations
 import { getNoteTypeDisplayNames } from '#server/common/helpers/prns/registration-helpers.js'
 import { buildAccreditationRows } from './helpers/build-accreditation-rows.js'
 import {
-  closedYearSendsTo,
-  isClosedYearRefusal,
-  isYearOpen
-} from './helpers/closed-year.js'
+  isIssuingWindowClosedRefusal,
+  issuingWindowClosedPage
+} from './helpers/issuing-window-closed.js'
 import {
   buildPrnCoreRows,
   buildPrnIssuerRows,
@@ -33,6 +32,7 @@ import { noteReturn } from './helpers/note-return-path.js'
 import { prnsPath } from './helpers/prn-resource.js'
 import { updatePrnStatus } from './helpers/update-prn-status.js'
 import { getMaterialDisplayName } from '#server/common/helpers/materials/get-display-material.js'
+import { isIssuingWindowOpen } from './issuing-window.js'
 
 /**
  * @typedef {{ keys: AccreditationKeys, prnId: string, prnDraft: PrnDraftSession }} DraftParams
@@ -73,7 +73,6 @@ export const viewPostController = {
   async handler(request, h) {
     const keys = toAccreditationKeys(request.params)
     const { prnId } = request.params
-    const { backendToken } = request.auth.credentials
 
     /** @type {PrnDraftSession | null} */
     const prnDraft = request.yar.get('prnDraft')
@@ -83,19 +82,10 @@ export const viewPostController = {
     }
 
     try {
-      const { accreditation } = await fetchRequiredAccreditation(
-        keys,
-        backendToken
-      )
-
-      if (!isYearOpen(accreditation)) {
-        return h.redirect(closedYearSendsTo.note(request.params))
-      }
-
       return await confirmDraft(request, h, { keys, prnId, prnDraft })
     } catch (error) {
-      if (isClosedYearRefusal(error)) {
-        return h.redirect(closedYearSendsTo.note(request.params))
+      if (isIssuingWindowClosedRefusal(error)) {
+        return issuingWindowClosedPage(request, h)
       }
 
       if (error.isBoom) {
@@ -209,8 +199,11 @@ const confirmDraft = async (request, h, { keys, prnId, prnDraft }) => {
  * }} params
  */
 async function handleDraftView(h, { keys, prnDraft, localise, session }) {
-  const { organisation, registration, accreditation } =
-    await fetchRequiredAccreditation(keys, session.backendToken)
+  const [{ organisation, registration, accreditation }, issuingWindowOpen] =
+    await Promise.all([
+      fetchRequiredAccreditation(keys, session.backendToken),
+      isIssuingWindowOpen(keys, session.backendToken)
+    ])
 
   const { noteType } = getNoteTypeDisplayNames(registration)
 
@@ -236,7 +229,7 @@ async function handleDraftView(h, { keys, prnDraft, localise, session }) {
       noteType
     }),
     caption: localise('prns:create:caption', { noteType }),
-    createButton: isYearOpen(accreditation)
+    createButton: issuingWindowOpen
       ? { text: localise('prns:create:createButton', { noteType }) }
       : null,
     discardLink: {
