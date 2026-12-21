@@ -1,6 +1,7 @@
 {% extends 'layouts/page.njk' %}
 {% from "govuk/components/back-link/macro.njk" import govukBackLink %}
 {% from "govuk/components/tag/macro.njk" import govukTag %}
+{% from "closing-soon-banners/macro.njk" import appClosingSoonBanners %}
 
 {% block beforeContent %}
   {{ govukBackLink({
@@ -20,6 +21,8 @@
           {% endif %}
           {{ heading }}
         </h1>
+
+        {{ appClosingSoonBanners({ banners: closingSoonBanners }) }}
 
         <div class="govuk-grid-row">
           <div class="govuk-grid-column-one-half govuk-!-margin-bottom-4">

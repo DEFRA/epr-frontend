@@ -460,6 +460,14 @@ export const config = convict({
       default: '2027-01-01T00:00',
       env: 'REG_ACCRED_MANAGE_LINK_SHOW_FROM'
     }
+  },
+  closingSoonBanner: {
+    daysBeforeLastDay: {
+      doc: 'How many days before an activity window’s last day its closing-soon banner starts to show, e.g. 14 shows it from 17 January for a 31 January last day',
+      format: 'nat',
+      default: 14,
+      env: 'CLOSING_SOON_BANNER_DAYS_BEFORE_LAST_DAY'
+    }
   }
 })
 

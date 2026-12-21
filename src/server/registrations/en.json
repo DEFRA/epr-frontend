@@ -137,6 +137,7 @@
     "manageReadOnly": "View {{noteTypePlural}}"
   },
   "pageTitle": "{{ siteName }}: {{ material }} ({{ year }})",
+  "prnIssuingClosingSoon": "The {{year}} {{noteType}} issuing window is closing soon. You’ll no longer be able to create and manage {{noteTypePlural}} for {{year}} after {{lastDay}}.",
   "reapplyAccreditationLead": "You can now",
   "reapplyAccreditationLink": "apply for {{ year }} accreditation",
   "registration": "Registration",

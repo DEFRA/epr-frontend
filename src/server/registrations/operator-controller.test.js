@@ -4,6 +4,12 @@ import { statusCodes } from '#server/common/constants/status-codes.js'
 import { toOrganisationNumber } from '#server/common/helpers/organisation-number.js'
 import { buildMockAuth } from '#server/common/test-helpers/auth-helper.js'
 import { asHtml } from '#server/common/test-helpers/dom.js'
+import {
+  toCalendarDate,
+  utcCalendarDate
+} from '#server/common/helpers/calendar-date.js'
+import { formatDate } from '#server/common/helpers/format-date.js'
+import { answersPrnIssuingWindow } from '#server/common/test-helpers/prn-issuing-window.js'
 import { answersSummaryLogUploadWindow } from '#server/common/test-helpers/summary-log-upload-window.js'
 import { it } from '#vite/fixtures/server.js'
 import {
@@ -157,6 +163,7 @@ const backendHolds = (
   } = {}
 ) => {
   answersSummaryLogUploadWindow(msw)
+  answersPrnIssuingWindow(msw, { to: toCalendarDate(`${thisYear + 1}-01-31`) })
   msw.use(
     http.get(`${backendUrl}/organisations/500118/years`, () =>
       HttpResponse.json({ years: [thisYear] })
@@ -1451,12 +1458,15 @@ describe('the summary log card', () => {
     expect(queryByRole(body, 'heading', { name: 'Summary log' })).toBeNull()
   })
 
-  it('shows no summary log card to a session that cannot upload, reading no window', async ({
+  it('shows no summary log card to a session that cannot upload, reading no windows', async ({
     server,
     msw
   }) => {
     backendHolds(msw)
-    const requests = answersSummaryLogUploadWindow(msw)
+    const requests = [
+      ...answersSummaryLogUploadWindow(msw),
+      ...answersPrnIssuingWindow(msw)
+    ]
 
     const { body } = await visit(server, {
       auth: buildMockAuth({
@@ -1495,4 +1505,147 @@ describe('the summary log card', () => {
       ).toStrictEqual([window])
     }
   )
+})
+
+describe('the closing-soon banners', () => {
+  const prnIssuingWindowPath = `${registrationPath}/accreditations/${year}/packaging-recycling-notes/issuing-window`
+
+  /** @param {number} days */
+  const daysFromToday = (days) =>
+    toCalendarDate(
+      Temporal.PlainDate.from(utcCalendarDate(new Date()))
+        .add({ days })
+        .toString()
+    )
+
+  /** @param {InstanceType<DOMWindow['HTMLElement']>} body */
+  const bannersOn = (body) =>
+    [
+      ...body.querySelectorAll(
+        '[data-testid="closing-soon-banner"] .govuk-warning-text__text'
+      )
+    ].map((banner) => banner.textContent?.replace(/\s+/g, ' ').trim())
+
+  /** @param {string[]} requests */
+  const pathsOf = (requests) =>
+    requests.map((request) => new URL(request).pathname)
+
+  it("warns a reprocessor 14 days before the last day that the year's PRN issuing window is closing", async ({
+    server,
+    msw
+  }) => {
+    const lastDay = daysFromToday(14)
+    backendHolds(msw)
+    answersPrnIssuingWindow(msw, { to: lastDay })
+
+    const { body } = await visit(server)
+
+    expect(bannersOn(body)).toStrictEqual([
+      `Warning The ${year} PRN issuing window is closing soon. You’ll no longer be able to create and manage PRNs for ${year} after ${formatDate(lastDay)}.`
+    ])
+  })
+
+  it('names PERNs for an exporter', async ({ server, msw }) => {
+    const lastDay = daysFromToday(1)
+    backendHolds(msw, {
+      registration: { ...reprocessor, wasteProcessingType: 'exporter' }
+    })
+    answersPrnIssuingWindow(msw, { to: lastDay })
+
+    const { body } = await visit(server)
+
+    expect(bannersOn(body)).toStrictEqual([
+      `Warning The ${year} PERN issuing window is closing soon. You’ll no longer be able to create and manage PERNs for ${year} after ${formatDate(lastDay)}.`
+    ])
+  })
+
+  it('shows no banner 15 days before the last day', async ({ server, msw }) => {
+    backendHolds(msw)
+    answersPrnIssuingWindow(msw, { to: daysFromToday(15) })
+
+    const { body } = await visit(server)
+
+    expect(bannersOn(body)).toStrictEqual([])
+  })
+
+  it('shows no banner once the window has closed', async ({ server, msw }) => {
+    backendHolds(msw)
+    answersPrnIssuingWindow(msw, {
+      status: 'closed',
+      to: daysFromToday(-1)
+    })
+
+    const { body } = await visit(server)
+
+    expect(bannersOn(body)).toStrictEqual([])
+  })
+
+  it('shows no banner to a session that cannot write, reading no windows', async ({
+    server,
+    msw
+  }) => {
+    backendHolds(msw)
+    const requests = answersPrnIssuingWindow(msw, { to: daysFromToday(1) })
+
+    const { body } = await visit(server, {
+      auth: buildMockAuth({
+        linkedOrganisationId: organisationId,
+        scope: [SCOPES.organisationRead]
+      })
+    })
+
+    expect(bannersOn(body)).toStrictEqual([])
+    expect(requests).toStrictEqual([])
+  })
+
+  it('shows the page without a banner where the PRN issuing window cannot be read', async ({
+    server,
+    msw
+  }) => {
+    backendHolds(msw)
+    msw.use(
+      http.get(
+        `${backendUrl}${prnIssuingWindowPath}`,
+        () =>
+          new HttpResponse(null, { status: statusCodes.internalServerError })
+      )
+    )
+
+    const { statusCode, body } = await visit(server)
+
+    expect(statusCode).toBe(statusCodes.ok)
+    expect(bannersOn(body)).toStrictEqual([])
+    expect(server.loggerMocks.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Failed to read the PRN issuing window',
+        event: { action: 'read_prn_issuing_window', reason: `year=${year}` }
+      })
+    )
+  })
+
+  it('reads no PRN issuing window for a registered-only year', async ({
+    server,
+    msw
+  }) => {
+    backendHolds(msw, { registration: registeredOnly })
+    const requests = answersPrnIssuingWindow(msw, { to: daysFromToday(1) })
+
+    const { body } = await visit(server, { url: registeredOnlyPath })
+
+    expect(bannersOn(body)).toStrictEqual([])
+    expect(requests).toStrictEqual([])
+  })
+
+  it('reads each window once for the page', async ({ server, msw }) => {
+    backendHolds(msw)
+    const uploads = answersSummaryLogUploadWindow(msw)
+    const prns = answersPrnIssuingWindow(msw)
+
+    await visit(server)
+
+    expect(pathsOf(uploads)).toStrictEqual([
+      `${registrationPath}/accreditations/${year}/summary-log-upload-window`
+    ])
+    expect(pathsOf(prns)).toStrictEqual([prnIssuingWindowPath])
+  })
 })

@@ -10,6 +10,7 @@ import { asHtml } from '#server/common/test-helpers/dom.js'
 import { IDENTITIES } from '#server/common/test-helpers/identity-helper.js'
 import { fetchAccreditationDetails } from '#server/registrations/details/accreditations/helpers/fetch-accreditation-details.js'
 import { beforeEach, it } from '#vite/fixtures/server.js'
+import { answersPrnIssuingWindow } from '#server/common/test-helpers/prn-issuing-window.js'
 import { answersSummaryLogUploadWindow } from '#server/common/test-helpers/summary-log-upload-window.js'
 import { getByRole, queryByRole } from '@testing-library/dom'
 import { JSDOM } from 'jsdom'
@@ -97,6 +98,7 @@ describe('who a registration renders for', () => {
 
   beforeEach(({ msw }) => {
     answersSummaryLogUploadWindow(msw)
+    answersPrnIssuingWindow(msw)
     msw.use(
       http.get(`${backendUrl}/organisations/500118`, () =>
         HttpResponse.json({
@@ -302,6 +304,7 @@ describe('who an accreditation renders for', () => {
     msw
   }) => {
     answersSummaryLogUploadWindow(msw)
+    answersPrnIssuingWindow(msw)
     msw.use(
       http.get(`${backendUrl}/organisations/500118`, () =>
         HttpResponse.json({
