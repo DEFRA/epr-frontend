@@ -8,7 +8,11 @@ import {
   MEDIA_TYPES,
   strictly
 } from '#server/common/helpers/backend-client.js'
-import { isCalendarDate } from '#server/common/helpers/calendar-date.js'
+import {
+  daysBefore,
+  isCalendarDate,
+  isOnOrAfter
+} from '#server/common/helpers/calendar-date.js'
 
 /**
  * A window says whether an activity is open for a year, beside the address that
@@ -83,10 +87,61 @@ export const findActivityWindow = async ({ path, type }, backendToken) => {
 }
 
 /**
+ * The warning logged when a window cannot be read.
+ * @typedef {{ message: string, event: { action: string, reason: string } }} ActivityWindowFailureLog
+ */
+
+/**
+ * The window, or null where it cannot be read: one card or banner missing is
+ * better than the whole page failing.
+ * @param {ActivityWindowAddress} address
+ * @param {{ backendToken: BackendToken, logger: TypedLogger }} session
+ * @param {ActivityWindowFailureLog} failureLog
+ * @returns {Promise<ActivityWindow | null>}
+ */
+export const readActivityWindowOrNone = async (
+  address,
+  { backendToken, logger },
+  failureLog
+) => {
+  try {
+    return await findActivityWindow(address, backendToken)
+  } catch (error) {
+    logger.warn({ ...failureLog, err: error })
+    return null
+  }
+}
+
+/**
  * @param {ActivityWindow | null} window
  */
 export const isActivityWindowOpen = (window) =>
   window?.status === ACTIVITY_WINDOW_STATUS.OPEN
+
+/**
+ * When a window starts warning that it is closing.
+ * @typedef {{ today: CalendarDate, daysBeforeLastDay: number }} ClosingSoonWarning
+ */
+
+/**
+ * The first day a window warns that it is closing.
+ * @param {ActivityWindow} window
+ * @param {number} daysBeforeLastDay
+ * @returns {CalendarDate}
+ */
+export const closingSoonFrom = (window, daysBeforeLastDay) =>
+  daysBefore(window.period.to, daysBeforeLastDay)
+
+/**
+ * @param {ActivityWindow} window
+ * @param {ClosingSoonWarning} warning
+ */
+export const isActivityWindowClosingSoon = (
+  window,
+  { today, daysBeforeLastDay }
+) =>
+  isActivityWindowOpen(window) &&
+  isOnOrAfter(today, closingSoonFrom(window, daysBeforeLastDay))
 
 /**
  * Whether a backend refusal is the JSON:API one with that code.
@@ -108,4 +163,5 @@ export const isBackendRefusalWithCode = (error, code) => {
 /**
  * @import { BackendToken } from '#server/common/helpers/backend-token.js'
  * @import { CalendarDate } from '#server/common/helpers/calendar-date.js'
+ * @import { TypedLogger } from '#server/common/helpers/logging/logger.js'
  */

@@ -8,6 +8,7 @@ import {
 import { getCsrfToken } from '#server/common/test-helpers/csrf-helper.js'
 import { IDENTITIES } from '#server/common/test-helpers/identity-helper.js'
 import { it } from '#vite/fixtures/server.js'
+import { answersPrnIssuingWindow } from '#server/common/test-helpers/prn-issuing-window.js'
 import { answersSummaryLogUploadWindow } from '#server/common/test-helpers/summary-log-upload-window.js'
 import { http, HttpResponse } from 'msw'
 import { afterAll, beforeAll, describe, expect } from 'vitest'
@@ -103,6 +104,7 @@ const regulator = buildMockAuth({
  */
 const backendHolds = (msw, held = organisation) => {
   answersSummaryLogUploadWindow(msw)
+  answersPrnIssuingWindow(msw)
   msw.use(
     http.get(`${backendUrl}/v1/organisations/${organisationId}`, () =>
       HttpResponse.json(held)

@@ -1,15 +1,21 @@
 import { config } from '#config/config.js'
 import { http, HttpResponse } from 'msw'
-import { describe, expect } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { statusCodes } from '#server/common/constants/status-codes.js'
+import { ACTIVITY_WINDOW_STATUS } from '#server/common/enums/activity-window-status.js'
 import { MEDIA_TYPES } from '#server/common/helpers/backend-client.js'
 import { toBackendToken } from '#server/common/helpers/backend-token.js'
+import { toCalendarDate } from '#server/common/helpers/calendar-date.js'
+import { createMockLogger } from '#server/common/test-helpers/logger-helper.js'
 import { test } from '#vite/fixtures/server.js'
 
 import {
+  closingSoonFrom,
   findActivityWindow,
-  isBackendRefusalWithCode
+  isActivityWindowClosingSoon,
+  isBackendRefusalWithCode,
+  readActivityWindowOrNone
 } from './activity-window.js'
 
 const path = '/organisations/500001/registrations/R26ER5001180114PL/things/2026'
@@ -135,3 +141,115 @@ describe(isBackendRefusalWithCode, () => {
     )
   })
 })
+
+describe(readActivityWindowOrNone, () => {
+  const failureLog = {
+    message: 'Failed to read the thing window',
+    event: { action: 'read_thing_window', reason: 'year=2026' }
+  }
+
+  test('reads the window', async ({ msw }) => {
+    msw.use(http.get(windowUrl, () => windowDocument(open)))
+    const logger = createMockLogger()
+
+    await expect(
+      readActivityWindowOrNone(address, { backendToken, logger }, failureLog)
+    ).resolves.toStrictEqual(open)
+    expect(logger.warn).not.toHaveBeenCalled()
+  })
+
+  test('leaves a window the backend does not have as none', async ({ msw }) => {
+    msw.use(
+      http.get(
+        windowUrl,
+        () => new HttpResponse(null, { status: statusCodes.notFound })
+      )
+    )
+    const logger = createMockLogger()
+
+    await expect(
+      readActivityWindowOrNone(address, { backendToken, logger }, failureLog)
+    ).resolves.toBeNull()
+    expect(logger.warn).not.toHaveBeenCalled()
+  })
+
+  test('leaves a window it cannot read as none, logging a warning', async ({
+    msw
+  }) => {
+    msw.use(
+      http.get(
+        windowUrl,
+        () =>
+          new HttpResponse(null, { status: statusCodes.internalServerError })
+      )
+    )
+    const logger = createMockLogger()
+
+    await expect(
+      readActivityWindowOrNone(address, { backendToken, logger }, failureLog)
+    ).resolves.toBeNull()
+    expect(logger.warn).toHaveBeenCalledWith({
+      ...failureLog,
+      err: expect.any(Error)
+    })
+  })
+})
+
+describe(isActivityWindowClosingSoon, () => {
+  const openUntil31January = {
+    status: ACTIVITY_WINDOW_STATUS.OPEN,
+    period: { to: toCalendarDate('2027-01-31') }
+  }
+  const closedOn31January = {
+    status: ACTIVITY_WINDOW_STATUS.CLOSED,
+    reason: 'deadlinePassed',
+    period: { to: toCalendarDate('2027-01-31') }
+  }
+
+  it.each([
+    [
+      'is not closing soon 15 days before the last day',
+      openUntil31January,
+      '2027-01-16',
+      false
+    ],
+    [
+      'is closing soon 14 days before the last day',
+      openUntil31January,
+      '2027-01-17',
+      true
+    ],
+    ['is closing soon on the last day', openUntil31January, '2027-01-31', true],
+    [
+      'is not closing soon once the window has closed',
+      closedOn31January,
+      '2027-02-01',
+      false
+    ]
+  ])('%s', (_title, window, today, closingSoon) => {
+    expect(
+      isActivityWindowClosingSoon(/** @type {ActivityWindow} */ (window), {
+        today: toCalendarDate(today),
+        daysBeforeLastDay: 14
+      })
+    ).toBe(closingSoon)
+  })
+})
+
+describe(closingSoonFrom, () => {
+  it('names the day the given number of days before the last day', () => {
+    expect(
+      closingSoonFrom(
+        {
+          status: ACTIVITY_WINDOW_STATUS.OPEN,
+          period: { to: toCalendarDate('2027-01-31') }
+        },
+        14
+      )
+    ).toBe('2027-01-17')
+  })
+})
+
+/**
+ * @import { ActivityWindow } from './activity-window.js'
+ */
