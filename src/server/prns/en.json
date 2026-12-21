@@ -86,6 +86,8 @@
   "errors": {
     "insufficientDecemberBalance": "The tonnage you entered exceeds your available December waste balance",
     "insufficientNonDecemberBalance": "The tonnage you entered exceeds your available non-December waste balance",
+    "insufficientTotalBalance": "The {{noteType}} tonnage entered is more than your available total tonnage waste balance ({{balance}})",
+    "insufficientTotalBalanceWithoutFigure": "The {{noteType}} tonnage entered is more than your available total tonnage waste balance",
     "notesTooLong": "Enter a maximum of 200 characters",
     "recipientInvalid": "Select a valid packaging producer or compliance scheme",
     "recipientRequired": "Enter a packaging producer or compliance scheme",

@@ -13,6 +13,7 @@ export const errorCodes = {
   prnCancelFailed: 'prn_cancel_failed',
   prnConfirmFailed: 'prn_confirm_failed',
   prnCreateFailed: 'prn_create_failed',
+  prnCreateQueryInvalid: 'prn_create_query_invalid',
   prnDataMissing: 'prn_data_missing',
   prnDeleteFailed: 'prn_delete_failed',
   prnDiscardFailed: 'prn_discard_failed',
