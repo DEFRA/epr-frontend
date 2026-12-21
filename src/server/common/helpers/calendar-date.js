@@ -73,4 +73,4 @@ export const dayBefore = (date) => daysBefore(date, 1)
  * @param {CalendarDate} date
  * @param {CalendarDate} earliest
  */
-export const isOnOrAfter = (date, earliest) => date >= earliest
+export const isOnOrAfter = (date, earliest) => date.localeCompare(earliest) >= 0
