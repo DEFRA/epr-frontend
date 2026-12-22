@@ -11,7 +11,7 @@ import {
   paramsOrNotFound,
   yearParamsSchema
 } from '#server/registrations/details/helpers/params-validation.js'
-import { CADENCE, SUBMISSION_STATUS } from './constants.js'
+import { cadenceOf, SUBMISSION_STATUS } from './constants.js'
 import { buildActionLinkHtml } from './helpers/build-action-link-html.js'
 import { buildReportBreadcrumbs } from './helpers/build-report-breadcrumbs.js'
 import { buildStatusTagHtml } from './helpers/build-status-tag-html.js'
@@ -62,8 +62,7 @@ const buildActionCell = ({
   const action = getRowAction(period)
   // The report pages decide their steps by the year's accreditation, so a
   // period of the other kind can only be read for now.
-  const isCurrentKind =
-    period.cadence === (accreditation ? CADENCE.MONTHLY : CADENCE.QUARTERLY)
+  const isCurrentKind = period.cadence === cadenceOf(accreditation)
 
   if (!(canWrite && isCurrentKind) && !actionReads(action)) {
     return { text: '', classes: cssClasses.textAlign.right }

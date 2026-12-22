@@ -1,6 +1,6 @@
 import Boom from '@hapi/boom'
 
-import { CADENCE } from '../constants.js'
+import { cadenceOf } from '../constants.js'
 
 /**
  * Validates that the URL cadence matches the expected cadence for the
@@ -10,9 +10,7 @@ import { CADENCE } from '../constants.js'
  * @param {object | undefined} accreditation - The accreditation object (if any)
  */
 export function validateCadenceForRegistration(cadence, accreditation) {
-  const expectedCadence = accreditation ? CADENCE.MONTHLY : CADENCE.QUARTERLY
-
-  if (cadence !== expectedCadence) {
+  if (cadence !== cadenceOf(accreditation)) {
     throw Boom.notFound()
   }
 }

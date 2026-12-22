@@ -162,7 +162,9 @@ const backendHolds = (
     eligibility = { mode: 'pool', windowOpen: false }
   } = {}
 ) => {
-  answersSummaryLogUploadWindow(msw)
+  answersSummaryLogUploadWindow(msw, {
+    to: toCalendarDate(`${thisYear + 1}-02-27`)
+  })
   answersPrnIssuingWindow(msw, { to: toCalendarDate(`${thisYear + 1}-01-31`) })
   msw.use(
     http.get(`${backendUrl}/organisations/500118/years`, () =>
