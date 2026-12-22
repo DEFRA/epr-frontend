@@ -1,3 +1,5 @@
+import Boom from '@hapi/boom'
+
 import { isBackendRefusalWithCode } from '#server/common/helpers/activity-window.js'
 import { fetchRequiredAccreditation } from '#server/common/helpers/organisations/fetch-registration-with-accreditation.js'
 import { getNoteTypeDisplayNames } from '#server/common/helpers/prns/registration-helpers.js'
@@ -8,12 +10,6 @@ import { prnsPath } from './prn-resource.js'
 export const RELEVANT_YEAR_CLOSED = 'relevant-year-closed'
 
 const VIEW_NAME = 'prns/issuing-window-closed'
-
-/**
- * @param {{ output?: { payload?: unknown } }} error
- */
-export const isIssuingWindowClosedRefusal = (error) =>
-  isBackendRefusalWithCode(error, RELEVANT_YEAR_CLOSED)
 
 /**
  * The page a PRN write address answers once its year's issuing window has
@@ -49,6 +45,18 @@ export const issuingWindowClosedPage = async (request, h) => {
     })
   })
 }
+
+/**
+ * Answers a PRN write the backend refused because the year's issuing window
+ * has closed with the issuing window closed page; any other response goes on.
+ * @param {HapiRequest & { params: PrnListParams }} request
+ * @param {ResponseToolkit} h
+ */
+export const answerIssuingWindowClosed = async (request, h) =>
+  Boom.isBoom(request.response) &&
+  isBackendRefusalWithCode(request.response, RELEVANT_YEAR_CLOSED)
+    ? issuingWindowClosedPage(request, h)
+    : h.continue
 
 /**
  * The route, answering the issuing window closed page once the year's window

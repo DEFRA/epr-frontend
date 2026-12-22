@@ -1,3 +1,5 @@
+import Boom from '@hapi/boom'
+
 import { statusCodes } from '#server/common/constants/status-codes.js'
 import { toCalendarDate } from '#server/common/helpers/calendar-date.js'
 import { answersActivityWindow } from '#server/common/test-helpers/activity-window.js'
@@ -27,18 +29,19 @@ export const answersPrnIssuingWindow = (msw, answer) =>
   )
 
 /**
- * The error the backend client throws once the backend refuses a PRN write
- * because the year's issuing window has closed.
+ * The error the backend client (`fetchJson`) throws once the backend refuses a
+ * PRN write because the year's issuing window has closed.
  */
-export const issuingWindowClosedRefusal = () =>
-  Object.assign(new Error('Failed to fetch from backend: 409 Conflict'), {
-    output: {
-      statusCode: statusCodes.conflict,
-      payload: {
-        errors: [{ status: '409', code: RELEVANT_YEAR_CLOSED }]
-      }
-    }
+export const issuingWindowClosedRefusal = () => {
+  const refusal = Boom.boomify(
+    new Error('Failed to fetch from backend: 409 Conflict'),
+    { statusCode: statusCodes.conflict }
+  )
+  Object.assign(refusal.output, {
+    payload: { errors: [{ status: '409', code: RELEVANT_YEAR_CLOSED }] }
   })
+  return refusal
+}
 
 /**
  * The backend's 409 body once a PRN write is refused because the year's

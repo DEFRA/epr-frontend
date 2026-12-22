@@ -144,21 +144,35 @@ export const isActivityWindowClosingSoon = (
   isOnOrAfter(today, closingSoonFrom(window, daysBeforeLastDay))
 
 /**
+ * The JSON:API errors a backend refusal was answered with, or none for any
+ * other error.
+ * @param {{ output?: { payload?: unknown } }} error
+ * @returns {{ code?: string }[]}
+ */
+const refusalErrorsOf = (error) => {
+  const payload = error.output?.payload
+
+  return typeof payload === 'object' &&
+    payload !== null &&
+    'errors' in payload &&
+    Array.isArray(payload.errors)
+    ? payload.errors
+    : []
+}
+
+/**
+ * Whether the backend refused the request with JSON:API errors.
+ * @param {{ output?: { payload?: unknown } }} error
+ */
+export const isBackendRefusal = (error) => refusalErrorsOf(error).length > 0
+
+/**
  * Whether a backend refusal is the JSON:API one with that code.
  * @param {{ output?: { payload?: unknown } }} error
  * @param {string} code
  */
-export const isBackendRefusalWithCode = (error, code) => {
-  const payload = error.output?.payload
-
-  return (
-    typeof payload === 'object' &&
-    payload !== null &&
-    'errors' in payload &&
-    Array.isArray(payload.errors) &&
-    payload.errors[0]?.code === code
-  )
-}
+export const isBackendRefusalWithCode = (error, code) =>
+  refusalErrorsOf(error)[0]?.code === code
 
 /**
  * @import { BackendToken } from '#server/common/helpers/backend-token.js'

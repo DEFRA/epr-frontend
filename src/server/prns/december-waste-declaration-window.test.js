@@ -7,16 +7,11 @@ import { toBackendToken } from '#server/common/helpers/backend-token.js'
 import { toOrganisationNumber } from '#server/common/helpers/organisation-number.js'
 import { toRegistrationNumber } from '#server/common/helpers/registration-number.js'
 import { toYear } from '#server/common/helpers/year.js'
-import {
-  answersDecemberWasteDeclarationWindow,
-  declarationsClosedRefusal
-} from '#server/common/test-helpers/december-waste-declaration-window.js'
-import { issuingWindowClosedRefusal } from '#server/common/test-helpers/prn-issuing-window.js'
+import { answersDecemberWasteDeclarationWindow } from '#server/common/test-helpers/december-waste-declaration-window.js'
 import { test } from '#vite/fixtures/server.js'
 
 import {
   decemberWasteDeclarationWindowAddress,
-  isDecemberWasteDeclarationsClosedRefusal,
   isDecemberWasteDeclarationWindowOpen
 } from './december-waste-declaration-window.js'
 
@@ -75,19 +70,5 @@ describe(isDecemberWasteDeclarationWindowOpen, () => {
     await expect(
       isDecemberWasteDeclarationWindowOpen(accreditationKeys, backendToken)
     ).rejects.toThrow(/500 Internal Server Error/)
-  })
-})
-
-describe(isDecemberWasteDeclarationsClosedRefusal, () => {
-  it('recognises the december-waste-declarations-closed refusal', () => {
-    expect(
-      isDecemberWasteDeclarationsClosedRefusal(declarationsClosedRefusal())
-    ).toBe(true)
-  })
-
-  it('ignores another refusal', () => {
-    expect(
-      isDecemberWasteDeclarationsClosedRefusal(issuingWindowClosedRefusal())
-    ).toBe(false)
   })
 })

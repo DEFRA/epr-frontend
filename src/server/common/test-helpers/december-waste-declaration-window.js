@@ -1,7 +1,5 @@
-import { statusCodes } from '#server/common/constants/status-codes.js'
 import { toCalendarDate } from '#server/common/helpers/calendar-date.js'
 import { answersActivityWindow } from '#server/common/test-helpers/activity-window.js'
-import { DECEMBER_WASTE_DECLARATIONS_CLOSED } from '#server/prns/december-waste-declaration-window.js'
 
 /**
  * @import { SetupServer } from 'msw/node'
@@ -26,17 +24,3 @@ export const answersDecemberWasteDeclarationWindow = (msw, answer) =>
     },
     answer
   )
-
-/**
- * The error the backend client throws once the backend refuses a December
- * waste declaration because its window has closed.
- */
-export const declarationsClosedRefusal = () =>
-  Object.assign(new Error('Failed to fetch from backend: 409 Conflict'), {
-    output: {
-      statusCode: statusCodes.conflict,
-      payload: {
-        errors: [{ status: '409', code: DECEMBER_WASTE_DECLARATIONS_CLOSED }]
-      }
-    }
-  })

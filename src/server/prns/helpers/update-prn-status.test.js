@@ -8,7 +8,8 @@ import { toRegistrationNumber } from '#server/common/helpers/registration-number
 import { buildPrnResource } from '#server/common/test-helpers/prn-fixtures.js'
 import { it } from '#vite/fixtures/server.js'
 
-import { isIssuingWindowClosedRefusal } from './issuing-window-closed.js'
+import { isBackendRefusalWithCode } from '#server/common/helpers/activity-window.js'
+import { RELEVANT_YEAR_CLOSED } from './issuing-window-closed.js'
 import { issuingWindowClosedBody } from '#server/common/test-helpers/prn-issuing-window.js'
 import { updatePrnStatus } from './update-prn-status.js'
 
@@ -79,6 +80,6 @@ describe(updatePrnStatus, () => {
       toBackendToken('a-token')
     ).catch((rejected) => rejected)
 
-    expect(isIssuingWindowClosedRefusal(error)).toBe(true)
+    expect(isBackendRefusalWithCode(error, RELEVANT_YEAR_CLOSED)).toBe(true)
   })
 })

@@ -10,10 +10,6 @@ import {
 } from './helpers/fetch-prn-context.js'
 import { JOURNEY } from '#server/common/helpers/metrics/constants.js'
 import { metrics } from '#server/common/helpers/metrics/index.js'
-import {
-  isIssuingWindowClosedRefusal,
-  issuingWindowClosedPage
-} from './helpers/issuing-window-closed.js'
 import { updatePrnStatus } from './helpers/update-prn-status.js'
 import { prnStatuses } from '#server/common/constants/statuses.js'
 
@@ -73,10 +69,6 @@ export const cancelPostController = {
 
       return h.redirect(`${basePath}/${prnId}/cancelled`)
     } catch (error) {
-      if (isIssuingWindowClosedRefusal(error)) {
-        return issuingWindowClosedPage(request, h)
-      }
-
       if (error.isBoom) {
         throw error
       }

@@ -9,11 +9,6 @@ import {
 } from '#server/common/helpers/logging/cdp-boom.js'
 import Joi from 'joi'
 import { NOTES_MAX_LENGTH } from './constants.js'
-import { isDecemberWasteDeclarationsClosedRefusal } from './december-waste-declaration-window.js'
-import {
-  isIssuingWindowClosedRefusal,
-  issuingWindowClosedPage
-} from './helpers/issuing-window-closed.js'
 import { createPrn } from './helpers/create-prn.js'
 import { toAccreditationKeys } from './helpers/fetch-prn-context.js'
 import { fetchPrnWasteBalance } from './helpers/fetch-prn-waste-balance.js'
@@ -405,14 +400,6 @@ export const postController = {
           organisations,
           error.output.payload.exceededBalance
         )
-      }
-
-      if (isIssuingWindowClosedRefusal(error)) {
-        return issuingWindowClosedPage(request, h)
-      }
-
-      if (isDecemberWasteDeclarationsClosedRefusal(error)) {
-        return h.redirect(`${prnsPath(keys)}/create`)
       }
 
       if (error.isBoom) {

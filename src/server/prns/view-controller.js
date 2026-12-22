@@ -9,10 +9,6 @@ import { fetchRequiredAccreditation } from '#server/common/helpers/organisations
 import { getNoteTypeDisplayNames } from '#server/common/helpers/prns/registration-helpers.js'
 import { buildAccreditationRows } from './helpers/build-accreditation-rows.js'
 import {
-  isIssuingWindowClosedRefusal,
-  issuingWindowClosedPage
-} from './helpers/issuing-window-closed.js'
-import {
   buildPrnCoreRows,
   buildPrnIssuerRows,
   buildStatusRow
@@ -84,10 +80,6 @@ export const viewPostController = {
     try {
       return await confirmDraft(request, h, { keys, prnId, prnDraft })
     } catch (error) {
-      if (isIssuingWindowClosedRefusal(error)) {
-        return issuingWindowClosedPage(request, h)
-      }
-
       if (error.isBoom) {
         throw error
       }

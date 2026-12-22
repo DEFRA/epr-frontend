@@ -16,7 +16,6 @@ import {
   answersPrnWindowsOpen,
   issuingWindowClosedRefusal
 } from '#server/common/test-helpers/prn-issuing-window.js'
-import { declarationsClosedRefusal } from '#server/common/test-helpers/december-waste-declaration-window.js'
 import Boom from '@hapi/boom'
 import { getByRole, getByText } from '@testing-library/dom'
 import { JSDOM } from 'jsdom'
@@ -754,30 +753,6 @@ describe('#postCreatePrnController', () => {
           name: 'The 2026 PRN issuing window has closed'
         })
       ).toBeDefined()
-    })
-
-    it('returns to the create page when December waste declarations have closed', async ({
-      server
-    }) => {
-      vi.mocked(fetchRequiredAccreditation).mockResolvedValue(
-        fixtureReprocessor
-      )
-      vi.mocked(createPrn).mockRejectedValue(declarationsClosedRefusal())
-
-      const { cookie, crumb } = await getCsrfToken(server, url, {
-        auth: mockAuth
-      })
-
-      const { statusCode, headers } = await server.inject({
-        method: 'POST',
-        url,
-        auth: mockAuth,
-        headers: { cookie },
-        payload: { ...validPayload, crumb }
-      })
-
-      expect(statusCode).toBe(statusCodes.found)
-      expect(headers.location).toBe(url)
     })
 
     describe('consume backend insufficient-balance verdict', () => {

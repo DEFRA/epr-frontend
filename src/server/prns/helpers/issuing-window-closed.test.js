@@ -1,24 +1,41 @@
+import Boom from '@hapi/boom'
 import { describe, expect, it } from 'vitest'
 
-import { declarationsClosedRefusal } from '#server/common/test-helpers/december-waste-declaration-window.js'
-import { issuingWindowClosedRefusal } from '#server/common/test-helpers/prn-issuing-window.js'
+import { answerIssuingWindowClosed } from './issuing-window-closed.js'
 
-import { isIssuingWindowClosedRefusal } from './issuing-window-closed.js'
+/**
+ * @import { ResponseToolkit } from '@hapi/hapi'
+ */
 
-describe('#isIssuingWindowClosedRefusal', () => {
-  it('recognises the relevant-year-closed refusal', () => {
-    expect(isIssuingWindowClosedRefusal(issuingWindowClosedRefusal())).toBe(
-      true
+const h = /** @type {ResponseToolkit} */ ({ continue: Symbol('continue') })
+
+/**
+ * @param {unknown} response
+ */
+const requestAnswered = (response) =>
+  /** @type {Parameters<typeof answerIssuingWindowClosed>[0]} */ ({ response })
+
+describe(answerIssuingWindowClosed, () => {
+  it('lets a backend refusal with another code through', async () => {
+    const refusal = Boom.conflict()
+    Object.assign(refusal.output, {
+      payload: { errors: [{ status: '409', code: 'another-code' }] }
+    })
+
+    expect(await answerIssuingWindowClosed(requestAnswered(refusal), h)).toBe(
+      h.continue
     )
   })
 
-  it('ignores a refusal with another code', () => {
-    expect(isIssuingWindowClosedRefusal(declarationsClosedRefusal())).toBe(
-      false
-    )
+  it('lets any other error through', async () => {
+    expect(
+      await answerIssuingWindowClosed(requestAnswered(Boom.conflict()), h)
+    ).toBe(h.continue)
   })
 
-  it('ignores an error the backend did not answer', () => {
-    expect(isIssuingWindowClosedRefusal({})).toBe(false)
+  it('lets a page through', async () => {
+    expect(
+      await answerIssuingWindowClosed(requestAnswered({ statusCode: 200 }), h)
+    ).toBe(h.continue)
   })
 })

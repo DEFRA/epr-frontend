@@ -1,12 +1,8 @@
 import {
   findActivityWindow,
-  isActivityWindowOpen,
-  isBackendRefusalWithCode
+  isActivityWindowOpen
 } from '#server/common/helpers/activity-window.js'
 import { registrationPath } from '#server/reports/helpers/report-paths.js'
-
-export const DECEMBER_WASTE_DECLARATIONS_CLOSED =
-  'december-waste-declarations-closed'
 
 /**
  * The backend serves the window beside the accreditation's PRNs.
@@ -35,12 +31,6 @@ export const isDecemberWasteDeclarationWindowOpen = async (
       backendToken
     )
   )
-
-/**
- * @param {{ output?: { payload?: unknown } }} error
- */
-export const isDecemberWasteDeclarationsClosedRefusal = (error) =>
-  isBackendRefusalWithCode(error, DECEMBER_WASTE_DECLARATIONS_CLOSED)
 
 /**
  * @import { ActivityWindowAddress } from '#server/common/helpers/activity-window.js'

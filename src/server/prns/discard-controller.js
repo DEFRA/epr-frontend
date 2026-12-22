@@ -9,10 +9,6 @@ import { JOURNEY } from '#server/common/helpers/metrics/constants.js'
 import { metrics } from '#server/common/helpers/metrics/index.js'
 import { toAccreditationKeys } from './helpers/fetch-prn-context.js'
 import { prnsPath } from './helpers/prn-resource.js'
-import {
-  isIssuingWindowClosedRefusal,
-  issuingWindowClosedPage
-} from './helpers/issuing-window-closed.js'
 import { updatePrnStatus } from './helpers/update-prn-status.js'
 import { prnStatuses } from '#server/common/constants/statuses.js'
 
@@ -89,10 +85,6 @@ export const discardPostController = {
 
       return h.redirect(createUrl)
     } catch (error) {
-      if (isIssuingWindowClosedRefusal(error)) {
-        return issuingWindowClosedPage(request, h)
-      }
-
       if (error.isBoom) {
         throw error
       }

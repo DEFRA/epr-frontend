@@ -193,6 +193,33 @@ describe('#issueController', () => {
       expect(headers.location).toBe(`${actionUrl}?error=issue_failed`)
     })
 
+    it('leaves a backend refusal it does not name to the error page', async ({
+      server
+    }) => {
+      const Boom = await import('@hapi/boom')
+      const refusal = Boom.default.conflict()
+      Object.assign(refusal.output, {
+        payload: { errors: [{ status: '409', code: 'another-code' }] }
+      })
+      vi.mocked(updatePrnStatus).mockRejectedValueOnce(refusal)
+
+      const { cookie: csrfCookie, crumb } = await getCsrfToken(
+        server,
+        viewUrl,
+        { auth: mockAuth }
+      )
+
+      const { statusCode } = await server.inject({
+        method: 'POST',
+        url: issueUrl,
+        auth: mockAuth,
+        headers: { cookie: csrfCookie },
+        payload: { crumb }
+      })
+
+      expect(statusCode).toBe(statusCodes.conflict)
+    })
+
     describe('PRN number session storage (race condition mitigation)', () => {
       it('displays PRN number from session when backend fetch returns null due to replication lag', async ({
         server

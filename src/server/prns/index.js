@@ -18,7 +18,10 @@ import {
   discardGetController,
   discardPostController
 } from './discard-controller.js'
-import { onlyWhileIssuingWindowOpen } from './helpers/issuing-window-closed.js'
+import {
+  answerIssuingWindowClosed,
+  onlyWhileIssuingWindowOpen
+} from './helpers/issuing-window-closed.js'
 import { issueController } from './issue-controller.js'
 import { issuedController } from './issued-controller.js'
 import { listController } from './list-controller.js'
@@ -133,6 +136,17 @@ export const prns = {
       ]
 
       server.route(routes.map(yearAddressed))
+
+      server.ext({
+        type: 'onPreResponse',
+        method: answerIssuingWindowClosed,
+        options: {
+          sandbox: 'plugin',
+          // Before boom-error-logger, or it logs the refusal as an error
+          // before this answers it.
+          before: ['boom-error-logger', '@hapi/yar']
+        }
+      })
     }
   }
 }
