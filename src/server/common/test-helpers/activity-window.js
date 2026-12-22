@@ -13,7 +13,7 @@ import { ACTIVITY_WINDOW_STATUS } from '#server/common/enums/activity-window-sta
 
 /**
  * How a test's backend answers a window.
- * @typedef {{ status?: ActivityWindowStatus, to?: CalendarDate, found?: boolean }} ActivityWindowAnswer
+ * @typedef {{ status?: ActivityWindowStatus, to?: CalendarDate, found?: boolean, fails?: boolean }} ActivityWindowAnswer
  */
 
 const backendRegistrationPath = `${config.get('eprBackendUrl')}/organisations/:organisationNumber/registrations/:registrationNumber`
@@ -29,7 +29,12 @@ const backendRegistrationPath = `${config.get('eprBackendUrl')}/organisations/:o
 export const answersActivityWindow = (
   msw,
   { type, paths, to: defaultTo },
-  { status = ACTIVITY_WINDOW_STATUS.OPEN, to = defaultTo, found = true } = {}
+  {
+    status = ACTIVITY_WINDOW_STATUS.OPEN,
+    to = defaultTo,
+    found = true,
+    fails = false
+  } = {}
 ) => {
   /** @type {string[]} */
   const requests = []
@@ -37,6 +42,10 @@ export const answersActivityWindow = (
   /** @type {Parameters<typeof http.get>[1]} */
   const resolver = ({ request, params }) => {
     requests.push(request.url)
+
+    if (fails) {
+      return new HttpResponse(null, { status: statusCodes.internalServerError })
+    }
 
     if (!found) {
       return new HttpResponse(null, { status: statusCodes.notFound })

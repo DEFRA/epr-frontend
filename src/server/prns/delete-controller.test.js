@@ -12,6 +12,7 @@ import { statusCodes } from '#server/common/constants/status-codes.js'
 import { buildMockAuth } from '#server/common/test-helpers/auth-helper.js'
 import { getCsrfToken } from '#server/common/test-helpers/csrf-helper.js'
 import { beforeEach, it } from '#vite/fixtures/server.js'
+import { answersPrnWindowsOpen } from '#server/common/test-helpers/prn-issuing-window.js'
 import { getByRole, getByText } from '@testing-library/dom'
 import { JSDOM } from 'jsdom'
 import { JOURNEY } from '#server/common/helpers/metrics/constants.js'
@@ -74,7 +75,8 @@ vi.spyOn(metrics.journey, 'start').mockResolvedValue()
 vi.spyOn(metrics.journey, 'end').mockResolvedValue()
 
 describe('#deleteController', () => {
-  beforeEach(() => {
+  beforeEach(({ msw }) => {
+    answersPrnWindowsOpen(msw)
     vi.clearAllMocks()
     vi.mocked(fetchRequiredAccreditation).mockResolvedValue(fixtureReprocessor)
     vi.mocked(fetchPackagingRecyclingNote).mockResolvedValue(

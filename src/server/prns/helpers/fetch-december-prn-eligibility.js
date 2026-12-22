@@ -4,15 +4,12 @@ import { prnsPath } from './prn-resource.js'
 /**
  * @typedef {object} DecemberPrnEligibility
  * @property {'pool' | 'manual' | 'none'} mode - Which December Waste control this accreditation's type resolves to
- * @property {boolean} windowOpen - Whether the December Waste declaration window is currently open for this accreditation
  */
 
 /**
- * Which December Waste control should be shown, and whether it may currently
- * be submitted (PAE-1913, PAE-1922): the operator-type and window-timing
- * halves of the rule, decided by the backend (see
- * resolve-december-waste-choice.js, which composes the two facts this
- * returns into the control to render).
+ * Which December Waste control the accreditation's type resolves to
+ * (PAE-1913). Whether it may be declared today is the December waste
+ * declaration window's (see december-waste-declaration-window.js).
  * @param {AccreditationKeys} keys
  * @param {BackendToken} backendToken
  * @returns {Promise<DecemberPrnEligibility>}

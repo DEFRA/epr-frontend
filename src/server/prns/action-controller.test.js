@@ -15,6 +15,10 @@ import {
 import { JOURNEY } from '#server/common/helpers/metrics/constants.js'
 import { metrics } from '#server/common/helpers/metrics/index.js'
 import { beforeEach, it } from '#vite/fixtures/server.js'
+import {
+  answersPrnIssuingWindow,
+  answersPrnWindowsOpen
+} from '#server/common/test-helpers/prn-issuing-window.js'
 import { getByRole, getByText, queryByRole } from '@testing-library/dom'
 import Boom from '@hapi/boom'
 import { JSDOM } from 'jsdom'
@@ -103,7 +107,8 @@ const mockPernAwaitingAuth = asPackagingRecyclingNote({
 })
 
 describe('#actionController', () => {
-  beforeEach(() => {
+  beforeEach(({ msw }) => {
+    answersPrnWindowsOpen(msw)
     vi.clearAllMocks()
     vi.mocked(fetchRequiredAccreditation).mockResolvedValue(fixtureReprocessor)
     vi.mocked(fetchPackagingRecyclingNote).mockResolvedValue(
@@ -112,15 +117,12 @@ describe('#actionController', () => {
   })
 
   describe('request handling', () => {
-    describe('once the year has closed', () => {
-      beforeEach(() => {
-        vi.mocked(fetchRequiredAccreditation).mockResolvedValue({
-          ...fixtureReprocessor,
-          accreditation: buildAccreditationView({ prns: { open: false } })
-        })
+    describe('once the issuing window has closed', () => {
+      beforeEach(({ msw }) => {
+        answersPrnIssuingWindow(msw, { status: 'closed' })
       })
 
-      it('should offer deleting but not issuing a note awaiting authorisation', async ({
+      it('offers no issue or delete for a note awaiting authorisation', async ({
         server
       }) => {
         const { result } = await server.inject({
@@ -132,16 +134,16 @@ describe('#actionController', () => {
         const main = getByRole(new JSDOM(result).window.document.body, 'main')
 
         expect(queryByRole(main, 'button', { name: /Issue PRN/i })).toBeNull()
-        expect(getByRole(main, 'button', { name: /Delete PRN/i })).toBeDefined()
+        expect(queryByRole(main, 'button', { name: /Delete PRN/i })).toBeNull()
       })
 
-      it('should not start the issue journey', async ({ server }) => {
+      it('does not start the issue journey', async ({ server }) => {
         await server.inject({ method: 'GET', url: actionUrl, auth: mockAuth })
 
         expect(metrics.journey.start).not.toHaveBeenCalled()
       })
 
-      it('should still offer confirming a requested cancellation', async ({
+      it('offers no cancel for a note awaiting cancellation', async ({
         server
       }) => {
         vi.mocked(fetchPackagingRecyclingNote).mockResolvedValue(
@@ -159,7 +161,7 @@ describe('#actionController', () => {
 
         const main = getByRole(new JSDOM(result).window.document.body, 'main')
 
-        expect(getByRole(main, 'button', { name: /Cancel PRN/i })).toBeDefined()
+        expect(queryByRole(main, 'button', { name: /Cancel PRN/i })).toBeNull()
       })
     })
 

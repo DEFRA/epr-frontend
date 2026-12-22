@@ -10,6 +10,8 @@ import {
 } from '#server/common/helpers/calendar-date.js'
 import { formatDate } from '#server/common/helpers/format-date.js'
 import { answersPrnIssuingWindow } from '#server/common/test-helpers/prn-issuing-window.js'
+import { answersDecemberWasteDeclarationWindow } from '#server/common/test-helpers/december-waste-declaration-window.js'
+import { ACTIVITY_WINDOW_STATUS } from '#server/common/enums/activity-window-status.js'
 import { answersSummaryLogUploadWindow } from '#server/common/test-helpers/summary-log-upload-window.js'
 import { it } from '#vite/fixtures/server.js'
 import {
@@ -28,6 +30,7 @@ import { afterEach, beforeEach, describe, expect, vi } from 'vitest'
  * @import { DOMWindow } from 'jsdom'
  * @import { SetupServer } from 'msw/node'
  * @import { HapiServer } from '#server/common/hapi-types.js'
+ * @import { ActivityWindowStatus } from '#server/common/enums/activity-window-status.js'
  */
 
 const backendUrl = config.get('eprBackendUrl')
@@ -146,7 +149,9 @@ const operatorWithHome = buildMockAuth({
  *   forYear?: string,
  *   balances?: () => Response,
  *   ids?: () => Response,
- *   eligibility?: Record<string, unknown>
+ *   eligibility?: Record<string, unknown>,
+ *   issuingWindow?: ActivityWindowStatus,
+ *   declarationWindow?: ActivityWindowStatus
  * }} [answers]
  */
 const backendHolds = (
@@ -159,11 +164,17 @@ const backendHolds = (
         [accreditationNumber]: { amount: 1500, availableAmount: 1234.5 }
       }),
     ids = () => HttpResponse.json(organisation),
-    eligibility = { mode: 'pool', windowOpen: false }
+    eligibility = { mode: 'pool' },
+    issuingWindow = ACTIVITY_WINDOW_STATUS.OPEN,
+    declarationWindow = ACTIVITY_WINDOW_STATUS.CLOSED
   } = {}
 ) => {
   answersSummaryLogUploadWindow(msw)
-  answersPrnIssuingWindow(msw, { to: toCalendarDate(`${thisYear + 1}-01-31`) })
+  answersPrnIssuingWindow(msw, {
+    status: issuingWindow,
+    to: toCalendarDate(`${thisYear + 1}-01-31`)
+  })
+  answersDecemberWasteDeclarationWindow(msw, { status: declarationWindow })
   msw.use(
     http.get(`${backendUrl}/organisations/500118/years`, () =>
       HttpResponse.json({ years: [thisYear] })
@@ -488,7 +499,10 @@ describe("the operator's registration page for a year", () => {
     server,
     msw
   }) => {
-    backendHolds(msw, { eligibility: { mode: 'pool', windowOpen: true } })
+    backendHolds(msw, {
+      eligibility: { mode: 'pool' },
+      declarationWindow: ACTIVITY_WINDOW_STATUS.OPEN
+    })
 
     const { body } = await visit(server)
 
@@ -1580,12 +1594,13 @@ describe('the closing-soon banners', () => {
     expect(bannersOn(body)).toStrictEqual([])
   })
 
-  it('shows no banner to a session that cannot write, reading no windows', async ({
+  it('shows no banner to a session that cannot write, though it reads the PRN issuing window', async ({
     server,
     msw
   }) => {
     backendHolds(msw)
-    const requests = answersPrnIssuingWindow(msw, { to: daysFromToday(1) })
+    const summaryLogRequests = answersSummaryLogUploadWindow(msw)
+    const prnRequests = answersPrnIssuingWindow(msw, { to: daysFromToday(1) })
 
     const { body } = await visit(server, {
       auth: buildMockAuth({
@@ -1595,10 +1610,11 @@ describe('the closing-soon banners', () => {
     })
 
     expect(bannersOn(body)).toStrictEqual([])
-    expect(requests).toStrictEqual([])
+    expect(summaryLogRequests).toStrictEqual([])
+    expect(prnRequests).toHaveLength(1)
   })
 
-  it('shows the page without a banner where the PRN issuing window cannot be read', async ({
+  it('fails the page when the PRN issuing window cannot be read', async ({
     server,
     msw
   }) => {
@@ -1611,16 +1627,9 @@ describe('the closing-soon banners', () => {
       )
     )
 
-    const { statusCode, body } = await visit(server)
+    const { statusCode } = await visit(server)
 
-    expect(statusCode).toBe(statusCodes.ok)
-    expect(bannersOn(body)).toStrictEqual([])
-    expect(server.loggerMocks.warn).toHaveBeenCalledWith(
-      expect.objectContaining({
-        message: 'Failed to read the PRN issuing window',
-        event: { action: 'read_prn_issuing_window', reason: `year=${year}` }
-      })
-    )
+    expect(statusCode).toBe(statusCodes.internalServerError)
   })
 
   it('reads no PRN issuing window for a registered-only year', async ({
@@ -1647,5 +1656,107 @@ describe('the closing-soon banners', () => {
       `${registrationPath}/accreditations/${year}/summary-log-upload-window`
     ])
     expect(pathsOf(prns)).toStrictEqual([prnIssuingWindowPath])
+  })
+})
+
+describe('the PRNs card and waste balance once the issuing window has closed', () => {
+  const closedMessage = `The ${year} PRN issuing window has closed. You can no longer create and manage PRNs for ${year}.`
+
+  beforeEach(pointAtWs2)
+
+  afterEach(restoreTheWs2BaseUrl)
+
+  it('offers creating and managing PRNs while the window is open', async ({
+    server,
+    msw
+  }) => {
+    backendHolds(msw)
+
+    const { body } = await visit(server)
+
+    expect(body.textContent).toContain('Create and manage PRNs.')
+    expect(body.textContent).not.toContain(closedMessage)
+    expect(hrefOf(body, 'Create new PRN')).toBe(
+      `${accreditationPath}/packaging-recycling-notes/create`
+    )
+  })
+
+  it.for([
+    { session: 'a session that can write', auth: operator },
+    {
+      session: 'a session that cannot write',
+      auth: buildMockAuth({
+        linkedOrganisationId: organisationId,
+        scope: [SCOPES.organisationRead]
+      })
+    }
+  ])(
+    'tells $session the window has closed and links to the year’s PRNs',
+    async ({ auth }, { server, msw }) => {
+      backendHolds(msw, { issuingWindow: ACTIVITY_WINDOW_STATUS.CLOSED })
+
+      const { statusCode, body } = await visit(server, { auth })
+
+      expect(statusCode).toBe(statusCodes.ok)
+      expect(body.textContent).toContain(closedMessage)
+      expect(hrefOf(body, `View your ${year} PRNs`)).toBe(
+        `${accreditationPath}/packaging-recycling-notes`
+      )
+      expect(queryByRole(body, 'link', { name: 'Create new PRN' })).toBeNull()
+      expect(queryByRole(body, 'link', { name: 'Manage PRNs' })).toBeNull()
+    }
+  )
+
+  it('shows the whole balance as unused, split into its December portions', async ({
+    server,
+    msw
+  }) => {
+    backendHolds(msw, {
+      issuingWindow: ACTIVITY_WINDOW_STATUS.CLOSED,
+      balances: () =>
+        HttpResponse.json({
+          [accreditationNumber]: {
+            amount: 1500,
+            availableAmount: 1234.5,
+            decemberAvailableAmount: 200,
+            nonDecemberAvailableAmount: 1034.5
+          }
+        })
+    })
+
+    const { body } = await visit(server)
+
+    expect(body.textContent).toContain(`${year} unused waste balance`)
+    expect(
+      [
+        'december-waste-balance',
+        'non-december-waste-balance',
+        'total-waste-balance'
+      ].map((testId) => queryByTestId(body, testId)?.textContent)
+    ).toStrictEqual([
+      '200.00 tonnes (no longer available)',
+      '1,034.50 tonnes (no longer available)',
+      '1,234.50 tonnes (no longer available)'
+    ])
+    expect(body.textContent).toContain(
+      'You can no longer use your waste balance to create PRNs.'
+    )
+  })
+
+  it('shows only the unused total for an accreditation with no December pool', async ({
+    server,
+    msw
+  }) => {
+    backendHolds(msw, {
+      issuingWindow: ACTIVITY_WINDOW_STATUS.CLOSED,
+      eligibility: { mode: 'manual' }
+    })
+
+    const { body } = await visit(server)
+
+    expect(queryByTestId(body, 'december-waste-balance')).toBeNull()
+    expect(queryByTestId(body, 'total-waste-balance')?.textContent).toBe(
+      '1,234.50 tonnes (no longer available)'
+    )
   })
 })

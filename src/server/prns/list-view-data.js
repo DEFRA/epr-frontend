@@ -1,15 +1,14 @@
-/** @import { WasteBalance } from '#server/common/helpers/waste-balance/types.js'; */
 import { hasWriteScope } from '#server/auth/scopes.js'
 import { cssClasses } from '#server/common/constants/css-classes.js'
-import { toDecemberBalanceBreakdown } from '#server/common/helpers/waste-balance/december-balance.js'
 import { getNoteTypeDisplayNames } from '#server/common/helpers/prns/registration-helpers.js'
-import { formatDate } from '#server/common/helpers/format-date.js'
+import { formatDateShort } from '#server/common/helpers/format-date.js'
 import { getStatusConfig } from '#server/prns/helpers/get-status-config.js'
 import { accreditationPath } from '#server/reports/helpers/report-paths.js'
 import { prnsPath } from './helpers/prn-resource.js'
 
 /** @import { AccreditationKeys } from '#server/reports/helpers/report-paths.js' */
 /** @import { PrnStatus } from '#server/common/constants/statuses.js' */
+/** @import { Year } from '#server/common/helpers/year.js' */
 
 /**
  * @param {{
@@ -25,9 +24,7 @@ import { prnsPath } from './helpers/prn-resource.js'
  *   issuedPrns?: object[],
  *   cancelledPrns?: object[],
  *   hasCreatedPrns?: boolean,
- *   wasteBalance?: Partial<WasteBalance> | null,
- *   showsDecember?: boolean,
- *   yearOpen: boolean
+ *   issuingWindowClosed: boolean
  * }} options
  */
 export function buildListViewData(
@@ -40,21 +37,21 @@ export function buildListViewData(
     issuedPrns = [],
     cancelledPrns = [],
     hasCreatedPrns,
-    wasteBalance,
-    showsDecember = false,
-    yearOpen
+    issuingWindowClosed
   }
 ) {
   const { t: localise } = request
   const { noteType, noteTypePlural } = getNoteTypeDisplayNames(registration)
-  const canWrite = hasWriteScope(request.auth.credentials)
+  const canWrite =
+    hasWriteScope(request.auth.credentials) && !issuingWindowClosed
 
   const buildAwaiting = (prnList) =>
     buildAwaitingTable(request, {
       keys,
       prns: prnList,
       localise,
-      canWrite
+      canWrite,
+      issuingWindowClosed
     })
 
   const buildDetail = (prnList, i18nPrefix) =>
@@ -67,21 +64,19 @@ export function buildListViewData(
     })
 
   return {
-    ...buildListLabels(localise, { noteType, noteTypePlural, year: keys.year }),
+    ...buildListLabels(localise, {
+      noteType,
+      noteTypePlural,
+      year: keys.year,
+      issuingWindowClosed
+    }),
     backUrl: request.localiseUrl(accreditationPath(keys)),
-    createLink: yearOpen
-      ? {
+    createLink: issuingWindowClosed
+      ? null
+      : {
           href: request.localiseUrl(`${prnsPath(keys)}/create`),
           text: localise('prns:list:createLink', { noteType })
-        }
-      : null,
-    wasteBalance: {
-      amount: wasteBalance?.availableAmount ?? 0,
-      label: localise('prns:list:availableWasteBalance'),
-      hint: localise('prns:list:balanceHint', { noteTypePlural }),
-      noteTypePlural,
-      breakdown: toDecemberBalanceBreakdown({ showsDecember, wasteBalance })
-    },
+        },
     hasCreatedPrns,
     table: buildAwaiting(prns),
     cancellationTable: buildAwaiting(cancellationPrns),
@@ -90,26 +85,40 @@ export function buildListViewData(
   }
 }
 
-function buildListLabels(localise, { noteType, noteTypePlural, year }) {
+/**
+ * Once the year's issuing window has closed, the awaiting tables list notes
+ * that can no longer be actioned, so they are named for what they were.
+ * @param {(key: string, params?: object) => string} localise
+ * @param {{ noteType: string, noteTypePlural: string, year: Year, issuingWindowClosed: boolean }} params
+ */
+function buildListLabels(
+  localise,
+  { noteType, noteTypePlural, year, issuingWindowClosed }
+) {
   const title = localise('prns:list:pageTitle', { noteTypePlural, year })
+  const awaitingKey = issuingWindowClosed
+    ? 'prns:list:issuingWindowClosed'
+    : 'prns:list'
   return {
     pageTitle: title,
     heading: title,
     selectHeading: localise('prns:list:selectHeading', { noteType }),
     noPrnsCreatedText: localise('prns:list:noPrnsCreated', { noteTypePlural }),
     tabs: {
-      awaitingAction: localise('prns:list:tabs:awaitingAction'),
+      awaitingAction: localise(`${awaitingKey}:tabs:awaitingAction`),
       issued: localise('prns:list:tabs:issued'),
       cancelled: localise('prns:list:tabs:cancelled')
     },
-    cancelHint: localise('prns:list:cancelHint', { noteType }),
+    cancelHint: issuingWindowClosed
+      ? null
+      : localise('prns:list:cancelHint', { noteType }),
     awaitingAuthorisationHeading: localise(
-      'prns:list:awaitingAuthorisationHeading',
-      { noteTypePlural }
+      `${awaitingKey}:awaitingAuthorisationHeading`,
+      { noteTypePlural, year }
     ),
     awaitingCancellationHeading: localise(
-      'prns:list:awaitingCancellationHeading',
-      { noteTypePlural }
+      `${awaitingKey}:awaitingCancellationHeading`,
+      { noteTypePlural, year }
     ),
     noPrnsText: localise('prns:list:noPrns'),
     noIssuedText: localise('prns:list:noIssuedPrns', { noteTypePlural }),
@@ -141,21 +150,35 @@ function buildListLabels(localise, { noteType, noteTypePlural, year }) {
  *     isDecemberWaste: boolean
  *   }>,
  *   localise: (key: string, params?: object) => string,
- *   canWrite: boolean
+ *   canWrite: boolean,
+ *   issuingWindowClosed: boolean
  * }} options
  */
-function buildAwaitingTable(request, { keys, prns, localise, canWrite }) {
-  const headings = {
-    recipient: localise('prns:list:table:recipientHeading'),
-    createdAt: localise('prns:list:table:dateHeading'),
-    tonnage: localise('prns:list:table:tonnageHeading'),
-    decemberWaste: localise('prns:decemberWasteLabel'),
-    status: localise('prns:list:table:statusHeading'),
-    action: localise('prns:list:table:actionHeading')
-  }
+function buildAwaitingTable(
+  request,
+  { keys, prns, localise, canWrite, issuingWindowClosed }
+) {
+  const head = [
+    {
+      text: localise('prns:list:table:recipientHeading'),
+      classes: cssClasses.wrap.breakWord
+    },
+    { text: localise('prns:list:table:dateHeading') },
+    { text: localise('prns:list:table:tonnageHeading') },
+    { text: localise('prns:decemberWasteLabel') },
+    { text: localise('prns:list:table:statusHeading') },
+    issuingWindowClosed
+      ? { text: localise('prns:list:issuingWindowClosed:actionHeading') }
+      : {
+          html: `<span class="govuk-visually-hidden">${localise('prns:list:table:actionHeading')}</span>`
+        }
+  ]
 
   const selectText = localise('prns:list:table:selectText')
   const viewText = localise('prns:list:table:viewText')
+  const viewLinkTarget = issuingWindowClosed
+    ? ' target="_blank" rel="noopener noreferrer"'
+    : ''
 
   const dataRows = prns.map((prn) => {
     const notePath = `${prnsPath(keys)}/${prn.id}`
@@ -163,7 +186,7 @@ function buildAwaitingTable(request, { keys, prns, localise, canWrite }) {
     const viewUrl = request.localiseUrl(`${notePath}/view`)
     return [
       { text: prn.recipient, classes: cssClasses.wrap.breakWord },
-      { text: formatDate(prn.createdAt) },
+      { text: formatDateShort(prn.createdAt) },
       { text: prn.tonnage },
       { text: buildDecemberWasteText(prn.isDecemberWaste, localise) },
       { html: buildStatusTagHtml(prn.status, localise) },
@@ -171,12 +194,14 @@ function buildAwaitingTable(request, { keys, prns, localise, canWrite }) {
         ? {
             html: `<a href="${actionUrl}" class="govuk-link">${selectText}</a>`
           }
-        : { html: `<a href="${viewUrl}" class="govuk-link">${viewText}</a>` }
+        : {
+            html: `<a href="${viewUrl}" class="govuk-link"${viewLinkTarget}>${viewText}</a>`
+          }
     ]
   })
 
   if (dataRows.length === 0) {
-    return { headings, rows: [] }
+    return { head, rows: [] }
   }
 
   const totalTonnage = prns.reduce((sum, prn) => sum + (prn.tonnage ?? 0), 0)
@@ -192,7 +217,7 @@ function buildAwaitingTable(request, { keys, prns, localise, canWrite }) {
     { text: '' }
   ]
 
-  return { headings, rows: [...dataRows, totalRow] }
+  return { head, rows: [...dataRows, totalRow] }
 }
 
 function buildDetailTable(
@@ -218,7 +243,7 @@ function buildDetailTable(
     return [
       { text: prn.prnNumber },
       { text: prn.recipient, classes: cssClasses.wrap.breakWord },
-      { text: formatDate(prn.issuedAt) },
+      { text: formatDateShort(prn.issuedAt) },
       { text: prn.tonnage ?? 0 },
       { text: buildDecemberWasteText(prn.isDecemberWaste, localise) },
       { html: buildStatusTagHtml(prn.status, localise) },

@@ -1,6 +1,8 @@
 import { toYear } from '#server/common/helpers/year.js'
 import { config } from '#config/config.js'
 import { http, HttpResponse } from 'msw'
+
+import { answersDecemberWasteDeclarationWindow } from '#server/common/test-helpers/december-waste-declaration-window.js'
 import { afterAll, beforeAll, beforeEach, describe, expect, vi } from 'vitest'
 
 import { statusCodes } from '#server/common/constants/status-codes.js'
@@ -150,7 +152,8 @@ describe(fetchAccreditationDetails, () => {
    * @param {SetupServer} msw
    * @param {HttpHandler[]} overrides
    */
-  const backendHolds = (msw, ...overrides) =>
+  const backendHolds = (msw, ...overrides) => {
+    answersDecemberWasteDeclarationWindow(msw)
     msw.use(
       ...overrides,
       http.get(organisationUrl, () => HttpResponse.json(organisation)),
@@ -177,9 +180,10 @@ describe(fetchAccreditationDetails, () => {
       ),
       http.get(
         `${organisationUrl}/registrations/:registrationNumber/accreditations/:year/packaging-recycling-notes/december-prn-eligibility`,
-        () => HttpResponse.json({ mode: 'pool', windowOpen: true })
+        () => HttpResponse.json({ mode: 'pool' })
       )
     )
+  }
 
   /**
    * @param {Partial<Parameters<typeof fetchAccreditationDetails>[0]>} [overrides]
@@ -301,16 +305,24 @@ describe(fetchAccreditationDetails, () => {
   test('does not split the balance outside the December waste window', async ({
     msw
   }) => {
-    backendHolds(
-      msw,
-      http.get(decemberEligibilityUrl, () =>
-        HttpResponse.json({ mode: 'pool', windowOpen: false })
-      )
-    )
+    backendHolds(msw)
+    answersDecemberWasteDeclarationWindow(msw, { status: 'closed' })
 
     const result = await fetchDetails()
 
     expect(result.showsDecember).toBe(false)
+  })
+
+  test('does not split the balance when the December waste declaration window could not be read', async ({
+    msw
+  }) => {
+    backendHolds(msw)
+    answersDecemberWasteDeclarationWindow(msw, { fails: true })
+
+    const result = await fetchDetails()
+
+    expect(result.showsDecember).toBe(false)
+    expect(result.wasteBalance).toStrictEqual(wasteBalance)
   })
 
   test('does not split the balance when December eligibility could not be read', async ({

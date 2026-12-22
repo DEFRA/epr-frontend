@@ -21,6 +21,7 @@ import {
 } from '#server/common/test-helpers/cookie-helper.js'
 import { getCsrfToken } from '#server/common/test-helpers/csrf-helper.js'
 import { beforeEach, it } from '#vite/fixtures/server.js'
+import { answersPrnWindowsOpen } from '#server/common/test-helpers/prn-issuing-window.js'
 import { getByRole, getByText } from '@testing-library/dom'
 import { JSDOM } from 'jsdom'
 import { http, HttpResponse } from 'msw'
@@ -108,11 +109,12 @@ vi.spyOn(metrics.journey, 'end').mockResolvedValue()
 
 describe('#discardController', () => {
   beforeEach(({ msw }) => {
+    answersPrnWindowsOpen(msw)
     vi.clearAllMocks()
     msw.use(
       http.get(
         `${config.get('eprBackendUrl')}/organisations/:organisationNumber/registrations/:registrationNumber/accreditations/:year/packaging-recycling-notes/december-prn-eligibility`,
-        () => HttpResponse.json({ mode: 'pool', windowOpen: false })
+        () => HttpResponse.json({ mode: 'pool' })
       )
     )
     vi.mocked(fetchRequiredAccreditation).mockResolvedValue(fixtureReprocessor)

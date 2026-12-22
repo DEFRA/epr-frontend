@@ -1,5 +1,6 @@
 import { fetchRequiredAnyAccreditation } from '#server/common/helpers/organisations/fetch-registration-with-accreditation.js'
 import { fetchPackagingRecyclingNotes } from '#server/prns/helpers/fetch-packaging-recycling-notes.js'
+import { isIssuingWindowClosed } from '#server/prns/issuing-window.js'
 
 /**
  * @import { UserSession } from '#server/auth/types/session.js'
@@ -13,7 +14,8 @@ import { fetchPackagingRecyclingNotes } from '#server/prns/helpers/fetch-packagi
  *   organisation: OrganisationView,
  *   registration: RegistrationView,
  *   accreditation: Accreditation,
- *   packagingRecyclingNotes: PackagingRecyclingNote[]
+ *   packagingRecyclingNotes: PackagingRecyclingNote[],
+ *   issuingWindowClosed: boolean
  * }} PrnListDetails
  */
 
@@ -25,10 +27,12 @@ import { fetchPackagingRecyclingNotes } from '#server/prns/helpers/fetch-packagi
  * @returns {Promise<PrnListDetails>}
  */
 export const fetchPrnListDetails = async ({ keys, credentials }) => {
-  const [records, packagingRecyclingNotes] = await Promise.all([
-    fetchRequiredAnyAccreditation(keys, credentials.backendToken),
-    fetchPackagingRecyclingNotes(keys, credentials.backendToken)
-  ])
+  const [records, packagingRecyclingNotes, issuingWindowClosed] =
+    await Promise.all([
+      fetchRequiredAnyAccreditation(keys, credentials.backendToken),
+      fetchPackagingRecyclingNotes(keys, credentials.backendToken),
+      isIssuingWindowClosed(keys, credentials.backendToken)
+    ])
 
-  return { ...records, packagingRecyclingNotes }
+  return { ...records, packagingRecyclingNotes, issuingWindowClosed }
 }

@@ -55,10 +55,14 @@ export function formatDate(
 /**
  * Format an ISO timestamp to a human-readable date with abbreviated month.
  * e.g. "2026-02-15T15:09:00.000Z" → "15 Feb 2026"
+ * en-GB abbreviates September as "Sept"; GOV.UK tables use three letters.
  * @param {string | null | undefined} isoString
  * @param {Omit<FormatDateOptions, 'monthStyle'>} [options]
  * @returns {string}
  */
 export function formatDateShort(isoString, options = {}) {
-  return formatDate(isoString, { ...options, monthStyle: 'short' })
+  return formatDate(isoString, { ...options, monthStyle: 'short' }).replace(
+    'Sept',
+    'Sep'
+  )
 }

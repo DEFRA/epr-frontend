@@ -119,8 +119,12 @@
   "issuedToLabel": "Packaging producer or compliance scheme",
   "issuerLabel": "Issuer",
   "issuerNotesLabel": "Issuer notes",
+  "issuingWindowClosed": {
+    "heading": "The {{year}} {{noteType}} issuing window has closed",
+    "body": "You can no longer create and manage {{noteTypePlural}} for {{year}}.",
+    "listLink": "View your {{year}} {{noteTypePlural}}"
+  },
   "list": {
-    "availableWasteBalance": "Available waste balance",
     "noPrns": "No PRNs or PERNs have been created yet.",
     "tabs": {
       "title": "Contents",
@@ -147,7 +151,6 @@
     },
     "pageTitle": "{{noteTypePlural}} ({{year}})",
     "selectHeading": "Select a {{noteType}}",
-    "balanceHint": "This is the balance available for creating new {{noteTypePlural}}",
     "cancelHint": "If you delete or cancel a {{noteType}}, its tonnage will be added to your available waste balance.",
     "createLink": "Create a {{noteType}}",
     "awaitingAuthorisationHeading": "{{noteTypePlural}} awaiting authorisation",
@@ -174,6 +177,14 @@
       "statusHeading": "Status",
       "actionHeading": "View in new tab",
       "selectText": "Select"
+    },
+    "issuingWindowClosed": {
+      "tabs": {
+        "awaitingAction": "Unactioned"
+      },
+      "awaitingAuthorisationHeading": "{{noteTypePlural}} that were awaiting authorisation in {{year}}",
+      "awaitingCancellationHeading": "{{noteTypePlural}} that were awaiting cancellation in {{year}}",
+      "actionHeading": "Opens in new tab"
     }
   },
   "materialLabel": "Material",

@@ -8,7 +8,7 @@ import {
 import { getCsrfToken } from '#server/common/test-helpers/csrf-helper.js'
 import { IDENTITIES } from '#server/common/test-helpers/identity-helper.js'
 import { it } from '#vite/fixtures/server.js'
-import { answersPrnIssuingWindow } from '#server/common/test-helpers/prn-issuing-window.js'
+import { answersPrnWindowsOpen } from '#server/common/test-helpers/prn-issuing-window.js'
 import { answersSummaryLogUploadWindow } from '#server/common/test-helpers/summary-log-upload-window.js'
 import { http, HttpResponse } from 'msw'
 import { afterAll, beforeAll, describe, expect } from 'vitest'
@@ -104,7 +104,7 @@ const regulator = buildMockAuth({
  */
 const backendHolds = (msw, held = organisation) => {
   answersSummaryLogUploadWindow(msw)
-  answersPrnIssuingWindow(msw)
+  answersPrnWindowsOpen(msw)
   msw.use(
     http.get(`${backendUrl}/v1/organisations/${organisationId}`, () =>
       HttpResponse.json(held)
@@ -139,7 +139,7 @@ const backendHolds = (msw, held = organisation) => {
     ),
     http.get(
       `${backendUrl}${byNumbers}/accreditations/2026/packaging-recycling-notes/december-prn-eligibility`,
-      () => HttpResponse.json({ mode: 'pool', windowOpen: false })
+      () => HttpResponse.json({ mode: 'pool' })
     )
   )
 }

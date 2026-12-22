@@ -1,10 +1,12 @@
 import { fetchRequiredAccreditation } from '#server/common/helpers/organisations/fetch-registration-with-accreditation.js'
-import { showsDecemberBalance } from '#server/common/helpers/waste-balance/december-balance.js'
-import { isYearOpen } from './helpers/closed-year.js'
+import { getNoteTypeDisplayNames } from '#server/common/helpers/prns/registration-helpers.js'
+import { readDecemberPool } from '#server/common/helpers/waste-balance/december-balance.js'
+import { toWasteBalancePanel } from '#server/common/helpers/waste-balance/waste-balance-panel.js'
 import { fetchPackagingRecyclingNotes } from './helpers/fetch-packaging-recycling-notes.js'
 import { toAccreditationKeys } from './helpers/fetch-prn-context.js'
 import { fetchPrnWasteBalance } from './helpers/fetch-prn-waste-balance.js'
 import { toNoteRows } from './helpers/note-rows.js'
+import { isIssuingWindowClosed } from './issuing-window.js'
 import { buildListViewData } from './list-view-data.js'
 
 /** @satisfies {Partial<HapiServerRoute<HapiRequest>>} */
@@ -22,27 +24,37 @@ export const listController = {
       backendToken
     )
 
-    const [wasteBalance, prns, showsDecember] = await Promise.all([
-      fetchPrnWasteBalance({
-        keys,
-        accreditationNumber: accreditation.accreditationNumber,
-        backendToken,
-        logger: request.logger
-      }),
-      fetchPackagingRecyclingNotes(keys, backendToken),
-      showsDecemberBalance({ keys, backendToken, logger: request.logger })
-    ])
+    const [wasteBalance, prns, decemberPool, issuingWindowClosed] =
+      await Promise.all([
+        fetchPrnWasteBalance({
+          keys,
+          accreditationNumber: accreditation.accreditationNumber,
+          backendToken,
+          logger: request.logger
+        }),
+        fetchPackagingRecyclingNotes(keys, backendToken),
+        readDecemberPool({ keys, backendToken, logger: request.logger }),
+        isIssuingWindowClosed(keys, backendToken)
+      ])
 
     const viewData = buildListViewData(request, {
       keys,
       registration,
       ...toNoteRows(prns),
-      wasteBalance,
-      showsDecember,
-      yearOpen: isYearOpen(accreditation)
+      issuingWindowClosed
     })
 
-    return h.view('prns/list', viewData)
+    return h.view('prns/list', {
+      ...viewData,
+      wasteBalance: toWasteBalancePanel({
+        wasteBalance,
+        decemberPool,
+        issuingWindowClosed,
+        noteTypePlural: getNoteTypeDisplayNames(registration).noteTypePlural,
+        year: keys.year,
+        localise: request.t
+      })
+    })
   }
 }
 

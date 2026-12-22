@@ -10,7 +10,10 @@ import { asHtml } from '#server/common/test-helpers/dom.js'
 import { IDENTITIES } from '#server/common/test-helpers/identity-helper.js'
 import { fetchAccreditationDetails } from '#server/registrations/details/accreditations/helpers/fetch-accreditation-details.js'
 import { beforeEach, it } from '#vite/fixtures/server.js'
-import { answersPrnIssuingWindow } from '#server/common/test-helpers/prn-issuing-window.js'
+import {
+  answersPrnWindowsOpen,
+  answersPrnIssuingWindow
+} from '#server/common/test-helpers/prn-issuing-window.js'
 import { answersSummaryLogUploadWindow } from '#server/common/test-helpers/summary-log-upload-window.js'
 import { getByRole, queryByRole } from '@testing-library/dom'
 import { JSDOM } from 'jsdom'
@@ -97,6 +100,7 @@ describe('who a registration renders for', () => {
   })
 
   beforeEach(({ msw }) => {
+    answersPrnWindowsOpen(msw)
     answersSummaryLogUploadWindow(msw)
     answersPrnIssuingWindow(msw)
     msw.use(
@@ -263,7 +267,8 @@ describe('who an accreditation renders for', () => {
     config.set('featureFlags.regulatorAccess', true)
   })
 
-  beforeEach(() => {
+  beforeEach(({ msw }) => {
+    answersPrnWindowsOpen(msw)
     vi.mocked(fetchAccreditationDetails).mockResolvedValue(
       /** @type {Awaited<ReturnType<typeof fetchAccreditationDetails>>} */ (
         /** @type {unknown} */ ({
@@ -335,7 +340,7 @@ describe('who an accreditation renders for', () => {
       ),
       http.get(
         `${backendUrl}${accreditationPath}/packaging-recycling-notes/december-prn-eligibility`,
-        () => HttpResponse.json({ mode: 'pool', windowOpen: false })
+        () => HttpResponse.json({ mode: 'pool' })
       )
     )
 
