@@ -1,3 +1,7 @@
+import { LEDGER_KINDS } from '#domain/ledger-kinds.js'
+
+/** @import { LedgerKind } from '#domain/ledger-kinds.js' */
+
 /**
  * @typedef {typeof CADENCE[keyof typeof CADENCE]} CadenceValue
  */
@@ -8,11 +12,11 @@ export const CADENCE = Object.freeze({
 
 /**
  * Accredited registrations report monthly, registered-only quarterly.
- * @param {unknown} accreditation - the year's accreditation, if any
+ * @param {LedgerKind} kind
  * @returns {CadenceValue}
  */
-export const cadenceOf = (accreditation) =>
-  accreditation ? CADENCE.MONTHLY : CADENCE.QUARTERLY
+export const cadenceOf = (kind) =>
+  kind === LEDGER_KINDS.ACCREDITED ? CADENCE.MONTHLY : CADENCE.QUARTERLY
 
 /**
  * A period's status on the calendar. `not_started` is only ever a report

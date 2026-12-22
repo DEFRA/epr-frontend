@@ -1,11 +1,13 @@
 import { LEDGER_KINDS } from '#domain/ledger-kinds.js'
 import { materialsHomepage } from '#server/common/helpers/organisations/registration-in-view.js'
-import { readPrnIssuingWindow } from '#server/prns/issuing-window.js'
+import { findPrnIssuingWindow } from '#server/prns/issuing-window.js'
 import { readSummaryLogUploadWindow } from '#server/summary-log-upload/upload-window.js'
 
 /**
  * Each window of a registration's year. A window is null where the year has
- * no such window, the backend has none, or it could not be read.
+ * no such window or the backend has none. A summary log upload window that
+ * cannot be read is null too; a PRN issuing window that cannot be read fails
+ * the page.
  * @typedef {{
  *   summaryLogUploads: ActivityWindow | null,
  *   prnIssuing: ActivityWindow | null
@@ -20,11 +22,13 @@ export const NO_ACTIVITY_WINDOWS = Object.freeze({
 
 /**
  * Every window of a registration's year, each read once: summary log uploads
- * where it has standing, PRN issuing where it is accredited.
+ * where it has standing and the session reads them, PRN issuing where it is
+ * accredited.
  * @param {{
  *   keys: RegistrationKeys,
  *   registration: RegistrationView,
  *   year: Year,
+ *   readsSummaryLogUploads: boolean,
  *   backendToken: BackendToken,
  *   logger: TypedLogger
  * }} params
@@ -34,6 +38,7 @@ export const readActivityWindows = async ({
   keys,
   registration,
   year,
+  readsSummaryLogUploads,
   backendToken,
   logger
 }) => {
@@ -44,15 +49,17 @@ export const readActivityWindows = async ({
   }
 
   const [summaryLogUploads, prnIssuing] = await Promise.all([
-    readSummaryLogUploadWindow({
-      keys,
-      year,
-      kind: homepage.kind,
-      backendToken,
-      logger
-    }),
+    readsSummaryLogUploads
+      ? readSummaryLogUploadWindow({
+          keys,
+          year,
+          kind: homepage.kind,
+          backendToken,
+          logger
+        })
+      : null,
     homepage.kind === LEDGER_KINDS.ACCREDITED
-      ? readPrnIssuingWindow({ keys, year, backendToken, logger })
+      ? findPrnIssuingWindow({ keys, year }, backendToken)
       : null
   ])
 

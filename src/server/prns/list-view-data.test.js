@@ -98,8 +98,6 @@ const reprocessorRegistration = {
   wasteProcessingType: 'reprocessor-input'
 }
 
-const mockWasteBalance = { availableAmount: 150.5 }
-
 const reprocessorKeys = {
   organisationNumber: toOrganisationNumber('500001'),
   registrationNumber: toRegistrationNumber('R26ER1'),
@@ -113,11 +111,10 @@ describe('#buildListViewData', () => {
   describe('for reprocessor (PRN)', () => {
     it('should return correct back URL', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
-        prns: stubPrns,
-        wasteBalance: mockWasteBalance
+        prns: stubPrns
       })
 
       expect(result.backUrl).toBe(
@@ -127,11 +124,10 @@ describe('#buildListViewData', () => {
 
     it('should return correct create link', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
-        prns: stubPrns,
-        wasteBalance: mockWasteBalance
+        prns: stubPrns
       })
 
       expect(result.createLink?.href).toBe(
@@ -139,37 +135,23 @@ describe('#buildListViewData', () => {
       )
     })
 
-    it('should offer no create link once the year has closed', () => {
+    it('should offer no create link once the issuing window has closed', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: false,
+        issuingWindowClosed: true,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
-        prns: stubPrns,
-        wasteBalance: mockWasteBalance
+        prns: stubPrns
       })
 
       expect(result.createLink).toBeNull()
     })
 
-    it('should return waste balance data', () => {
-      const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
-        keys: reprocessorKeys,
-        registration: reprocessorRegistration,
-        prns: stubPrns,
-        wasteBalance: mockWasteBalance
-      })
-
-      expect(result.wasteBalance.amount).toBe(150.5)
-    })
-
     it('should return table rows in govukTable format with total row', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
-        prns: stubPrns,
-        wasteBalance: mockWasteBalance
+        prns: stubPrns
       })
 
       // 2 data rows + 1 total row
@@ -179,17 +161,16 @@ describe('#buildListViewData', () => {
         text: 'Acme Packaging Ltd',
         classes: 'epr-break-word'
       })
-      expect(result.table.rows[0][1]).toStrictEqual({ text: '15 January 2026' })
+      expect(result.table.rows[0][1]).toStrictEqual({ text: '15 Jan 2026' })
       expect(result.table.rows[0][2]).toStrictEqual({ text: 50 })
     })
 
     it('should return total row with sum of tonnage', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
-        prns: stubPrns,
-        wasteBalance: mockWasteBalance
+        prns: stubPrns
       })
 
       const totalRow = result.table.rows[2]
@@ -206,11 +187,10 @@ describe('#buildListViewData', () => {
       ]
 
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
-        prns: prnsWithMissingTonnage,
-        wasteBalance: mockWasteBalance
+        prns: prnsWithMissingTonnage
       })
 
       const totalRow = result.table.rows[2]
@@ -219,11 +199,10 @@ describe('#buildListViewData', () => {
 
     it('should return status as govukTag HTML', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
-        prns: stubPrns,
-        wasteBalance: mockWasteBalance
+        prns: stubPrns
       })
 
       expect(htmlOf(result.table.rows[0][4])).toContain('govuk-tag--blue')
@@ -231,11 +210,10 @@ describe('#buildListViewData', () => {
 
     it('should return select link pointing to action page', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
-        prns: stubPrns,
-        wasteBalance: mockWasteBalance
+        prns: stubPrns
       })
 
       expect(htmlOf(result.table.rows[0][5])).toContain('govuk-link')
@@ -249,11 +227,10 @@ describe('#buildListViewData', () => {
       const result = buildListViewData(
         createMockRequest([...IDENTITIES.operatorWithoutWrite.scopes]),
         {
-          yearOpen: true,
+          issuingWindowClosed: false,
           keys: reprocessorKeys,
           registration: reprocessorRegistration,
-          prns: stubPrns,
-          wasteBalance: mockWasteBalance
+          prns: stubPrns
         }
       )
 
@@ -266,12 +243,11 @@ describe('#buildListViewData', () => {
       const result = buildListViewData(
         createMockRequest([...IDENTITIES.operatorWithoutWrite.scopes]),
         {
-          yearOpen: true,
+          issuingWindowClosed: false,
           keys: reprocessorKeys,
           registration: reprocessorRegistration,
           prns: stubPrns,
-          issuedPrns: stubIssuedPrns,
-          wasteBalance: mockWasteBalance
+          issuedPrns: stubIssuedPrns
         }
       )
 
@@ -282,12 +258,11 @@ describe('#buildListViewData', () => {
   describe('hasCreatedPrns flag', () => {
     it('should pass through hasCreatedPrns as true when PRNs exist', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
-        hasCreatedPrns: true,
-        wasteBalance: mockWasteBalance
+        hasCreatedPrns: true
       })
 
       expect(result.hasCreatedPrns).toBe(true)
@@ -295,12 +270,11 @@ describe('#buildListViewData', () => {
 
     it('should pass through hasCreatedPrns as false when no PRNs exist', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: [],
-        hasCreatedPrns: false,
-        wasteBalance: mockWasteBalance
+        hasCreatedPrns: false
       })
 
       expect(result.hasCreatedPrns).toBe(false)
@@ -310,14 +284,12 @@ describe('#buildListViewData', () => {
   describe('issued table', () => {
     it('should return issued table rows with PRN number, recipient and date issued', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
         issuedPrns: stubIssuedPrns,
-        hasCreatedPrns: true,
-
-        wasteBalance: mockWasteBalance
+        hasCreatedPrns: true
       })
 
       expect(result.issuedTable.rows).toHaveLength(3)
@@ -329,20 +301,18 @@ describe('#buildListViewData', () => {
         classes: 'epr-break-word'
       })
       expect(result.issuedTable.rows[0][2]).toStrictEqual({
-        text: '29 January 2026'
+        text: '29 Jan 2026'
       })
     })
 
     it('should return issued table status as govuk-tag', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
         issuedPrns: stubIssuedPrns,
-        hasCreatedPrns: true,
-
-        wasteBalance: mockWasteBalance
+        hasCreatedPrns: true
       })
 
       expect(result.issuedTable.rows[0][5].html).toContain('govuk-tag')
@@ -350,14 +320,12 @@ describe('#buildListViewData', () => {
 
     it('should return view links for each issued PRN with target="_blank"', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
         issuedPrns: stubIssuedPrns,
-        hasCreatedPrns: true,
-
-        wasteBalance: mockWasteBalance
+        hasCreatedPrns: true
       })
 
       expect(result.issuedTable.rows[0][6].html).toContain('govuk-link')
@@ -369,14 +337,12 @@ describe('#buildListViewData', () => {
 
     it('should return empty issued table rows when no issued PRNs', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
         issuedPrns: [],
-        hasCreatedPrns: true,
-
-        wasteBalance: mockWasteBalance
+        hasCreatedPrns: true
       })
 
       expect(result.issuedTable.rows).toHaveLength(0)
@@ -386,13 +352,12 @@ describe('#buildListViewData', () => {
   describe('cancellation table', () => {
     it('should return cancellation table rows with status tags', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
         cancellationPrns: stubCancellationPrns,
-        hasCreatedPrns: true,
-        wasteBalance: mockWasteBalance
+        hasCreatedPrns: true
       })
 
       // 2 data rows + 1 total row
@@ -404,7 +369,7 @@ describe('#buildListViewData', () => {
         classes: 'epr-break-word'
       })
       expect(result.cancellationTable.rows[0][1]).toStrictEqual({
-        text: '13 August 2025'
+        text: '13 Aug 2025'
       })
       expect(result.cancellationTable.rows[0][2]).toStrictEqual({
         text: 5
@@ -416,13 +381,12 @@ describe('#buildListViewData', () => {
 
     it('should return cancellation table with total row', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
         cancellationPrns: stubCancellationPrns,
-        hasCreatedPrns: true,
-        wasteBalance: mockWasteBalance
+        hasCreatedPrns: true
       })
 
       const totalRow = result.cancellationTable.rows[2]
@@ -434,13 +398,12 @@ describe('#buildListViewData', () => {
 
     it('should return cancellation table with select links', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
         cancellationPrns: stubCancellationPrns,
-        hasCreatedPrns: true,
-        wasteBalance: mockWasteBalance
+        hasCreatedPrns: true
       })
 
       expect(htmlOf(result.cancellationTable.rows[0][5])).toContain(
@@ -453,13 +416,12 @@ describe('#buildListViewData', () => {
 
     it('should return empty cancellation table when no cancellation PRNs', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
         cancellationPrns: [],
-        hasCreatedPrns: true,
-        wasteBalance: mockWasteBalance
+        hasCreatedPrns: true
       })
 
       expect(result.cancellationTable.rows).toHaveLength(0)
@@ -467,12 +429,11 @@ describe('#buildListViewData', () => {
 
     it('should default to empty cancellation table when cancellationPrns not provided', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
-        hasCreatedPrns: true,
-        wasteBalance: mockWasteBalance
+        hasCreatedPrns: true
       })
 
       expect(result.cancellationTable.rows).toHaveLength(0)
@@ -482,13 +443,12 @@ describe('#buildListViewData', () => {
   describe('cancelled table', () => {
     it('should return cancelled table rows with PRN number, recipient and date issued', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
         cancelledPrns: stubCancelledPrns,
-        hasCreatedPrns: true,
-        wasteBalance: mockWasteBalance
+        hasCreatedPrns: true
       })
 
       expect(result.cancelledTable.rows).toHaveLength(3)
@@ -500,7 +460,7 @@ describe('#buildListViewData', () => {
         classes: 'epr-break-word'
       })
       expect(result.cancelledTable.rows[0][2]).toStrictEqual({
-        text: '10 January 2026'
+        text: '10 Jan 2026'
       })
       expect(result.cancelledTable.rows[0][3]).toStrictEqual({
         text: 40
@@ -509,13 +469,12 @@ describe('#buildListViewData', () => {
 
     it('should return cancelled table status as govuk-tag with red colour', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
         cancelledPrns: stubCancelledPrns,
-        hasCreatedPrns: true,
-        wasteBalance: mockWasteBalance
+        hasCreatedPrns: true
       })
 
       expect(result.cancelledTable.rows[0][5].html).toContain('govuk-tag--red')
@@ -523,13 +482,12 @@ describe('#buildListViewData', () => {
 
     it('should return view links for each cancelled PRN with target="_blank"', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
         cancelledPrns: stubCancelledPrns,
-        hasCreatedPrns: true,
-        wasteBalance: mockWasteBalance
+        hasCreatedPrns: true
       })
 
       expect(result.cancelledTable.rows[0][6].html).toContain('govuk-link')
@@ -541,13 +499,12 @@ describe('#buildListViewData', () => {
 
     it('should return empty cancelled table rows when no cancelled PRNs', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
         cancelledPrns: [],
-        hasCreatedPrns: true,
-        wasteBalance: mockWasteBalance
+        hasCreatedPrns: true
       })
 
       expect(result.cancelledTable.rows).toHaveLength(0)
@@ -555,40 +512,92 @@ describe('#buildListViewData', () => {
 
     it('should default to empty cancelled table when cancelledPrns not provided', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
-        hasCreatedPrns: true,
-        wasteBalance: mockWasteBalance
+        hasCreatedPrns: true
       })
 
       expect(result.cancelledTable.rows).toHaveLength(0)
     })
   })
 
-  describe('edge cases', () => {
-    it('should handle null waste balance', () => {
-      const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+  describe('once the issuing window has closed', () => {
+    const closedList = (request = createMockRequest()) =>
+      buildListViewData(request, {
+        issuingWindowClosed: true,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
-        hasCreatedPrns: true,
-        wasteBalance: null
+        cancellationPrns: stubCancellationPrns,
+        hasCreatedPrns: true
       })
 
-      expect(result.wasteBalance.amount).toBe(0)
+    it('names the first tab Unactioned and the tables for what the notes were', () => {
+      const result = closedList()
+
+      expect(result.tabs.awaitingAction).toBe(
+        'prns:list:issuingWindowClosed:tabs:awaitingAction'
+      )
+      expect(result.awaitingAuthorisationHeading).toBe(
+        'prns:list:issuingWindowClosed:awaitingAuthorisationHeading'
+      )
+      expect(result.awaitingCancellationHeading).toBe(
+        'prns:list:issuingWindowClosed:awaitingCancellationHeading'
+      )
     })
 
+    it('shows no cancel hint', () => {
+      expect(closedList().cancelHint).toBeNull()
+    })
+
+    it("links each awaiting note to its read page in a new tab, under a visible 'Opens in new tab' heading", () => {
+      const result = closedList()
+
+      expect(result.table.head.at(-1)).toStrictEqual({
+        text: 'prns:list:issuingWindowClosed:actionHeading'
+      })
+      expect(htmlOf(result.table.rows[0][5])).toBe(
+        '<a href="/organisations/500001/registrations/R26ER1/accreditations/2026/packaging-recycling-notes/prn-001/view" class="govuk-link" target="_blank" rel="noopener noreferrer">prns:list:table:viewText</a>'
+      )
+      expect(htmlOf(result.cancellationTable.rows[0][5])).toContain(
+        'prn-cancel-001/view'
+      )
+    })
+
+    it('offers a session holding write scope no Select link', () => {
+      expect(htmlOf(closedList().table.rows[0][5])).not.toContain(
+        'prns:list:table:selectText'
+      )
+    })
+  })
+
+  describe('while the issuing window is open', () => {
+    it('hides the action heading from sight', () => {
+      const result = buildListViewData(createMockRequest(), {
+        issuingWindowClosed: false,
+        keys: reprocessorKeys,
+        registration: reprocessorRegistration,
+        prns: stubPrns
+      })
+
+      expect(result.table.head.at(-1)).toStrictEqual({
+        html: '<span class="govuk-visually-hidden">prns:list:table:actionHeading</span>'
+      })
+      expect(result.tabs.awaitingAction).toBe('prns:list:tabs:awaitingAction')
+      expect(result.cancelHint).toBe('prns:list:cancelHint')
+    })
+  })
+
+  describe('edge cases', () => {
     it('should handle empty PRN list', () => {
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: [],
-        hasCreatedPrns: false,
-        wasteBalance: mockWasteBalance
+        hasCreatedPrns: false
       })
 
       expect(result.table.rows).toHaveLength(0)
@@ -606,11 +615,10 @@ describe('#buildListViewData', () => {
       ]
 
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
-        prns: prnAwaitingAcceptance,
-        wasteBalance: mockWasteBalance
+        prns: prnAwaitingAcceptance
       })
 
       expect(htmlOf(result.table.rows[0][4])).toContain('govuk-tag--purple')
@@ -628,11 +636,10 @@ describe('#buildListViewData', () => {
       ]
 
       const result = buildListViewData(createMockRequest(), {
-        yearOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
-        prns: prnWithUnknownStatus,
-        wasteBalance: mockWasteBalance
+        prns: prnWithUnknownStatus
       })
 
       expect(htmlOf(result.table.rows[0][4])).toContain('unknown_status')

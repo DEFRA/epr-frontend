@@ -67,6 +67,10 @@ describe(formatDateShort, () => {
     expect(formatDateShort('2026-08-18T23:30:00.000Z')).toBe('18 Aug 2026')
   })
 
+  it('shows September as Sep, not Sept', () => {
+    expect(formatDateShort('2026-09-05')).toBe('5 Sep 2026')
+  })
+
   it('should read a date in the zone the caller names', () => {
     expect(
       formatDateShort('2026-08-18T23:30:00.000Z', {

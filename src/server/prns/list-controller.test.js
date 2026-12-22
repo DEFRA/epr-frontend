@@ -25,6 +25,12 @@ import {
 import { IDENTITIES } from '#server/common/test-helpers/identity-helper.js'
 import { beforeEach, it } from '#vite/fixtures/server.js'
 import {
+  answersPrnIssuingWindow,
+  answersPrnWindowsOpen
+} from '#server/common/test-helpers/prn-issuing-window.js'
+import { answersDecemberWasteDeclarationWindow } from '#server/common/test-helpers/december-waste-declaration-window.js'
+import { ACTIVITY_WINDOW_STATUS } from '#server/common/enums/activity-window-status.js'
+import {
   getAllByRole,
   getByRole,
   getByText,
@@ -173,15 +179,13 @@ const exporterListUrl =
   '/organisations/500002/registrations/R26EX5000020002PL/accreditations/2026/packaging-recycling-notes'
 
 describe('#listPrnsController', () => {
-  beforeEach(() => {
+  beforeEach(({ msw }) => {
+    answersPrnWindowsOpen(msw)
     vi.clearAllMocks()
     vi.mocked(fetchPrnWasteBalance).mockResolvedValue(mockWasteBalance)
     vi.mocked(fetchPackagingRecyclingNotes).mockResolvedValue(mockPrns)
-    // Out of the December window by default, so every test not about the
-    // December panel sees the single balance exactly as before.
     vi.mocked(fetchDecemberPrnEligibility).mockResolvedValue({
-      mode: 'pool',
-      windowOpen: false
+      mode: 'none'
     })
   })
 
@@ -269,11 +273,10 @@ describe('#listPrnsController', () => {
         expect(queryByText(main, /Create a PRN/i)).toBeNull()
       })
 
-      describe('once the year has closed', () => {
-        beforeEach(() => {
-          vi.mocked(fetchRequiredAccreditation).mockResolvedValue({
-            ...fixtureReprocessor,
-            accreditation: buildAccreditationView({ prns: { open: false } })
+      describe('once the issuing window has closed', () => {
+        beforeEach(({ msw }) => {
+          answersPrnIssuingWindow(msw, {
+            status: ACTIVITY_WINDOW_STATUS.CLOSED
           })
         })
 
@@ -289,7 +292,7 @@ describe('#listPrnsController', () => {
           expect(queryByText(main, /Create a PRN/i)).toBeNull()
         })
 
-        it('should still link each awaiting PRN to its action page', async ({
+        it('links each unactioned PRN to its view page in a new tab', async ({
           server
         }) => {
           const { result } = await server.inject({
@@ -302,12 +305,13 @@ describe('#listPrnsController', () => {
           const awaitingPanel = main.querySelector('#awaiting-action')
           const links = getAllByRole(awaitingPanel, 'link').map((link) => [
             link.textContent,
-            link.getAttribute('href')
+            link.getAttribute('href'),
+            link.getAttribute('target')
           ])
 
           expect(links).toStrictEqual([
-            ['Select', `${reprocessorListUrl}/prn-001`],
-            ['Select', `${reprocessorListUrl}/prn-002`]
+            ['View', `${reprocessorListUrl}/prn-001/view`, '_blank'],
+            ['View', `${reprocessorListUrl}/prn-002/view`, '_blank']
           ])
         })
       })
@@ -995,7 +999,7 @@ describe('#listPrnsController', () => {
         const issuedPanel = getByRole(body, 'main').querySelector('#issued')
 
         expect(getByText(issuedPanel, /ER2612345/)).toBeDefined()
-        expect(getByText(issuedPanel, /22 January 2026/)).toBeDefined()
+        expect(getByText(issuedPanel, /22 Jan 2026/)).toBeDefined()
       })
 
       it('should render accepted PRNs in issued tab with green tag', async ({
@@ -1605,7 +1609,7 @@ describe('#listPrnsController', () => {
       expect(bodyRows(result, 'awaiting-action')).toStrictEqual([
         {
           'Producer or compliance scheme': 'Acme Packaging Ltd',
-          'Date created': '15 January 2026',
+          'Date created': '15 Jan 2026',
           Tonnage: '50',
           'December waste?': 'Yes',
           Status: 'Awaiting authorisation',
@@ -1613,7 +1617,7 @@ describe('#listPrnsController', () => {
         },
         {
           'Producer or compliance scheme': 'BigCo Waste Solutions',
-          'Date created': '18 January 2026',
+          'Date created': '18 Jan 2026',
           Tonnage: '120',
           'December waste?': 'No',
           Status: 'Awaiting authorisation',
@@ -1647,7 +1651,7 @@ describe('#listPrnsController', () => {
           {
             'PRN number': 'ER2612345',
             'Producer or compliance scheme': 'Green Compliance Scheme',
-            'Date issued': '22 January 2026',
+            'Date issued': '22 Jan 2026',
             Tonnage: '75',
             'December waste?': 'No',
             Status: 'Awaiting acceptance',
@@ -1659,7 +1663,7 @@ describe('#listPrnsController', () => {
           {
             'PRN number': 'ER2688001',
             'Producer or compliance scheme': 'Cancelled Corp',
-            'Date issued': '6 January 2026',
+            'Date issued': '6 Jan 2026',
             Tonnage: '30',
             'December waste?': 'No',
             Status: 'Cancelled',
@@ -1668,7 +1672,7 @@ describe('#listPrnsController', () => {
           {
             'PRN number': 'ER2688002',
             'Producer or compliance scheme': 'Revoked Ltd',
-            'Date issued': '9 January 2026',
+            'Date issued': '9 Jan 2026',
             Tonnage: '15',
             'December waste?': 'No',
             Status: 'Cancelled',
@@ -1803,8 +1807,7 @@ describe('#listPrnsController', () => {
       // 'pool' here means an exporter or an input reprocessor, in window,
       // regardless of amounts accrued.
       vi.mocked(fetchDecemberPrnEligibility).mockResolvedValue({
-        mode: 'pool',
-        windowOpen: true
+        mode: 'pool'
       })
       vi.mocked(fetchPrnWasteBalance).mockResolvedValue(
         asWasteBalance({
@@ -1976,8 +1979,7 @@ describe('#listPrnsController', () => {
       server
     }) => {
       vi.mocked(fetchDecemberPrnEligibility).mockResolvedValue({
-        mode: 'manual',
-        windowOpen: true
+        mode: 'manual'
       })
 
       const { body } = await openList(server)
@@ -1988,16 +1990,37 @@ describe('#listPrnsController', () => {
       )
     })
 
-    it('keeps the single balance outside the December window', async ({
-      server
+    it('keeps the single balance once December waste declarations have closed', async ({
+      server,
+      msw
     }) => {
+      answersDecemberWasteDeclarationWindow(msw, {
+        status: ACTIVITY_WINDOW_STATUS.CLOSED
+      })
       vi.mocked(fetchDecemberPrnEligibility).mockResolvedValue({
-        mode: 'pool',
-        windowOpen: false
+        mode: 'pool'
       })
 
       const { body } = await openList(server)
 
+      expect(byTestId(body, 'december-balance-panel')).toBeNull()
+      expect(byTestId(body, 'waste-balance-amount')?.textContent).toContain(
+        '150.50'
+      )
+    })
+
+    it('keeps the single balance when the December waste declaration window cannot be read', async ({
+      server,
+      msw
+    }) => {
+      answersDecemberWasteDeclarationWindow(msw, { fails: true })
+      vi.mocked(fetchDecemberPrnEligibility).mockResolvedValue({
+        mode: 'pool'
+      })
+
+      const { body, statusCode } = await openList(server)
+
+      expect(statusCode).toBe(statusCodes.ok)
       expect(byTestId(body, 'december-balance-panel')).toBeNull()
       expect(byTestId(body, 'waste-balance-amount')?.textContent).toContain(
         '150.50'

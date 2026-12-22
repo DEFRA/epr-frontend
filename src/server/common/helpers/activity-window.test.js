@@ -14,6 +14,7 @@ import {
   closingSoonFrom,
   findActivityWindow,
   isActivityWindowClosingSoon,
+  isBackendRefusal,
   isBackendRefusalWithCode,
   readActivityWindowOrNone
 } from './activity-window.js'
@@ -124,6 +125,21 @@ describe(findActivityWindow, () => {
     ).rejects.toMatchObject({
       output: { statusCode: statusCodes.badGateway }
     })
+  })
+})
+
+describe(isBackendRefusal, () => {
+  test.each([
+    [
+      'is a refusal answered as JSON:API errors',
+      { errors: [{ code: 'thing-closed' }] },
+      true
+    ],
+    ['is not a refusal with no errors', { errors: [] }, false],
+    ['is not an error answered with a message', { message: 'Conflict' }, false],
+    ['is not an error with no body', undefined, false]
+  ])('%s', (_, payload, expected) => {
+    expect(isBackendRefusal({ output: { payload } })).toBe(expected)
   })
 })
 

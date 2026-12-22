@@ -18,6 +18,7 @@ import {
 import { buildMockAuth } from '#server/common/test-helpers/auth-helper.js'
 import { getCsrfToken } from '#server/common/test-helpers/csrf-helper.js'
 import { beforeEach, it } from '#vite/fixtures/server.js'
+import { answersPrnWindowsOpen } from '#server/common/test-helpers/prn-issuing-window.js'
 import { getByRole, getByText } from '@testing-library/dom'
 import { JSDOM } from 'jsdom'
 import { describe, expect, vi } from 'vitest'
@@ -189,7 +190,8 @@ async function createPrnAndConfirm(
 }
 
 describe('#createdController', () => {
-  beforeEach(() => {
+  beforeEach(({ msw }) => {
+    answersPrnWindowsOpen(msw)
     vi.clearAllMocks()
     vi.mocked(fetchRequiredAccreditation).mockResolvedValue(fixtureReprocessor)
     vi.mocked(createPrn).mockResolvedValue(mockPrnCreated)
@@ -199,8 +201,7 @@ describe('#createdController', () => {
       availableAmount: 500
     })
     vi.mocked(fetchDecemberPrnEligibility).mockResolvedValue({
-      mode: 'none',
-      windowOpen: false
+      mode: 'none'
     })
   })
 
@@ -238,8 +239,7 @@ describe('#createdController', () => {
           decemberAvailableAmount: 500
         })
         vi.mocked(fetchDecemberPrnEligibility).mockResolvedValue({
-          mode: 'pool',
-          windowOpen: true
+          mode: 'pool'
         })
 
         const { cookies } = await createPrnAndConfirm(server)

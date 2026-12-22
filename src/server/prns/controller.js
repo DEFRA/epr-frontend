@@ -7,11 +7,13 @@ import { metrics } from '#server/common/helpers/metrics/index.js'
 import { fetchRequiredAccreditation } from '#server/common/helpers/organisations/fetch-registration-with-accreditation.js'
 import { getNoteTypeDisplayNames } from '#server/common/helpers/prns/registration-helpers.js'
 import { mapToSelectOptions } from '#server/common/helpers/waste-organisations/map-to-select-options.js'
-import { fetchDecemberPrnEligibility } from './helpers/fetch-december-prn-eligibility.js'
 import { toAccreditationKeys } from './helpers/fetch-prn-context.js'
 import { fetchPrnWasteBalance } from './helpers/fetch-prn-waste-balance.js'
 import { prnsPath } from './helpers/prn-resource.js'
-import { resolveDecemberWasteControl } from './helpers/resolve-december-waste-choice.js'
+import {
+  readDecemberWasteChoice,
+  resolveDecemberWasteControl
+} from './helpers/resolve-december-waste-choice.js'
 import {
   EXCEEDED_BALANCE,
   INSUFFICIENT_BALANCE_ERROR,
@@ -71,7 +73,7 @@ export const controller = {
       backendToken
     )
 
-    const [{ organisations }, wasteBalance, decemberPrnEligibility] =
+    const [{ organisations }, wasteBalance, decemberWasteChoice] =
       await Promise.all([
         request.wasteOrganisationsService.getOrganisations(keys.year),
         fetchPrnWasteBalance({
@@ -80,12 +82,12 @@ export const controller = {
           backendToken,
           logger: request.logger
         }),
-        fetchDecemberPrnEligibility(keys, backendToken)
+        readDecemberWasteChoice(keys, backendToken)
       ])
 
     const { noteType, noteTypePlural } = getNoteTypeDisplayNames(registration)
     const decemberWasteControl = resolveDecemberWasteControl(
-      decemberPrnEligibility,
+      decemberWasteChoice,
       request.t,
       noteTypePlural,
       wasteBalance
