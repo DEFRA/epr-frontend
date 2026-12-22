@@ -20,7 +20,7 @@ describe(fetchDecemberPrnEligibility, () => {
         received.push({
           pathname: new URL(request.url).pathname
         })
-        return HttpResponse.json({ mode: 'manual', windowOpen: true })
+        return HttpResponse.json({ mode: 'manual' })
       })
     )
 
@@ -33,7 +33,7 @@ describe(fetchDecemberPrnEligibility, () => {
       toBackendToken('a-token')
     )
 
-    expect(result).toStrictEqual({ mode: 'manual', windowOpen: true })
+    expect(result).toStrictEqual({ mode: 'manual' })
     expect(received).toStrictEqual([
       {
         pathname:
