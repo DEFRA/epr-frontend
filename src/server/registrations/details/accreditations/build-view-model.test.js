@@ -125,7 +125,6 @@ const aRegistration = (overrides) =>
  */
 const anAccreditation = (overrides) => ({
   accreditationNumber: toAccreditationNumber('A26ER5001180114PL'),
-  prns: { open: true },
   prnIssuance: { tonnageBand: 'up_to_5000' },
   status: {
     current: 'approved',

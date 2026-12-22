@@ -74,7 +74,6 @@ const organisation = {
       accreditations: {
         2025: {
           accreditationNumber: toAccreditationNumber('A25ER5001180114GR'),
-          prns: { open: true },
           prnIssuance: { tonnageBand: 'up_to_500' },
           status: {
             current: 'cancelled',
@@ -86,7 +85,6 @@ const organisation = {
         },
         2026: {
           accreditationNumber: toAccreditationNumber('A26ER5001180114GR'),
-          prns: { open: true },
           prnIssuance: { tonnageBand: 'up_to_500' },
           status: {
             current: 'approved',

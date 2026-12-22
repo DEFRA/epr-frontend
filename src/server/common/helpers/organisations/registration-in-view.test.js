@@ -19,7 +19,6 @@ import {
 
 const accreditation2025 = /** @type {const} */ ({
   accreditationNumber: toAccreditationNumber('A25ER5001180114PL'),
-  prns: { open: true },
   prnIssuance: { tonnageBand: 'up_to_500' },
   status: {
     current: 'approved',
@@ -29,7 +28,6 @@ const accreditation2025 = /** @type {const} */ ({
 
 const accreditation2026 = /** @type {const} */ ({
   accreditationNumber: toAccreditationNumber('A26ER5001180114PL'),
-  prns: { open: true },
   prnIssuance: { tonnageBand: 'up_to_500' },
   status: {
     current: 'approved',

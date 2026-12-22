@@ -76,7 +76,6 @@ const organisationView = {
       accreditations: {
         2026: {
           accreditationNumber: 'A26ER5001180114PL',
-          prns: { open: true },
           prnIssuance: { tonnageBand: 'up_to_500' },
           status: {
             current: 'approved',

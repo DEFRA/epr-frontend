@@ -67,7 +67,6 @@ const regulatorWithoutLedgerScope = buildMockAuth({
  */
 const anAccreditation = (approvedOn) => ({
   accreditationNumber: toAccreditationNumber('A26ER5001180114PL'),
-  prns: { open: true },
   prnIssuance: { tonnageBand: 'up_to_500' },
   status: {
     current: 'approved',
