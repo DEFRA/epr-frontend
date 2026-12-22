@@ -6,6 +6,7 @@ import { formatDate } from '#server/common/helpers/format-date.js'
  * @import { ActivityWindow, ClosingSoonWarning } from '#server/common/helpers/activity-window.js'
  * @import { ActivityWindows } from '#server/common/helpers/read-activity-windows.js'
  * @import { Year } from '#server/common/helpers/year.js'
+ * @import { CadenceValue } from '#server/reports/constants.js'
  */
 
 /** @typedef {{ text: string }} ClosingSoonBanner */
@@ -15,6 +16,7 @@ import { formatDate } from '#server/common/helpers/format-date.js'
  *   year: Year,
  *   noteType: 'PRN' | 'PERN',
  *   noteTypePlural: 'PRNs' | 'PERNs',
+ *   cadence: CadenceValue,
  *   localise: HapiRequest['t']
  * }} ClosingSoonWording
  */
@@ -36,6 +38,15 @@ const BANNERS = [
         lastDay,
         noteType,
         noteTypePlural
+      })
+  },
+  {
+    windowOf: (activityWindows) => activityWindows.summaryLogUploads,
+    messageOf: ({ localise, year, lastDay, cadence }) =>
+      localise('registrations:summaryLogUploadsClosingSoon', {
+        year,
+        lastDay,
+        cadence
       })
   }
 ]

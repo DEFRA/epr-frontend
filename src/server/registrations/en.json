@@ -154,6 +154,7 @@
   "summaryLogChangesInFollowingYear": "All changes or adjustments need to be made in your {{nextYear}} summary log now.",
   "summaryLogDescription": "Upload your summary log to record new packaging waste or adjust previously submitted data.",
   "summaryLogUploadsClosed": "The {{year}} upload window has closed. You can no longer record packaging waste or adjust data for {{year}}.",
+  "summaryLogUploadsClosingSoon": "The {{year}} summary log upload and {{cadence}} reporting window is closing soon. You’ll no longer be able to record packaging waste or adjust data, or create and manage reports, for {{year}} after {{lastDay}}.",
   "unknownSite": "Unknown site",
   "uploadSummaryLog": "Upload your summary log",
   "wasteBalance": {

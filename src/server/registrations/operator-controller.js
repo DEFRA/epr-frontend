@@ -35,6 +35,7 @@ import {
   reportsListPath,
   summaryLogUploadPathUnder
 } from '#server/reports/helpers/report-paths.js'
+import { CADENCE } from '#server/reports/constants.js'
 import capitalize from 'lodash-es/capitalize.js'
 
 /**
@@ -50,6 +51,7 @@ import capitalize from 'lodash-es/capitalize.js'
  * @import { AccreditationKeys, RegistrationKeys } from '#server/reports/helpers/report-paths.js'
  * @import { ActivityWindow } from '#server/common/helpers/activity-window.js'
  * @import { ActivityWindows } from '#server/common/helpers/read-activity-windows.js'
+ * @import { CadenceValue } from '#server/reports/constants.js'
  * @import { MaterialsHomepage } from '#server/common/helpers/organisations/registration-in-view.js'
  * @import { ClosingSoonBanner } from '#server/registrations/closing-soon-banners.js'
  */
@@ -311,7 +313,8 @@ const toSummaryLogCard = ({
  *   registration: RegistrationView,
  *   year: Year,
  *   summaryLog: SummaryLogCard,
- *   activityWindows: ActivityWindows
+ *   activityWindows: ActivityWindows,
+ *   cadence: CadenceValue
  * }} params
  * @returns {Omit<RegistrationViewModel, 'accreditation' | 'prns' | 'regAccredOffer'>}
  */
@@ -321,7 +324,8 @@ const buildRegistrationViewModel = ({
   registration,
   year,
   summaryLog,
-  activityWindows
+  activityWindows,
+  cadence
 }) => {
   const { t: localise, localiseUrl } = request
   const { isExporter, noteType, noteTypePlural } =
@@ -342,7 +346,7 @@ const buildRegistrationViewModel = ({
         today: utcCalendarDate(new Date()),
         daysBeforeLastDay: config.get('closingSoonBanner.daysBeforeLastDay')
       },
-      { year, noteType, noteTypePlural, localise }
+      { year, noteType, noteTypePlural, cadence, localise }
     ),
     contactRegulatorUrl: localiseUrl('/contact'),
     hasSiteName: !!siteName,
@@ -407,7 +411,8 @@ const buildViewModel = ({
       registration,
       year,
       summaryLog,
-      activityWindows
+      activityWindows,
+      cadence: CADENCE.MONTHLY
     }),
     accreditation: toAccreditationTag(accreditation),
     prns: toPrns(
@@ -452,7 +457,8 @@ const buildRegisteredOnlyViewModel = ({
     registration,
     year,
     summaryLog,
-    activityWindows
+    activityWindows,
+    cadence: CADENCE.QUARTERLY
   }),
   accreditation: { exists: false },
   prns: null,

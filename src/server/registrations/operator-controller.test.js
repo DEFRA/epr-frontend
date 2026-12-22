@@ -1636,6 +1636,49 @@ describe('the closing-soon banners', () => {
     expect(requests).toStrictEqual([])
   })
 
+  it.for([
+    {
+      kind: 'accredited',
+      registration: reprocessor,
+      url: accreditationPath,
+      cadence: 'monthly'
+    },
+    {
+      kind: 'registered-only',
+      registration: registeredOnly,
+      url: registeredOnlyPath,
+      cadence: 'quarterly'
+    }
+  ])(
+    "warns a $kind operator 14 days before the last day that the year's summary log upload and $cadence reporting window is closing",
+    async ({ registration, url, cadence }, { server, msw }) => {
+      const lastDay = daysFromToday(14)
+      backendHolds(msw, { registration })
+      answersSummaryLogUploadWindow(msw, { to: lastDay })
+
+      const { body } = await visit(server, { url })
+
+      expect(bannersOn(body)).toStrictEqual([
+        `Warning The ${year} summary log upload and ${cadence} reporting window is closing soon. You’ll no longer be able to record packaging waste or adjust data, or create and manage reports, for ${year} after ${formatDate(lastDay)}.`
+      ])
+    }
+  )
+
+  it('shows no summary log banner once its window has closed', async ({
+    server,
+    msw
+  }) => {
+    backendHolds(msw)
+    answersSummaryLogUploadWindow(msw, {
+      status: 'closed',
+      to: daysFromToday(-1)
+    })
+
+    const { body } = await visit(server)
+
+    expect(bannersOn(body)).toStrictEqual([])
+  })
+
   it('reads each window once for the page', async ({ server, msw }) => {
     backendHolds(msw)
     const uploads = answersSummaryLogUploadWindow(msw)
