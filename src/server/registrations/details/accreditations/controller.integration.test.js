@@ -157,7 +157,6 @@ const accreditationDetails = {
   ),
   accreditation: {
     accreditationNumber: toAccreditationNumber('A26ER5001180114PL'),
-    prns: { open: true },
     prnIssuance: { tonnageBand: 'up_to_10000' },
     status: {
       current: 'approved',

@@ -17,7 +17,6 @@ describe(isAccreditationActive, () => {
     ({ current, expected }) => {
       const accreditation = {
         accreditationNumber: toAccreditationNumber('ACC-001'),
-        prns: { open: true },
         prnIssuance: { tonnageBand: TONNAGE_BAND.UP_TO_500 },
         status: {
           current: /** @type {AccreditationStatus} */ (current),
