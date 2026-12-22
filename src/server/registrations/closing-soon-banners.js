@@ -1,9 +1,10 @@
 import { isActivityWindowClosingSoon } from '#server/common/helpers/activity-window.js'
 import { formatDate } from '#server/common/helpers/format-date.js'
+import { formatTime, UK_TIME_ZONE } from '#server/common/helpers/format-time.js'
 
 /**
  * @import { HapiRequest } from '#server/common/hapi-types.js'
- * @import { ActivityWindow, ClosingSoonWarning } from '#server/common/helpers/activity-window.js'
+ * @import { ClosingSoonWarning } from '#server/common/helpers/activity-window.js'
  * @import { ActivityWindows } from '#server/common/helpers/read-activity-windows.js'
  * @import { Year } from '#server/common/helpers/year.js'
  * @import { CadenceValue } from '#server/reports/constants.js'
@@ -22,54 +23,46 @@ import { formatDate } from '#server/common/helpers/format-date.js'
  */
 
 /**
- * @typedef {{
- *   windowOf: (activityWindows: ActivityWindows) => ActivityWindow | null,
- *   messageOf: (wording: ClosingSoonWording & { lastDay: string }) => string
- * }} ClosingSoonBannerDefinition
- */
-
-/** @type {ClosingSoonBannerDefinition[]} */
-const BANNERS = [
-  {
-    windowOf: (activityWindows) => activityWindows.prnIssuing,
-    messageOf: ({ localise, year, lastDay, noteType, noteTypePlural }) =>
-      localise('registrations:prnIssuingClosingSoon', {
-        year,
-        lastDay,
-        noteType,
-        noteTypePlural
-      })
-  },
-  {
-    windowOf: (activityWindows) => activityWindows.summaryLogUploads,
-    messageOf: ({ localise, year, lastDay, cadence }) =>
-      localise('registrations:summaryLogUploadsClosingSoon', {
-        year,
-        lastDay,
-        cadence
-      })
-  }
-]
-
-/**
  * A banner for each window whose last day is near.
  * @param {ActivityWindows} activityWindows
  * @param {ClosingSoonWarning} warning
  * @param {ClosingSoonWording} wording
  * @returns {ClosingSoonBanner[]}
  */
-export const closingSoonBanners = (activityWindows, warning, wording) =>
-  BANNERS.flatMap(({ windowOf, messageOf }) => {
-    const window = windowOf(activityWindows)
+export const closingSoonBanners = (
+  { prnIssuing, summaryLogUploads },
+  warning,
+  { localise, year, noteType, noteTypePlural, cadence }
+) => {
+  /** @type {ClosingSoonBanner[]} */
+  const banners = []
 
-    return window !== null && isActivityWindowClosingSoon(window, warning)
-      ? [
-          {
-            text: messageOf({
-              ...wording,
-              lastDay: formatDate(window.period.to)
-            })
-          }
-        ]
-      : []
-  })
+  if (prnIssuing && isActivityWindowClosingSoon(prnIssuing, warning)) {
+    const { closesAt } = prnIssuing.period
+
+    banners.push({
+      text: localise('registrations:prnIssuingClosingSoon', {
+        year,
+        time: formatTime(closesAt),
+        date: formatDate(closesAt, { timeZone: UK_TIME_ZONE }),
+        noteType,
+        noteTypePlural
+      })
+    })
+  }
+
+  if (
+    summaryLogUploads &&
+    isActivityWindowClosingSoon(summaryLogUploads, warning)
+  ) {
+    banners.push({
+      text: localise('registrations:summaryLogUploadsClosingSoon', {
+        year,
+        lastDay: formatDate(summaryLogUploads.period.to),
+        cadence
+      })
+    })
+  }
+
+  return banners
+}

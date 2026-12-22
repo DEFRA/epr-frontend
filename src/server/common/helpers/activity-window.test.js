@@ -13,6 +13,7 @@ import { test } from '#vite/fixtures/server.js'
 import {
   closingSoonFrom,
   findActivityWindow,
+  findTimedActivityWindow,
   isActivityWindowClosingSoon,
   isBackendRefusal,
   isBackendRefusalWithCode,
@@ -122,6 +123,32 @@ describe(findActivityWindow, () => {
 
     await expect(
       findActivityWindow(address, backendToken)
+    ).rejects.toMatchObject({
+      output: { statusCode: statusCodes.badGateway }
+    })
+  })
+})
+
+describe(findTimedActivityWindow, () => {
+  test('finds a window with the instant it closes', async ({ msw }) => {
+    const timed = {
+      ...open,
+      period: { to: '2027-01-31', closesAt: '2027-01-31T23:30:00.000Z' }
+    }
+    msw.use(http.get(windowUrl, () => windowDocument(timed)))
+
+    await expect(
+      findTimedActivityWindow(address, backendToken)
+    ).resolves.toStrictEqual(timed)
+  })
+
+  test('fails on a window that does not say when it closes', async ({
+    msw
+  }) => {
+    msw.use(http.get(windowUrl, () => windowDocument(open)))
+
+    await expect(
+      findTimedActivityWindow(address, backendToken)
     ).rejects.toMatchObject({
       output: { statusCode: statusCodes.badGateway }
     })

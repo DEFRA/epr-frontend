@@ -26,9 +26,20 @@ import {
  */
 
 /**
- * @typedef {{ status: typeof ACTIVITY_WINDOW_STATUS.OPEN, period: ActivityWindowPeriod }
- *   | { status: typeof ACTIVITY_WINDOW_STATUS.CLOSED, reason: string, period: ActivityWindowPeriod }} ActivityWindow
+ * The period of a window that closes part way through its last day. `closesAt`
+ * is the first instant refused.
+ * @typedef {ActivityWindowPeriod & { closesAt: string }} TimedActivityWindowPeriod
  */
+
+/**
+ * @template {ActivityWindowPeriod} Period
+ * @typedef {{ status: typeof ACTIVITY_WINDOW_STATUS.OPEN, period: Period }
+ *   | { status: typeof ACTIVITY_WINDOW_STATUS.CLOSED, reason: string, period: Period }} WindowOver
+ */
+
+/** @typedef {WindowOver<ActivityWindowPeriod>} ActivityWindow */
+
+/** @typedef {WindowOver<TimedActivityWindowPeriod>} TimedActivityWindow */
 
 /**
  * @typedef {{ path: string, type: string }} ActivityWindowAddress
@@ -38,11 +49,22 @@ const calendarDate = Joi.string().custom((value, helpers) =>
   isCalendarDate(value) ? value : helpers.error('any.invalid')
 )
 
+/** @type {Joi.ObjectSchema<ActivityWindowPeriod>} */
+const periodSchema = Joi.object({ to: calendarDate.required() })
+
+/** @type {Joi.ObjectSchema<TimedActivityWindowPeriod>} */
+const timedPeriodSchema = Joi.object({
+  to: calendarDate.required(),
+  closesAt: Joi.string().isoDate().required()
+})
+
 /**
+ * @template {ActivityWindowPeriod} Period
  * @param {string} type
- * @returns {Joi.ObjectSchema<{ data: { attributes: ActivityWindow } }>}
+ * @param {Joi.ObjectSchema<Period>} period
+ * @returns {Joi.ObjectSchema<{ data: { attributes: WindowOver<Period> } }>}
  */
-const windowDocumentSchema = (type) =>
+const windowDocumentSchema = (type, period) =>
   Joi.object({
     data: Joi.object({
       type: Joi.string().valid(type).required(),
@@ -55,25 +77,23 @@ const windowDocumentSchema = (type) =>
           then: Joi.required(),
           otherwise: Joi.forbidden()
         }),
-        period: Joi.object({
-          to: calendarDate.required()
-        }).required()
+        period: period.required()
       }).required()
     }).required()
   }).prefs({ allowUnknown: true })
 
 /**
- * The window at a backend address, or null where the backend has none: the
- * registration has no standing in the year.
+ * @template {ActivityWindowPeriod} Period
  * @param {ActivityWindowAddress} address
  * @param {BackendToken} backendToken
- * @returns {Promise<ActivityWindow | null>}
+ * @param {Joi.ObjectSchema<Period>} period
+ * @returns {Promise<WindowOver<Period> | null>}
  */
-export const findActivityWindow = async ({ path, type }, backendToken) => {
+const findWindow = async ({ path, type }, backendToken, period) => {
   try {
     const { data } = await backend(backendToken).get(path, {
       accept: MEDIA_TYPES.jsonApi,
-      parse: strictly(windowDocumentSchema(type))
+      parse: strictly(windowDocumentSchema(type, period))
     })
 
     return data.attributes
@@ -85,6 +105,25 @@ export const findActivityWindow = async ({ path, type }, backendToken) => {
     return null
   }
 }
+
+/**
+ * The window at a backend address, or null where the backend has none: the
+ * registration has no standing in the year.
+ * @param {ActivityWindowAddress} address
+ * @param {BackendToken} backendToken
+ * @returns {Promise<ActivityWindow | null>}
+ */
+export const findActivityWindow = (address, backendToken) =>
+  findWindow(address, backendToken, periodSchema)
+
+/**
+ * As `findActivityWindow`, for a window that serves the instant it closes.
+ * @param {ActivityWindowAddress} address
+ * @param {BackendToken} backendToken
+ * @returns {Promise<TimedActivityWindow | null>}
+ */
+export const findTimedActivityWindow = (address, backendToken) =>
+  findWindow(address, backendToken, timedPeriodSchema)
 
 /**
  * The warning logged when a window cannot be read.

@@ -39,7 +39,10 @@ describe(findPrnIssuingWindow, () => {
 
     await expect(
       findPrnIssuingWindow({ keys, year: toYear(2026) }, backendToken)
-    ).resolves.toStrictEqual({ status: 'open', period: { to: '2027-01-31' } })
+    ).resolves.toStrictEqual({
+      status: 'open',
+      period: { to: '2027-01-31', closesAt: '2027-01-31T23:30:00.000Z' }
+    })
     expect(requests.map((url) => new URL(url).pathname)).toStrictEqual([path])
   })
 })
