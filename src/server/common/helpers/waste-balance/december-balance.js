@@ -1,4 +1,8 @@
-import { isDecemberWasteDeclarationWindowOpen } from '#server/prns/december-waste-declaration-window.js'
+import {
+  isActivityWindowOpen,
+  readActivityWindowOrNone
+} from '#server/common/helpers/activity-window.js'
+import { decemberWasteDeclarationWindowAddress } from '#server/prns/december-waste-declaration-window.js'
 import { fetchDecemberPrnEligibility } from '#server/prns/helpers/fetch-december-prn-eligibility.js'
 import {
   DECEMBER_WASTE_CONTROL,
@@ -45,16 +49,42 @@ const hasDecemberPoolOf = async ({ keys, backendToken, logger }) => {
 }
 
 /**
+ * Whether December waste can be declared today. A window the backend cannot
+ * serve counts as closed, the breakdown being display-only.
+ * @param {DecemberPoolRead} params
+ * @returns {Promise<boolean>}
+ */
+const isDeclarationWindowOpenOf = async ({ keys, backendToken, logger }) => {
+  const { organisationNumber, registrationNumber, year } = keys
+
+  return isActivityWindowOpen(
+    await readActivityWindowOrNone(
+      decemberWasteDeclarationWindowAddress({
+        keys: { organisationNumber, registrationNumber },
+        year
+      }),
+      { backendToken, logger },
+      {
+        message: 'Failed to read the December waste declaration window',
+        event: {
+          action: 'read_december_waste_declaration_window',
+          reason: `year=${year}`
+        }
+      }
+    )
+  )
+}
+
+/**
  * The accreditation's December pool and whether December waste can be
- * declared today. Both facts are the backend's; a declaration window it
- * cannot serve fails the page.
+ * declared today, both as the backend says.
  * @param {DecemberPoolRead} params
  * @returns {Promise<DecemberPool>}
  */
 const readDecemberPool = async (params) => {
   const [hasDecemberPool, isDeclarationWindowOpen] = await Promise.all([
     hasDecemberPoolOf(params),
-    isDecemberWasteDeclarationWindowOpen(params.keys, params.backendToken)
+    isDeclarationWindowOpenOf(params)
   ])
 
   return { hasDecemberPool, isDeclarationWindowOpen }

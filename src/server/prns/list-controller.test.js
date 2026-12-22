@@ -2009,6 +2009,24 @@ describe('#listPrnsController', () => {
       )
     })
 
+    it('keeps the single balance when the December waste declaration window cannot be read', async ({
+      server,
+      msw
+    }) => {
+      answersDecemberWasteDeclarationWindow(msw, { fails: true })
+      vi.mocked(fetchDecemberPrnEligibility).mockResolvedValue({
+        mode: 'pool'
+      })
+
+      const { body, statusCode } = await openList(server)
+
+      expect(statusCode).toBe(statusCodes.ok)
+      expect(byTestId(body, 'december-balance-panel')).toBeNull()
+      expect(byTestId(body, 'waste-balance-amount')?.textContent).toContain(
+        '150.50'
+      )
+    })
+
     it('keeps the single balance when the eligibility check fails', async ({
       server
     }) => {

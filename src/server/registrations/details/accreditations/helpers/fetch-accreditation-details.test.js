@@ -313,6 +313,18 @@ describe(fetchAccreditationDetails, () => {
     expect(result.showsDecember).toBe(false)
   })
 
+  test('does not split the balance when the December waste declaration window could not be read', async ({
+    msw
+  }) => {
+    backendHolds(msw)
+    answersDecemberWasteDeclarationWindow(msw, { fails: true })
+
+    const result = await fetchDetails()
+
+    expect(result.showsDecember).toBe(false)
+    expect(result.wasteBalance).toStrictEqual(wasteBalance)
+  })
+
   test('does not split the balance when December eligibility could not be read', async ({
     msw
   }) => {
