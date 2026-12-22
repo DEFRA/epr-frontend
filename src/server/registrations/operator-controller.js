@@ -36,6 +36,7 @@ import {
   reportsListPath,
   summaryLogUploadPathUnder
 } from '#server/reports/helpers/report-paths.js'
+import { cadenceOf } from '#server/reports/constants.js'
 import capitalize from 'lodash-es/capitalize.js'
 
 /**
@@ -356,7 +357,8 @@ const toSummaryLogCard = ({
  *   registration: RegistrationView,
  *   year: Year,
  *   summaryLog: SummaryLogCard,
- *   activityWindows: ActivityWindows
+ *   activityWindows: ActivityWindows,
+ *   homepage: MaterialsHomepage | null
  * }} params
  * @returns {Omit<RegistrationViewModel, 'accreditation' | 'prns' | 'regAccredOffer'>}
  */
@@ -366,7 +368,8 @@ const buildRegistrationViewModel = ({
   registration,
   year,
   summaryLog,
-  activityWindows
+  activityWindows,
+  homepage
 }) => {
   const { t: localise, localiseUrl } = request
   const { isExporter, noteType, noteTypePlural } =
@@ -381,14 +384,25 @@ const buildRegistrationViewModel = ({
         exporting: isExporter
       })
     ),
-    closingSoonBanners: closingSoonBanners(
-      windowsWarnedOf(request, activityWindows),
-      {
-        today: utcCalendarDate(new Date()),
-        daysBeforeLastDay: config.get('closingSoonBanner.daysBeforeLastDay')
-      },
-      { year, noteType, noteTypePlural, localise }
-    ),
+    closingSoonBanners:
+      homepage === null
+        ? []
+        : closingSoonBanners(
+            windowsWarnedOf(request, activityWindows),
+            {
+              today: utcCalendarDate(new Date()),
+              daysBeforeLastDay: config.get(
+                'closingSoonBanner.daysBeforeLastDay'
+              )
+            },
+            {
+              year,
+              noteType,
+              noteTypePlural,
+              cadence: cadenceOf(homepage.kind),
+              localise
+            }
+          ),
     contactRegulatorUrl: localiseUrl('/contact'),
     hasSiteName: !!siteName,
     heading: localise('registrations:heading', { material, year }),
@@ -426,7 +440,8 @@ const buildRegistrationViewModel = ({
  *   decemberPool: DecemberPool,
  *   regAccredOffer: RegAccredOffer | null,
  *   summaryLog: SummaryLogCard,
- *   activityWindows: ActivityWindows
+ *   activityWindows: ActivityWindows,
+ *   homepage: MaterialsHomepage | null
  * }} params
  * @returns {RegistrationViewModel}
  */
@@ -440,7 +455,8 @@ const buildViewModel = ({
   decemberPool,
   regAccredOffer,
   summaryLog,
-  activityWindows
+  activityWindows,
+  homepage
 }) => {
   const { noteType, noteTypePlural } = getNoteTypeDisplayNames(registration)
   const issuingWindowClosed = isActivityWindowClosed(activityWindows.prnIssuing)
@@ -452,7 +468,8 @@ const buildViewModel = ({
       registration,
       year,
       summaryLog,
-      activityWindows
+      activityWindows,
+      homepage
     }),
     accreditation: toAccreditationTag(accreditation),
     prns: toPrnsCard(request, {
@@ -483,7 +500,8 @@ const buildViewModel = ({
  *   year: Year,
  *   regAccredOffer: RegAccredOffer | null,
  *   summaryLog: SummaryLogCard,
- *   activityWindows: ActivityWindows
+ *   activityWindows: ActivityWindows,
+ *   homepage: MaterialsHomepage
  * }} params
  * @returns {RegistrationViewModel}
  */
@@ -494,7 +512,8 @@ const buildRegisteredOnlyViewModel = ({
   year,
   regAccredOffer,
   summaryLog,
-  activityWindows
+  activityWindows,
+  homepage
 }) => ({
   ...buildRegistrationViewModel({
     request,
@@ -502,7 +521,8 @@ const buildRegisteredOnlyViewModel = ({
     registration,
     year,
     summaryLog,
-    activityWindows
+    activityWindows,
+    homepage
   }),
   accreditation: { exists: false },
   prns: null,
@@ -582,6 +602,7 @@ export const registeredOnlyYearController = {
         registration,
         year,
         activityWindows,
+        homepage,
         summaryLog: toSummaryLogCard({
           request,
           keys,
@@ -641,12 +662,13 @@ export const controller = {
       })
     ])
 
+    const homepage = materialsHomepage(registrationKeys, registration, year)
     const summaryLog = toSummaryLogCard({
       request,
       keys: registrationKeys,
       registration,
       year,
-      homepage: materialsHomepage(registrationKeys, registration, year),
+      homepage,
       window: activityWindows.summaryLogUploads
     })
 
@@ -662,6 +684,7 @@ export const controller = {
         decemberPool,
         summaryLog,
         activityWindows,
+        homepage,
         regAccredOffer: toRegAccredOffer({
           request,
           keys,

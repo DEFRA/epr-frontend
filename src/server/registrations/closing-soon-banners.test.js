@@ -32,6 +32,7 @@ const bannersFor = ({ activityWindows, today }) => {
         year: toYear(2026),
         noteType: 'PRN',
         noteTypePlural: 'PRNs',
+        cadence: 'monthly',
         localise: /** @type {HapiRequest['t']} */ (
           /** @type {unknown} */ (localise)
         )
@@ -56,6 +57,25 @@ describe(closingSoonBanners, () => {
         noteType: 'PRN',
         noteTypePlural: 'PRNs'
       }
+    )
+  })
+
+  it('warns of the summary log upload window closing soon, naming its last day and reporting cadence', () => {
+    const { banners, localise } = bannersFor({
+      activityWindows: {
+        ...NO_ACTIVITY_WINDOWS,
+        summaryLogUploads: {
+          status: ACTIVITY_WINDOW_STATUS.OPEN,
+          period: { to: toCalendarDate('2027-02-27') }
+        }
+      },
+      today: '2027-02-20'
+    })
+
+    expect(banners).toHaveLength(1)
+    expect(localise).toHaveBeenCalledWith(
+      'registrations:summaryLogUploadsClosingSoon',
+      { year: 2026, lastDay: '27 February 2027', cadence: 'monthly' }
     )
   })
 
