@@ -22,20 +22,20 @@ describe(answerIssuingWindowClosed, () => {
       payload: { errors: [{ status: '409', code: 'another-code' }] }
     })
 
-    expect(await answerIssuingWindowClosed(requestAnswered(refusal), h)).toBe(
-      h.continue
-    )
+    await expect(
+      answerIssuingWindowClosed(requestAnswered(refusal), h)
+    ).resolves.toBe(h.continue)
   })
 
   it('lets any other error through', async () => {
-    expect(
-      await answerIssuingWindowClosed(requestAnswered(Boom.conflict()), h)
-    ).toBe(h.continue)
+    await expect(
+      answerIssuingWindowClosed(requestAnswered(Boom.conflict()), h)
+    ).resolves.toBe(h.continue)
   })
 
   it('lets a page through', async () => {
-    expect(
-      await answerIssuingWindowClosed(requestAnswered({ statusCode: 200 }), h)
-    ).toBe(h.continue)
+    await expect(
+      answerIssuingWindowClosed(requestAnswered({ statusCode: 200 }), h)
+    ).resolves.toBe(h.continue)
   })
 })
