@@ -88,7 +88,7 @@ const toTonnageSummaryRows = ({ accreditation, localise, notes }) => {
  *   registration: RegistrationView,
  *   accreditation: Accreditation,
  *   packagingRecyclingNotes: PackagingRecyclingNote[],
- *   issuingWindowOpen: boolean
+ *   issuingWindowClosed: boolean
  * }} params
  */
 export const buildViewModel = ({
@@ -98,7 +98,7 @@ export const buildViewModel = ({
   registration,
   accreditation,
   packagingRecyclingNotes,
-  issuingWindowOpen
+  issuingWindowClosed
 }) => {
   const { t: localise, localiseUrl } = request
   const { noteTypePlural } = getNoteTypeDisplayNames(registration)
@@ -111,7 +111,7 @@ export const buildViewModel = ({
     keys,
     registration,
     ...toNoteRows(packagingRecyclingNotes),
-    issuingWindowOpen
+    issuingWindowClosed
   })
 
   return {

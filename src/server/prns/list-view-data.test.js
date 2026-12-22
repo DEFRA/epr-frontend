@@ -111,7 +111,7 @@ describe('#buildListViewData', () => {
   describe('for reprocessor (PRN)', () => {
     it('should return correct back URL', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns
@@ -124,7 +124,7 @@ describe('#buildListViewData', () => {
 
     it('should return correct create link', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns
@@ -137,7 +137,7 @@ describe('#buildListViewData', () => {
 
     it('should offer no create link once the issuing window has closed', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: false,
+        issuingWindowClosed: true,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns
@@ -148,7 +148,7 @@ describe('#buildListViewData', () => {
 
     it('should return table rows in govukTable format with total row', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns
@@ -167,7 +167,7 @@ describe('#buildListViewData', () => {
 
     it('should return total row with sum of tonnage', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns
@@ -187,7 +187,7 @@ describe('#buildListViewData', () => {
       ]
 
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: prnsWithMissingTonnage
@@ -199,7 +199,7 @@ describe('#buildListViewData', () => {
 
     it('should return status as govukTag HTML', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns
@@ -210,7 +210,7 @@ describe('#buildListViewData', () => {
 
     it('should return select link pointing to action page', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns
@@ -227,7 +227,7 @@ describe('#buildListViewData', () => {
       const result = buildListViewData(
         createMockRequest([...IDENTITIES.operatorWithoutWrite.scopes]),
         {
-          issuingWindowOpen: true,
+          issuingWindowClosed: false,
           keys: reprocessorKeys,
           registration: reprocessorRegistration,
           prns: stubPrns
@@ -243,7 +243,7 @@ describe('#buildListViewData', () => {
       const result = buildListViewData(
         createMockRequest([...IDENTITIES.operatorWithoutWrite.scopes]),
         {
-          issuingWindowOpen: true,
+          issuingWindowClosed: false,
           keys: reprocessorKeys,
           registration: reprocessorRegistration,
           prns: stubPrns,
@@ -258,7 +258,7 @@ describe('#buildListViewData', () => {
   describe('hasCreatedPrns flag', () => {
     it('should pass through hasCreatedPrns as true when PRNs exist', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
@@ -270,7 +270,7 @@ describe('#buildListViewData', () => {
 
     it('should pass through hasCreatedPrns as false when no PRNs exist', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: [],
@@ -284,7 +284,7 @@ describe('#buildListViewData', () => {
   describe('issued table', () => {
     it('should return issued table rows with PRN number, recipient and date issued', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
@@ -307,7 +307,7 @@ describe('#buildListViewData', () => {
 
     it('should return issued table status as govuk-tag', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
@@ -320,7 +320,7 @@ describe('#buildListViewData', () => {
 
     it('should return view links for each issued PRN with target="_blank"', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
@@ -337,7 +337,7 @@ describe('#buildListViewData', () => {
 
     it('should return empty issued table rows when no issued PRNs', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
@@ -352,7 +352,7 @@ describe('#buildListViewData', () => {
   describe('cancellation table', () => {
     it('should return cancellation table rows with status tags', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
@@ -381,7 +381,7 @@ describe('#buildListViewData', () => {
 
     it('should return cancellation table with total row', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
@@ -398,7 +398,7 @@ describe('#buildListViewData', () => {
 
     it('should return cancellation table with select links', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
@@ -416,7 +416,7 @@ describe('#buildListViewData', () => {
 
     it('should return empty cancellation table when no cancellation PRNs', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
@@ -429,7 +429,7 @@ describe('#buildListViewData', () => {
 
     it('should default to empty cancellation table when cancellationPrns not provided', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
@@ -443,7 +443,7 @@ describe('#buildListViewData', () => {
   describe('cancelled table', () => {
     it('should return cancelled table rows with PRN number, recipient and date issued', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
@@ -469,7 +469,7 @@ describe('#buildListViewData', () => {
 
     it('should return cancelled table status as govuk-tag with red colour', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
@@ -482,7 +482,7 @@ describe('#buildListViewData', () => {
 
     it('should return view links for each cancelled PRN with target="_blank"', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
@@ -499,7 +499,7 @@ describe('#buildListViewData', () => {
 
     it('should return empty cancelled table rows when no cancelled PRNs', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
@@ -512,7 +512,7 @@ describe('#buildListViewData', () => {
 
     it('should default to empty cancelled table when cancelledPrns not provided', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
@@ -526,7 +526,7 @@ describe('#buildListViewData', () => {
   describe('once the issuing window has closed', () => {
     const closedList = (request = createMockRequest()) =>
       buildListViewData(request, {
-        issuingWindowOpen: false,
+        issuingWindowClosed: true,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns,
@@ -576,7 +576,7 @@ describe('#buildListViewData', () => {
   describe('while the issuing window is open', () => {
     it('hides the action heading from sight', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: stubPrns
@@ -593,7 +593,7 @@ describe('#buildListViewData', () => {
   describe('edge cases', () => {
     it('should handle empty PRN list', () => {
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: [],
@@ -615,7 +615,7 @@ describe('#buildListViewData', () => {
       ]
 
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: prnAwaitingAcceptance
@@ -636,7 +636,7 @@ describe('#buildListViewData', () => {
       ]
 
       const result = buildListViewData(createMockRequest(), {
-        issuingWindowOpen: true,
+        issuingWindowClosed: false,
         keys: reprocessorKeys,
         registration: reprocessorRegistration,
         prns: prnWithUnknownStatus

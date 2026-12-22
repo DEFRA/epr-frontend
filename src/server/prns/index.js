@@ -20,7 +20,7 @@ import {
 } from './discard-controller.js'
 import {
   answerIssuingWindowClosed,
-  onlyWhileIssuingWindowOpen
+  untilIssuingWindowCloses
 } from './helpers/issuing-window-closed.js'
 import { issueController } from './issue-controller.js'
 import { issuedController } from './issued-controller.js'
@@ -58,7 +58,7 @@ export const prns = {
           method: 'GET',
           path: basePath
         },
-        onlyWhileIssuingWindowOpen({
+        untilIssuingWindowCloses({
           ...controller,
           method: 'GET',
           path: `${basePath}/create`
@@ -88,7 +88,7 @@ export const prns = {
           method: 'GET',
           path: `${basePath}/{prnId}/created`
         },
-        onlyWhileIssuingWindowOpen({
+        untilIssuingWindowCloses({
           ...deleteGetController,
           method: 'GET',
           path: `${basePath}/{prnId}/delete`
@@ -98,7 +98,7 @@ export const prns = {
           method: 'POST',
           path: `${basePath}/{prnId}/delete`
         },
-        onlyWhileIssuingWindowOpen({
+        untilIssuingWindowCloses({
           ...discardGetController,
           method: 'GET',
           path: `${basePath}/{prnId}/discard`
@@ -108,7 +108,7 @@ export const prns = {
           method: 'POST',
           path: `${basePath}/{prnId}/discard`
         },
-        onlyWhileIssuingWindowOpen({
+        untilIssuingWindowCloses({
           ...cancelGetController,
           method: 'GET',
           path: `${basePath}/{prnId}/cancel`

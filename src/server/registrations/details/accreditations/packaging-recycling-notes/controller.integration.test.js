@@ -101,7 +101,7 @@ const details = {
     registrationNumber: keys.registrationNumber
   }),
   packagingRecyclingNotes,
-  issuingWindowOpen: true
+  issuingWindowClosed: false
 }
 
 /**
@@ -300,7 +300,7 @@ describe('the regulator PRNs detailed view', () => {
   }) => {
     vi.mocked(fetchPrnListDetails).mockResolvedValue({
       ...details,
-      issuingWindowOpen: false
+      issuingWindowClosed: true
     })
 
     const { body } = await visit(server, regulator)

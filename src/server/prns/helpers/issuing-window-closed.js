@@ -3,7 +3,7 @@ import Boom from '@hapi/boom'
 import { isBackendRefusalWithCode } from '#server/common/helpers/activity-window.js'
 import { fetchRequiredAccreditation } from '#server/common/helpers/organisations/fetch-registration-with-accreditation.js'
 import { getNoteTypeDisplayNames } from '#server/common/helpers/prns/registration-helpers.js'
-import { isIssuingWindowOpen } from '../issuing-window.js'
+import { isIssuingWindowClosed } from '../issuing-window.js'
 import { toAccreditationKeys } from './fetch-prn-context.js'
 import { prnsPath } from './prn-resource.js'
 
@@ -65,7 +65,7 @@ export const answerIssuingWindowClosed = async (request, h) =>
  * @param {R} route
  * @returns {R}
  */
-export const onlyWhileIssuingWindowOpen = (route) => ({
+export const untilIssuingWindowCloses = (route) => ({
   ...route,
   options: {
     ...route.options,
@@ -77,12 +77,12 @@ export const onlyWhileIssuingWindowOpen = (route) => ({
          * @param {ResponseToolkit} h
          */
         method: async (request, h) =>
-          (await isIssuingWindowOpen(
+          (await isIssuingWindowClosed(
             toAccreditationKeys(request.params),
             request.auth.credentials.backendToken
           ))
-            ? h.continue
-            : (await issuingWindowClosedPage(request, h)).takeover()
+            ? (await issuingWindowClosedPage(request, h)).takeover()
+            : h.continue
       }
     ]
   }

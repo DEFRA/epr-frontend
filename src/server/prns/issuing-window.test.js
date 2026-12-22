@@ -12,7 +12,7 @@ import { test } from '#vite/fixtures/server.js'
 
 import {
   findPrnIssuingWindow,
-  isIssuingWindowOpen,
+  isIssuingWindowClosed,
   prnIssuingWindowAddress
 } from './issuing-window.js'
 
@@ -44,28 +44,34 @@ describe(findPrnIssuingWindow, () => {
   })
 })
 
-describe(isIssuingWindowOpen, () => {
-  test('is open when the backend serves an open window', async ({ msw }) => {
-    answersPrnIssuingWindow(msw)
-
-    await expect(
-      isIssuingWindowOpen(accreditationKeys, backendToken)
-    ).resolves.toBe(true)
-  })
-
-  test('is closed when the backend serves a closed window', async ({ msw }) => {
+describe(isIssuingWindowClosed, () => {
+  test('has closed when the backend serves a closed window', async ({
+    msw
+  }) => {
     answersPrnIssuingWindow(msw, { status: 'closed' })
 
     await expect(
-      isIssuingWindowOpen(accreditationKeys, backendToken)
+      isIssuingWindowClosed(accreditationKeys, backendToken)
+    ).resolves.toBe(true)
+  })
+
+  test('has not closed while the backend serves an open window', async ({
+    msw
+  }) => {
+    answersPrnIssuingWindow(msw)
+
+    await expect(
+      isIssuingWindowClosed(accreditationKeys, backendToken)
     ).resolves.toBe(false)
   })
 
-  test('is closed when the accreditation has no window', async ({ msw }) => {
+  test('has not closed where the accreditation has no window', async ({
+    msw
+  }) => {
     answersPrnIssuingWindow(msw, { found: false })
 
     await expect(
-      isIssuingWindowOpen(accreditationKeys, backendToken)
+      isIssuingWindowClosed(accreditationKeys, backendToken)
     ).resolves.toBe(false)
   })
 
@@ -79,7 +85,7 @@ describe(isIssuingWindowOpen, () => {
     )
 
     await expect(
-      isIssuingWindowOpen(accreditationKeys, backendToken)
+      isIssuingWindowClosed(accreditationKeys, backendToken)
     ).rejects.toThrow(/500 Internal Server Error/)
   })
 })

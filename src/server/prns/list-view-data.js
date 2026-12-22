@@ -24,7 +24,7 @@ import { prnsPath } from './helpers/prn-resource.js'
  *   issuedPrns?: object[],
  *   cancelledPrns?: object[],
  *   hasCreatedPrns?: boolean,
- *   issuingWindowOpen: boolean
+ *   issuingWindowClosed: boolean
  * }} options
  */
 export function buildListViewData(
@@ -37,12 +37,13 @@ export function buildListViewData(
     issuedPrns = [],
     cancelledPrns = [],
     hasCreatedPrns,
-    issuingWindowOpen
+    issuingWindowClosed
   }
 ) {
   const { t: localise } = request
   const { noteType, noteTypePlural } = getNoteTypeDisplayNames(registration)
-  const canWrite = hasWriteScope(request.auth.credentials) && issuingWindowOpen
+  const canWrite =
+    hasWriteScope(request.auth.credentials) && !issuingWindowClosed
 
   const buildAwaiting = (prnList) =>
     buildAwaitingTable(request, {
@@ -50,7 +51,7 @@ export function buildListViewData(
       prns: prnList,
       localise,
       canWrite,
-      issuingWindowOpen
+      issuingWindowClosed
     })
 
   const buildDetail = (prnList, i18nPrefix) =>
@@ -67,15 +68,15 @@ export function buildListViewData(
       noteType,
       noteTypePlural,
       year: keys.year,
-      issuingWindowOpen
+      issuingWindowClosed
     }),
     backUrl: request.localiseUrl(accreditationPath(keys)),
-    createLink: issuingWindowOpen
-      ? {
+    createLink: issuingWindowClosed
+      ? null
+      : {
           href: request.localiseUrl(`${prnsPath(keys)}/create`),
           text: localise('prns:list:createLink', { noteType })
-        }
-      : null,
+        },
     hasCreatedPrns,
     table: buildAwaiting(prns),
     cancellationTable: buildAwaiting(cancellationPrns),
@@ -88,16 +89,16 @@ export function buildListViewData(
  * Once the year's issuing window has closed, the awaiting tables list notes
  * that can no longer be actioned, so they are named for what they were.
  * @param {(key: string, params?: object) => string} localise
- * @param {{ noteType: string, noteTypePlural: string, year: Year, issuingWindowOpen: boolean }} params
+ * @param {{ noteType: string, noteTypePlural: string, year: Year, issuingWindowClosed: boolean }} params
  */
 function buildListLabels(
   localise,
-  { noteType, noteTypePlural, year, issuingWindowOpen }
+  { noteType, noteTypePlural, year, issuingWindowClosed }
 ) {
   const title = localise('prns:list:pageTitle', { noteTypePlural, year })
-  const awaitingKey = issuingWindowOpen
-    ? 'prns:list'
-    : 'prns:list:issuingWindowClosed'
+  const awaitingKey = issuingWindowClosed
+    ? 'prns:list:issuingWindowClosed'
+    : 'prns:list'
   return {
     pageTitle: title,
     heading: title,
@@ -108,9 +109,9 @@ function buildListLabels(
       issued: localise('prns:list:tabs:issued'),
       cancelled: localise('prns:list:tabs:cancelled')
     },
-    cancelHint: issuingWindowOpen
-      ? localise('prns:list:cancelHint', { noteType })
-      : null,
+    cancelHint: issuingWindowClosed
+      ? null
+      : localise('prns:list:cancelHint', { noteType }),
     awaitingAuthorisationHeading: localise(
       `${awaitingKey}:awaitingAuthorisationHeading`,
       { noteTypePlural, year }
@@ -150,12 +151,12 @@ function buildListLabels(
  *   }>,
  *   localise: (key: string, params?: object) => string,
  *   canWrite: boolean,
- *   issuingWindowOpen: boolean
+ *   issuingWindowClosed: boolean
  * }} options
  */
 function buildAwaitingTable(
   request,
-  { keys, prns, localise, canWrite, issuingWindowOpen }
+  { keys, prns, localise, canWrite, issuingWindowClosed }
 ) {
   const head = [
     {
@@ -166,18 +167,18 @@ function buildAwaitingTable(
     { text: localise('prns:list:table:tonnageHeading') },
     { text: localise('prns:decemberWasteLabel') },
     { text: localise('prns:list:table:statusHeading') },
-    issuingWindowOpen
-      ? {
+    issuingWindowClosed
+      ? { text: localise('prns:list:issuingWindowClosed:actionHeading') }
+      : {
           html: `<span class="govuk-visually-hidden">${localise('prns:list:table:actionHeading')}</span>`
         }
-      : { text: localise('prns:list:issuingWindowClosed:actionHeading') }
   ]
 
   const selectText = localise('prns:list:table:selectText')
   const viewText = localise('prns:list:table:viewText')
-  const viewLinkTarget = issuingWindowOpen
-    ? ''
-    : ' target="_blank" rel="noopener noreferrer"'
+  const viewLinkTarget = issuingWindowClosed
+    ? ' target="_blank" rel="noopener noreferrer"'
+    : ''
 
   const dataRows = prns.map((prn) => {
     const notePath = `${prnsPath(keys)}/${prn.id}`

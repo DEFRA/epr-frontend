@@ -119,6 +119,14 @@ export const isActivityWindowOpen = (window) =>
   window?.status === ACTIVITY_WINDOW_STATUS.OPEN
 
 /**
+ * Whether the backend says the window has closed. No window (null) is not a
+ * closed one: the activity is refused for some other reason.
+ * @param {ActivityWindow | null} window
+ */
+export const isActivityWindowClosed = (window) =>
+  window?.status === ACTIVITY_WINDOW_STATUS.CLOSED
+
+/**
  * When a window starts warning that it is closing.
  * @typedef {{ today: CalendarDate, daysBeforeLastDay: number }} ClosingSoonWarning
  */

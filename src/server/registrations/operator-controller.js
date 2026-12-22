@@ -2,7 +2,10 @@ import { config } from '#config/config.js'
 import { LEDGER_KINDS } from '#domain/ledger-kinds.js'
 import { hasWriteScope } from '#server/auth/scopes.js'
 import { errorCodes } from '#server/common/enums/error-codes.js'
-import { isActivityWindowOpen } from '#server/common/helpers/activity-window.js'
+import {
+  isActivityWindowClosed,
+  isActivityWindowOpen
+} from '#server/common/helpers/activity-window.js'
 import { utcCalendarDate } from '#server/common/helpers/calendar-date.js'
 import { notFound } from '#server/common/helpers/logging/cdp-boom.js'
 import { getMaterialDisplayName } from '#server/common/helpers/materials/get-display-material.js'
@@ -190,18 +193,18 @@ const toSiteName = (registration, localise) => {
  *   noteTypePlural: 'PRNs' | 'PERNs',
  *   notesPath: string,
  *   year: Year,
- *   issuingWindowOpen: boolean
+ *   issuingWindowClosed: boolean
  * }} card
  * @returns {PrnsCard}
  */
 const toPrnsCard = (
   request,
-  { noteType, noteTypePlural, notesPath, year, issuingWindowOpen }
+  { noteType, noteTypePlural, notesPath, year, issuingWindowClosed }
 ) => {
   const { t: localise } = request
   const title = localise('registrations:notes.title', { noteTypePlural })
 
-  if (!issuingWindowOpen) {
+  if (issuingWindowClosed) {
     return {
       open: false,
       title,
@@ -440,7 +443,7 @@ const buildViewModel = ({
   activityWindows
 }) => {
   const { noteType, noteTypePlural } = getNoteTypeDisplayNames(registration)
-  const issuingWindowOpen = isActivityWindowOpen(activityWindows.prnIssuing)
+  const issuingWindowClosed = isActivityWindowClosed(activityWindows.prnIssuing)
 
   return {
     ...buildRegistrationViewModel({
@@ -457,13 +460,13 @@ const buildViewModel = ({
       noteTypePlural,
       notesPath: `${accreditationPath(keys)}/packaging-recycling-notes`,
       year,
-      issuingWindowOpen
+      issuingWindowClosed
     }),
     regAccredOffer,
     wasteBalance: toWasteBalancePanel({
       wasteBalance,
       decemberPool,
-      issuingWindowOpen,
+      issuingWindowClosed,
       noteTypePlural,
       year,
       localise: request.t

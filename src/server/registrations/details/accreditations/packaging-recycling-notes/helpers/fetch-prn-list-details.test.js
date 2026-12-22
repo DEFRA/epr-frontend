@@ -9,7 +9,7 @@ import { buildMockAuth } from '#server/common/test-helpers/auth-helper.js'
 import { buildPackagingRecyclingNote } from '#server/common/test-helpers/prn-fixtures.js'
 import { buildRegistrationWithAccreditation } from '#server/common/test-helpers/organisation-view-fixtures.js'
 import { fetchPackagingRecyclingNotes } from '#server/prns/helpers/fetch-packaging-recycling-notes.js'
-import { isIssuingWindowOpen } from '#server/prns/issuing-window.js'
+import { isIssuingWindowClosed } from '#server/prns/issuing-window.js'
 
 import { fetchPrnListDetails } from './fetch-prn-list-details.js'
 
@@ -44,7 +44,7 @@ describe(fetchPrnListDetails, () => {
       accreditation
     })
     vi.mocked(fetchPackagingRecyclingNotes).mockResolvedValue(notes)
-    vi.mocked(isIssuingWindowOpen).mockResolvedValue(false)
+    vi.mocked(isIssuingWindowClosed).mockResolvedValue(true)
   })
 
   it('reads the records, the notes and the issuing window by the numbers and year', async () => {
@@ -55,9 +55,9 @@ describe(fetchPrnListDetails, () => {
       registration,
       accreditation,
       packagingRecyclingNotes: notes,
-      issuingWindowOpen: false
+      issuingWindowClosed: true
     })
-    expect(isIssuingWindowOpen).toHaveBeenCalledWith(keys, backendToken)
+    expect(isIssuingWindowClosed).toHaveBeenCalledWith(keys, backendToken)
     expect(fetchRequiredAnyAccreditation).toHaveBeenCalledWith(
       keys,
       backendToken

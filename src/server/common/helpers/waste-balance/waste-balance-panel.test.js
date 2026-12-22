@@ -25,7 +25,7 @@ const panelOf = (facts) =>
   toWasteBalancePanel({
     wasteBalance,
     decemberPool: { hasDecemberPool: true, isDeclarationWindowOpen: true },
-    issuingWindowOpen: true,
+    issuingWindowClosed: false,
     noteTypePlural: 'PRNs',
     year: toYear(2026),
     localise,
@@ -78,7 +78,7 @@ describe('#toWasteBalancePanel', () => {
 
   it('shows every figure as unused once the issuing window has closed', () => {
     const panel = panelOf({
-      issuingWindowOpen: false,
+      issuingWindowClosed: true,
       decemberPool: { hasDecemberPool: true, isDeclarationWindowOpen: false }
     })
 
@@ -108,7 +108,7 @@ describe('#toWasteBalancePanel', () => {
 
   it('shows only the unused total once closed for an accreditation with no December pool', () => {
     const panel = panelOf({
-      issuingWindowOpen: false,
+      issuingWindowClosed: true,
       decemberPool: { hasDecemberPool: false, isDeclarationWindowOpen: false }
     })
 

@@ -26,7 +26,7 @@ import { toDecemberBalanceBreakdown } from './december-balance.js'
  * @typedef {{
  *   wasteBalance: Partial<WasteBalance> | null | undefined,
  *   decemberPool: DecemberPool,
- *   issuingWindowOpen: boolean,
+ *   issuingWindowClosed: boolean,
  *   noteTypePlural: 'PRNs' | 'PERNs',
  *   year: Year,
  *   localise: (key: string, params?: object) => string
@@ -75,14 +75,14 @@ const rowsOf = (localise, breakdown, total, amountOf) => {
 export const toWasteBalancePanel = ({
   wasteBalance,
   decemberPool,
-  issuingWindowOpen,
+  issuingWindowClosed,
   noteTypePlural,
   year,
   localise
 }) => {
   const total = wasteBalance?.availableAmount ?? 0
 
-  if (!issuingWindowOpen) {
+  if (issuingWindowClosed) {
     return {
       kind: 'breakdown',
       title: localise('common:wasteBalance.unused.title', { year }),

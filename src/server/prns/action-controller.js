@@ -12,7 +12,7 @@ import {
   fetchPrnContext,
   toAccreditationKeys
 } from './helpers/fetch-prn-context.js'
-import { isIssuingWindowOpen } from './issuing-window.js'
+import { isIssuingWindowClosed } from './issuing-window.js'
 import { getStatusConfig } from './helpers/get-status-config.js'
 import { getMaterialDisplayName } from '#server/common/helpers/materials/get-display-material.js'
 import { prnStatuses } from '#server/common/constants/statuses.js'
@@ -27,10 +27,10 @@ export const actionController = {
     const { t: localise } = request
     const [
       { organisation, registration, accreditation, prn, basePath, prnId },
-      issuingWindowOpen
+      issuingWindowClosed
     ] = await Promise.all([
       fetchPrnContext(request),
-      isIssuingWindowOpen(
+      isIssuingWindowClosed(
         toAccreditationKeys(request.params),
         request.auth.credentials.backendToken
       )
@@ -43,7 +43,7 @@ export const actionController = {
     const viewData = buildActionViewData({
       accreditation,
       basePath,
-      issuingWindowOpen,
+      issuingWindowClosed,
       localise,
       organisation,
       prn,
@@ -66,7 +66,7 @@ export const actionController = {
  * @param {{
  *   accreditation: Accreditation,
  *   basePath: string,
- *   issuingWindowOpen: boolean,
+ *   issuingWindowClosed: boolean,
  *   localise: Localise,
  *   organisation: OrganisationView,
  *   prn: PackagingRecyclingNote,
@@ -79,7 +79,7 @@ export const actionController = {
 function buildActionViewData({
   accreditation,
   basePath,
-  issuingWindowOpen,
+  issuingWindowClosed,
   localise,
   organisation,
   prn,
@@ -130,7 +130,7 @@ function buildActionViewData({
       request,
       basePath,
       prnId,
-      issuingWindowOpen
+      issuingWindowClosed
     }),
     returnLink: {
       href: request.localiseUrl(basePath),
@@ -153,12 +153,12 @@ function buildActionButtons({
   request,
   basePath,
   prnId,
-  issuingWindowOpen
+  issuingWindowClosed
 }) {
   const offersIssueAndDelete =
-    issuingWindowOpen && prn.status === prnStatuses.awaitingAuthorisation
+    !issuingWindowClosed && prn.status === prnStatuses.awaitingAuthorisation
   const offersCancel =
-    issuingWindowOpen && prn.status === prnStatuses.awaitingCancellation
+    !issuingWindowClosed && prn.status === prnStatuses.awaitingCancellation
 
   return {
     issueButton: offersIssueAndDelete

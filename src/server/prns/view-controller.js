@@ -28,7 +28,7 @@ import { noteReturn } from './helpers/note-return-path.js'
 import { prnsPath } from './helpers/prn-resource.js'
 import { updatePrnStatus } from './helpers/update-prn-status.js'
 import { getMaterialDisplayName } from '#server/common/helpers/materials/get-display-material.js'
-import { isIssuingWindowOpen } from './issuing-window.js'
+import { isIssuingWindowClosed } from './issuing-window.js'
 
 /**
  * @typedef {{ keys: AccreditationKeys, prnId: string, prnDraft: PrnDraftSession }} DraftParams
@@ -191,10 +191,10 @@ const confirmDraft = async (request, h, { keys, prnId, prnDraft }) => {
  * }} params
  */
 async function handleDraftView(h, { keys, prnDraft, localise, session }) {
-  const [{ organisation, registration, accreditation }, issuingWindowOpen] =
+  const [{ organisation, registration, accreditation }, issuingWindowClosed] =
     await Promise.all([
       fetchRequiredAccreditation(keys, session.backendToken),
-      isIssuingWindowOpen(keys, session.backendToken)
+      isIssuingWindowClosed(keys, session.backendToken)
     ])
 
   const { noteType } = getNoteTypeDisplayNames(registration)
@@ -221,9 +221,9 @@ async function handleDraftView(h, { keys, prnDraft, localise, session }) {
       noteType
     }),
     caption: localise('prns:create:caption', { noteType }),
-    createButton: issuingWindowOpen
-      ? { text: localise('prns:create:createButton', { noteType }) }
-      : null,
+    createButton: issuingWindowClosed
+      ? null
+      : { text: localise('prns:create:createButton', { noteType }) },
     discardLink: {
       href: `${prnsPath(keys)}/${prnDraft.id}/discard`,
       text: localise('prns:create:discardLink')

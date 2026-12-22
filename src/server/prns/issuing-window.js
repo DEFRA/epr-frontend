@@ -1,6 +1,6 @@
 import {
   findActivityWindow,
-  isActivityWindowOpen
+  isActivityWindowClosed
 } from '#server/common/helpers/activity-window.js'
 import { registrationPath } from '#server/reports/helpers/report-paths.js'
 
@@ -32,11 +32,11 @@ export const findPrnIssuingWindow = (key, backendToken) =>
  * @param {AccreditationKeys} keys
  * @param {BackendToken} backendToken
  */
-export const isIssuingWindowOpen = async (
+export const isIssuingWindowClosed = async (
   { organisationNumber, registrationNumber, year },
   backendToken
 ) =>
-  isActivityWindowOpen(
+  isActivityWindowClosed(
     await findPrnIssuingWindow(
       { keys: { organisationNumber, registrationNumber }, year },
       backendToken

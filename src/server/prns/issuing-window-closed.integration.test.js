@@ -25,10 +25,12 @@ import {
 import { buildPrnResource } from '#server/common/test-helpers/prn-fixtures.js'
 import organisationsFixture from '#fixtures/waste-organisations/organisations.json' with { type: 'json' }
 import { it } from '#vite/fixtures/server.js'
+import { ACCREDITATION_STATUS } from '#domain/organisations/model.js'
 
 /**
  * @import { SetupServer } from 'msw/node'
  * @import { PrnStatus } from '#server/common/constants/statuses.js'
+ * @import { AccreditationStatus } from '#domain/organisations/model.js'
  */
 
 const backendUrl = config.get('eprBackendUrl')
@@ -45,8 +47,11 @@ const mockAuth = {
   credentials: buildMockAuth().credentials
 }
 
-/** @param {'reprocessor' | 'exporter'} wasteProcessingType */
-const organisationOf = (wasteProcessingType) =>
+/**
+ * @param {'reprocessor' | 'exporter'} wasteProcessingType
+ * @param {AccreditationStatus} accreditationStatus
+ */
+const organisationOf = (wasteProcessingType, accreditationStatus) =>
   buildOrganisationView({
     organisationNumber: toOrganisationNumber('500123'),
     registrations: {
@@ -54,7 +59,13 @@ const organisationOf = (wasteProcessingType) =>
         wasteProcessingType,
         accreditations: {
           2026: buildAccreditationView({
-            accreditationNumber: toAccreditationNumber('ACC001234')
+            accreditationNumber: toAccreditationNumber('ACC001234'),
+            status: {
+              current: accreditationStatus,
+              timeline: [
+                { status: accreditationStatus, at: '2026-01-01T00:00:00.000Z' }
+              ]
+            }
           })
         }
       })
@@ -64,9 +75,10 @@ const organisationOf = (wasteProcessingType) =>
 /**
  * @param {SetupServer} msw
  * @param {{
- *   issuingWindow?: 'open' | 'closed',
+ *   issuingWindow?: 'open' | 'closed' | 'none',
  *   noteStatus?: PrnStatus,
- *   wasteProcessingType?: 'reprocessor' | 'exporter'
+ *   wasteProcessingType?: 'reprocessor' | 'exporter',
+ *   accreditationStatus?: AccreditationStatus
  * }} [backend]
  */
 const givenBackend = (
@@ -74,14 +86,19 @@ const givenBackend = (
   {
     issuingWindow = 'closed',
     noteStatus = 'awaiting_authorisation',
-    wasteProcessingType = 'reprocessor'
+    wasteProcessingType = 'reprocessor',
+    accreditationStatus = ACCREDITATION_STATUS.APPROVED
   } = {}
 ) => {
-  answersPrnIssuingWindow(msw, { status: issuingWindow })
-  answersDecemberWasteDeclarationWindow(msw, { status: issuingWindow })
+  const window =
+    issuingWindow === 'none' ? { found: false } : { status: issuingWindow }
+  answersPrnIssuingWindow(msw, window)
+  answersDecemberWasteDeclarationWindow(msw, window)
   msw.use(
     http.get(`${backendUrl}/organisations/500123`, () =>
-      HttpResponse.json(organisationOf(wasteProcessingType))
+      HttpResponse.json(
+        organisationOf(wasteProcessingType, accreditationStatus)
+      )
     ),
     http.get(`${backendUrl}/organisations/500123/years`, () =>
       HttpResponse.json({ years: [2026] })
@@ -187,6 +204,24 @@ describe('a PRN write page once the issuing window has closed', () => {
     })
 
     expect(statusCode).toBe(statusCodes.ok)
+    expect(payload).not.toContain('issuing window has closed')
+  })
+  it('is not found for a cancelled accreditation, which has no issuing window', async ({
+    server,
+    msw
+  }) => {
+    givenBackend(msw, {
+      issuingWindow: 'none',
+      accreditationStatus: ACCREDITATION_STATUS.CANCELLED
+    })
+
+    const { statusCode, payload } = await server.inject({
+      method: 'GET',
+      url: `${listPath}/create`,
+      auth: mockAuth
+    })
+
+    expect(statusCode).toBe(statusCodes.notFound)
     expect(payload).not.toContain('issuing window has closed')
   })
 })

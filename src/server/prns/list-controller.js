@@ -6,7 +6,7 @@ import { fetchPackagingRecyclingNotes } from './helpers/fetch-packaging-recyclin
 import { toAccreditationKeys } from './helpers/fetch-prn-context.js'
 import { fetchPrnWasteBalance } from './helpers/fetch-prn-waste-balance.js'
 import { toNoteRows } from './helpers/note-rows.js'
-import { isIssuingWindowOpen } from './issuing-window.js'
+import { isIssuingWindowClosed } from './issuing-window.js'
 import { buildListViewData } from './list-view-data.js'
 
 /** @satisfies {Partial<HapiServerRoute<HapiRequest>>} */
@@ -24,7 +24,7 @@ export const listController = {
       backendToken
     )
 
-    const [wasteBalance, prns, decemberPool, issuingWindowOpen] =
+    const [wasteBalance, prns, decemberPool, issuingWindowClosed] =
       await Promise.all([
         fetchPrnWasteBalance({
           keys,
@@ -34,14 +34,14 @@ export const listController = {
         }),
         fetchPackagingRecyclingNotes(keys, backendToken),
         readDecemberPool({ keys, backendToken, logger: request.logger }),
-        isIssuingWindowOpen(keys, backendToken)
+        isIssuingWindowClosed(keys, backendToken)
       ])
 
     const viewData = buildListViewData(request, {
       keys,
       registration,
       ...toNoteRows(prns),
-      issuingWindowOpen
+      issuingWindowClosed
     })
 
     return h.view('prns/list', {
@@ -49,7 +49,7 @@ export const listController = {
       wasteBalance: toWasteBalancePanel({
         wasteBalance,
         decemberPool,
-        issuingWindowOpen,
+        issuingWindowClosed,
         noteTypePlural: getNoteTypeDisplayNames(registration).noteTypePlural,
         year: keys.year,
         localise: request.t
