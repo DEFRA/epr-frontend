@@ -488,7 +488,11 @@ const buildViewModel = ({
       noteTypePlural,
       year,
       localise: request.t,
-      transferPath: decemberPartTonneTransferPathFor(request, keys)
+      transferPath: decemberPartTonneTransferPathFor(
+        request,
+        keys,
+        accreditation
+      )
     })
   }
 }

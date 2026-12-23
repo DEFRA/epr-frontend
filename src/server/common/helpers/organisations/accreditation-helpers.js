@@ -19,3 +19,11 @@ const ACTIVE_ACCREDITATION_STATUSES = new Set([
 export const isAccreditationActive = (accreditation) =>
   !!accreditation &&
   ACTIVE_ACCREDITATION_STATUSES.has(accreditation.status.current)
+
+/**
+ * True only for an approved accreditation: the one status that may create
+ * PRNs or move its waste balance.
+ * @param {Pick<Accreditation, 'status'>} accreditation
+ */
+export const isAccreditationApproved = (accreditation) =>
+  accreditation.status.current === ACCREDITATION_STATUS.APPROVED

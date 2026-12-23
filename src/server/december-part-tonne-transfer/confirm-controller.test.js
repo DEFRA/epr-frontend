@@ -250,7 +250,7 @@ describe('the December part-tonne transfer confirmation', () => {
       { status: 403, code: 'accreditation-not-approved' },
       { status: 409, code: 'waste-balance-transfers-closed' }
     ])(
-      'returns to the homepage when the backend refuses with $code',
+      'shows This transfer cannot be completed when the backend refuses with $code',
       async ({ status, code }, { server, msw }) => {
         backendHolds(msw)
         backendAnswersTransfer(msw, { status, code })
@@ -259,7 +259,7 @@ describe('the December part-tonne transfer confirmation', () => {
           answer: 'yes'
         })
 
-        expect(response.headers.location).toBe(homepage)
+        expect(response.headers.location).toBe(`${confirmUrl}/not-completed`)
       }
     )
 

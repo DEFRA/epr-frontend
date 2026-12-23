@@ -59,6 +59,38 @@ describe('the This transfer cannot be completed page', () => {
     ).toBe(homepage)
   })
 
+  it('says the transfer cannot be made at the moment once it is no longer allowed', async ({
+    server,
+    msw
+  }) => {
+    backendHolds(msw)
+    backendAnswersTransfer(msw, {
+      status: 409,
+      code: 'waste-balance-transfers-closed'
+    })
+    const { cookie } = await submitConfirmation(server, { answer: 'yes' })
+
+    const { statusCode, result } = await server.inject({
+      method: 'GET',
+      url: notCompletedUrl,
+      auth: operator,
+      headers: { cookie }
+    })
+
+    const main = getByRole(
+      new JSDOM(String(result)).window.document.body,
+      'main'
+    )
+    expect(statusCode).toBe(statusCodes.ok)
+    expect(getByRole(main, 'heading', { level: 1 }).textContent).toBe(
+      'This transfer cannot be completed'
+    )
+    expect(main.textContent).toContain(
+      'You cannot transfer 0.25 tonnes to your non-December waste balance at the moment.'
+    )
+    expect(main.textContent).not.toContain('Return to the material dashboard')
+  })
+
   it('returns to the homepage when no transfer was refused', async ({
     server
   }) => {

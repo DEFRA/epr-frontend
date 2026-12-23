@@ -54,7 +54,11 @@ export const listController = {
         noteTypePlural: getNoteTypeDisplayNames(registration).noteTypePlural,
         year: keys.year,
         localise: request.t,
-        transferPath: decemberPartTonneTransferPathFor(request, keys)
+        transferPath: decemberPartTonneTransferPathFor(
+          request,
+          keys,
+          accreditation
+        )
       })
     })
   }

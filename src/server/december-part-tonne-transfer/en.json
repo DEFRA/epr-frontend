@@ -19,7 +19,8 @@
     "pageTitle": "This transfer cannot be completed",
     "heading": "This transfer cannot be completed",
     "changed": "Your waste balance has changed since you said that you wanted to transfer {{tonnage}} tonnes to your non-December waste balance.",
-    "returnToDecide": "Return to the material dashboard to decide whether you still want to make a balance transfer."
+    "returnToDecide": "Return to the material dashboard to decide whether you still want to make a balance transfer.",
+    "notAllowed": "You cannot transfer {{tonnage}} tonnes to your non-December waste balance at the moment."
   },
   "panel": {
     "youCan": "You can:",

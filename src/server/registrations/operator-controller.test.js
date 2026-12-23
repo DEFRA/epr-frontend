@@ -1919,6 +1919,26 @@ describe('the December part-tonne transfer on the waste balance panel', () => {
     expect(queryByTestId(body, 'december-part-tonne-transfer-link')).toBeNull()
   })
 
+  it('offers a suspended accreditation no transfer', async ({
+    server,
+    msw
+  }) => {
+    backendHolds(msw, {
+      registration: {
+        ...reprocessor,
+        accreditations: {
+          [year]: accreditationWith('suspended', ['approved', 'suspended'])
+        }
+      },
+      balances: withPartTonne,
+      declarationWindow: ACTIVITY_WINDOW_STATUS.OPEN
+    })
+
+    const { body } = await visit(server)
+
+    expect(queryByTestId(body, 'december-part-tonne-transfer-link')).toBeNull()
+  })
+
   it('offers no transfer while the feature is off', async ({ server, msw }) => {
     config.set('featureFlags.decemberPartTonneTransfer', false)
     backendHolds(msw, {

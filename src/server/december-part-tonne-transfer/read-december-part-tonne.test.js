@@ -1,23 +1,19 @@
-import { http, HttpResponse } from 'msw'
 import { describe, expect } from 'vitest'
 
-import { config } from '#config/config.js'
+import { ACCREDITATION_STATUS } from '#domain/organisations/model.js'
 import { ACTIVITY_WINDOW_STATUS } from '#server/common/enums/activity-window-status.js'
 import { toBackendToken } from '#server/common/helpers/backend-token.js'
 import { toOrganisationNumber } from '#server/common/helpers/organisation-number.js'
 import { toRegistrationNumber } from '#server/common/helpers/registration-number.js'
 import { toYear } from '#server/common/helpers/year.js'
-import { answersDecemberWasteDeclarationWindow } from '#server/common/test-helpers/december-waste-declaration-window.js'
 import { createMockLogger } from '#server/common/test-helpers/logger-helper.js'
 import { it } from '#vite/fixtures/server.js'
 
 import { readDecemberPartTonne } from './read-december-part-tonne.js'
-
-/**
- * @import { SetupServer } from 'msw/node'
- */
-
-const accreditationUrl = `${config.get('eprBackendUrl')}/organisations/500001/registrations/R26ENG0001/accreditations/2026`
+import {
+  backendHolds,
+  balanceWithPartTonne
+} from './test-helpers/transfer-fixtures.js'
 
 const params = {
   keys: {
@@ -29,34 +25,9 @@ const params = {
   logger: createMockLogger()
 }
 
-const balance = {
-  amount: 500.35,
-  availableAmount: 500.35,
-  decemberAmount: 120.25,
-  decemberAvailableAmount: 120.25,
-  decemberPartTonne: 0.25,
-  nonDecemberAvailableAmount: 380.1
-}
-
-/**
- * @param {SetupServer} msw
- * @param {{ wasteBalance?: object, mode?: 'pool' | 'manual' | 'none' }} [answers]
- */
-const answersBackend = (msw, { wasteBalance = balance, mode = 'pool' } = {}) =>
-  msw.use(
-    http.get(`${accreditationUrl}/waste-balance`, () =>
-      HttpResponse.json(wasteBalance, { headers: { etag: '"6"' } })
-    ),
-    http.get(
-      `${accreditationUrl}/packaging-recycling-notes/december-prn-eligibility`,
-      () => HttpResponse.json({ mode })
-    )
-  )
-
 describe(readDecemberPartTonne, () => {
   it('reads the balance with its version and part-tonne', async ({ msw }) => {
-    answersBackend(msw)
-    answersDecemberWasteDeclarationWindow(msw)
+    backendHolds(msw)
 
     await expect(readDecemberPartTonne(params)).resolves.toStrictEqual({
       breakdown: { december: 120.25, nonDecember: 380.1, total: 500.35 },
@@ -68,35 +39,33 @@ describe(readDecemberPartTonne, () => {
   it.for([
     {
       description: 'the December balance is whole',
-      wasteBalance: { ...balance, decemberPartTonne: 0 },
-      mode: /** @type {const} */ ('pool'),
-      windowStatus: ACTIVITY_WINDOW_STATUS.OPEN
+      answers: {
+        wasteBalance: { ...balanceWithPartTonne, decemberPartTonne: 0 }
+      }
     },
     {
       description: 'the balance has no December portion',
-      wasteBalance: { amount: 10, availableAmount: 10 },
-      mode: /** @type {const} */ ('pool'),
-      windowStatus: ACTIVITY_WINDOW_STATUS.OPEN
+      answers: { wasteBalance: { amount: 10, availableAmount: 10 } }
     },
     {
       description: 'the accreditation accrues no December pool',
-      wasteBalance: balance,
-      mode: /** @type {const} */ ('none'),
-      windowStatus: ACTIVITY_WINDOW_STATUS.OPEN
+      answers: { mode: /** @type {const} */ ('none') }
     },
     {
       description: 'the December waste window has closed',
-      wasteBalance: balance,
-      mode: /** @type {const} */ ('pool'),
-      windowStatus: ACTIVITY_WINDOW_STATUS.CLOSED
+      answers: { declarationWindow: ACTIVITY_WINDOW_STATUS.CLOSED }
+    },
+    {
+      description: 'the PRN issuing window has closed',
+      answers: { issuingWindow: ACTIVITY_WINDOW_STATUS.CLOSED }
+    },
+    {
+      description: 'the accreditation is suspended',
+      answers: { accreditationStatus: ACCREDITATION_STATUS.SUSPENDED }
     }
-  ])(
-    'is null when $description',
-    async ({ wasteBalance, mode, windowStatus }, { msw }) => {
-      answersBackend(msw, { wasteBalance, mode })
-      answersDecemberWasteDeclarationWindow(msw, { status: windowStatus })
+  ])('is null when $description', async ({ answers }, { msw }) => {
+    backendHolds(msw, answers)
 
-      await expect(readDecemberPartTonne(params)).resolves.toBeNull()
-    }
-  )
+    await expect(readDecemberPartTonne(params)).resolves.toBeNull()
+  })
 })

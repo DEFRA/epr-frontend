@@ -1,9 +1,12 @@
 import { backend } from '#server/common/helpers/backend-client.js'
+import { isAccreditationApproved } from '#server/common/helpers/organisations/accreditation-helpers.js'
+import { fetchRequiredAccreditation } from '#server/common/helpers/organisations/fetch-registration-with-accreditation.js'
 import {
   readDecemberPool,
   toDecemberBalanceBreakdown
 } from '#server/common/helpers/waste-balance/december-balance.js'
 import { showsDecemberPool } from '#server/prns/helpers/december-waste-control.js'
+import { isIssuingWindowClosed } from '#server/prns/issuing-window.js'
 import { accreditationPath } from '#server/reports/helpers/report-paths.js'
 
 /**
@@ -36,18 +39,32 @@ const readBalanceWithVersion = (keys, backendToken) =>
 
 /**
  * The December part-tonne the accreditation could transfer now, with the
- * balance it is part of, or null where the panel would offer no transfer.
+ * balance it is part of, or null where the panel would offer no transfer: the
+ * accreditation is not approved, or the PRN issuing or December waste window
+ * is closed.
  * @param {{ keys: AccreditationKeys, backendToken: BackendToken, logger: TypedLogger }} params
  * @returns {Promise<DecemberPartTonne | null>}
  */
 export const readDecemberPartTonne = async (params) => {
-  const [{ body, version }, decemberPool] = await Promise.all([
-    readBalanceWithVersion(params.keys, params.backendToken),
-    readDecemberPool(params)
+  const { keys, backendToken } = params
+  const [
+    { body, version },
+    decemberPool,
+    { accreditation },
+    issuingWindowClosed
+  ] = await Promise.all([
+    readBalanceWithVersion(keys, backendToken),
+    readDecemberPool(params),
+    fetchRequiredAccreditation(keys, backendToken),
+    isIssuingWindowClosed(keys, backendToken)
   ])
+  const mayTransfer =
+    isAccreditationApproved(accreditation) &&
+    !issuingWindowClosed &&
+    showsDecemberPool(decemberPool)
   const tonnage = body.decemberPartTonne ?? 0
   const breakdown = toDecemberBalanceBreakdown({
-    showsDecember: showsDecemberPool(decemberPool),
+    showsDecember: mayTransfer,
     wasteBalance: body
   })
 

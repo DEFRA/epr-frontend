@@ -1,9 +1,11 @@
 import { config } from '#config/config.js'
 import { hasWriteScope } from '#server/auth/scopes.js'
+import { isAccreditationApproved } from '#server/common/helpers/organisations/accreditation-helpers.js'
 import { accreditationPath } from '#server/reports/helpers/report-paths.js'
 
 /**
  * @import { HapiRequest } from '#server/common/hapi-types.js'
+ * @import { Accreditation } from '#server/common/helpers/organisations/organisation-view.js'
  * @import { AccreditationKeys } from '#server/reports/helpers/report-paths.js'
  */
 
@@ -29,14 +31,21 @@ export const transferredPath = (keys) => `${confirmPath(keys)}/transferred`
 export const notCompletedPath = (keys) => `${confirmPath(keys)}/not-completed`
 
 /**
- * Where the waste balance panel links to, or null where this session may not
- * transfer.
+ * Where the waste balance panel links to, or null where this session or
+ * accreditation may not transfer. The panel offers the link only while the
+ * PRN issuing and December waste windows are open.
  * @param {HapiRequest} request
  * @param {AccreditationKeys} keys
+ * @param {Pick<Accreditation, 'status'>} accreditation
  * @returns {string | null}
  */
-export const decemberPartTonneTransferPathFor = (request, keys) =>
+export const decemberPartTonneTransferPathFor = (
+  request,
+  keys,
+  accreditation
+) =>
   config.get('featureFlags.decemberPartTonneTransfer') &&
-  hasWriteScope(request.auth.credentials)
+  hasWriteScope(request.auth.credentials) &&
+  isAccreditationApproved(accreditation)
     ? request.localiseUrl(confirmPath(keys))
     : null

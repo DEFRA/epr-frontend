@@ -12,7 +12,7 @@ import { take } from '#server/common/helpers/session-cache/take.js'
  * @typedef {(
  *   { outcome: typeof TRANSFER_OUTCOME.TRANSFERRED, homepage: string }
  *   | {
- *       outcome: typeof TRANSFER_OUTCOME.BALANCE_MOVED_ON,
+ *       outcome: typeof TRANSFER_OUTCOME.BALANCE_MOVED_ON | typeof TRANSFER_OUTCOME.NOT_ALLOWED,
  *       homepage: string,
  *       tonnage: number
  *     }
@@ -34,15 +34,17 @@ export const keepTransferResult = (request, result) => {
  * none.
  * @template {TransferResult['outcome']} Outcome
  * @param {HapiRequest} request
- * @param {{ outcome: Outcome, homepage: string }} expected
+ * @param {{ outcomes: ReadonlyArray<Outcome>, homepage: string }} expected
  * @returns {Extract<TransferResult, { outcome: Outcome }> | null}
  */
-export const takeTransferResult = (request, { outcome, homepage }) => {
+export const takeTransferResult = (request, { outcomes, homepage }) => {
   const result = /** @type {TransferResult | null} */ (
     take(request.yar, SESSION_KEY)
   )
 
-  return result?.outcome === outcome && result.homepage === homepage
+  return result &&
+    outcomes.some((outcome) => outcome === result.outcome) &&
+    result.homepage === homepage
     ? /** @type {Extract<TransferResult, { outcome: Outcome }>} */ (result)
     : null
 }

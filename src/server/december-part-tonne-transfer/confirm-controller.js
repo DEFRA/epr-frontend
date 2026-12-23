@@ -202,11 +202,7 @@ export const confirmPostController = {
       return h.redirect(request.localiseUrl(transferredPath(keys)))
     }
 
-    if (outcome === TRANSFER_OUTCOME.BALANCE_MOVED_ON) {
-      keepTransferResult(request, { outcome, homepage, tonnage })
-      return h.redirect(request.localiseUrl(notCompletedPath(keys)))
-    }
-
-    return toHomepage(request, h)
+    keepTransferResult(request, { outcome, homepage, tonnage })
+    return h.redirect(request.localiseUrl(notCompletedPath(keys)))
   }
 }

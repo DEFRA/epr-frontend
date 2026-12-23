@@ -12,8 +12,32 @@ import { TRANSFER_OUTCOME } from './transfer-december-part-tonne.js'
  */
 
 /**
+ * @typedef {typeof TRANSFER_OUTCOME.BALANCE_MOVED_ON | typeof TRANSFER_OUTCOME.NOT_ALLOWED} NotCompletedOutcome
+ */
+
+/**
+ * What the page says for each reason the backend refused the transfer.
+ * @type {Readonly<Record<NotCompletedOutcome, readonly string[]>>}
+ */
+const PARAGRAPH_KEYS_OF = Object.freeze({
+  [TRANSFER_OUTCOME.BALANCE_MOVED_ON]: [
+    'december-part-tonne-transfer:notCompleted.changed',
+    'december-part-tonne-transfer:notCompleted.returnToDecide'
+  ],
+  [TRANSFER_OUTCOME.NOT_ALLOWED]: [
+    'december-part-tonne-transfer:notCompleted.notAllowed'
+  ]
+})
+
+/** @type {readonly NotCompletedOutcome[]} */
+const NOT_COMPLETED_OUTCOMES = [
+  TRANSFER_OUTCOME.BALANCE_MOVED_ON,
+  TRANSFER_OUTCOME.NOT_ALLOWED
+]
+
+/**
  * Why the transfer the operator confirmed was not made: the balance moved on
- * after they saw it.
+ * after they saw it, or the accreditation or window no longer allows it.
  * @satisfies {Partial<HapiServerRoute<HapiRequest>>}
  */
 export const notCompletedController = {
@@ -24,7 +48,7 @@ export const notCompletedController = {
   handler(request, h) {
     const homepage = accreditationPath(accreditationKeysOf(request))
     const result = takeTransferResult(request, {
-      outcome: TRANSFER_OUTCOME.BALANCE_MOVED_ON,
+      outcomes: NOT_COMPLETED_OUTCOMES,
       homepage
     })
 
@@ -40,12 +64,9 @@ export const notCompletedController = {
         'december-part-tonne-transfer:notCompleted.pageTitle'
       ),
       heading: localise('december-part-tonne-transfer:notCompleted.heading'),
-      paragraphs: [
-        localise('december-part-tonne-transfer:notCompleted.changed', {
-          tonnage: formatTonnage(result.tonnage)
-        }),
-        localise('december-part-tonne-transfer:notCompleted.returnToDecide')
-      ],
+      paragraphs: PARAGRAPH_KEYS_OF[result.outcome].map((key) =>
+        localise(key, { tonnage: formatTonnage(result.tonnage) })
+      ),
       returnToDashboard: {
         text: localise('december-part-tonne-transfer:returnToDashboard'),
         href: dashboard

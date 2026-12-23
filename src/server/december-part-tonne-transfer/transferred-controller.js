@@ -38,7 +38,7 @@ export const transferredController = {
 
     if (
       !takeTransferResult(request, {
-        outcome: TRANSFER_OUTCOME.TRANSFERRED,
+        outcomes: [TRANSFER_OUTCOME.TRANSFERRED],
         homepage
       })
     ) {

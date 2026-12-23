@@ -1,16 +1,26 @@
 import { http, HttpResponse } from 'msw'
 
 import { config } from '#config/config.js'
+import { ACCREDITATION_STATUS } from '#domain/organisations/model.js'
 import { ACTIVITY_WINDOW_STATUS } from '#server/common/enums/activity-window-status.js'
 import { buildMockAuth } from '#server/common/test-helpers/auth-helper.js'
 import { getCsrfToken } from '#server/common/test-helpers/csrf-helper.js'
 import { answersDecemberWasteDeclarationWindow } from '#server/common/test-helpers/december-waste-declaration-window.js'
+import {
+  buildAccreditationView,
+  buildOrganisationView,
+  buildRegistrationView
+} from '#server/common/test-helpers/organisation-view-fixtures.js'
+import { answersPrnIssuingWindow } from '#server/common/test-helpers/prn-issuing-window.js'
 
 /**
  * @import { SetupServer } from 'msw/node'
  * @import { HapiServer } from '#server/common/hapi-types.js'
  * @import { ActivityWindowStatus } from '#server/common/enums/activity-window-status.js'
+ * @import { AccreditationStatus } from '#domain/organisations/model.js'
  */
+
+const organisationNumber = '500001'
 
 export const homepage =
   '/organisations/500001/registrations/R26ENG0001/accreditations/2026'
@@ -40,12 +50,32 @@ export const balanceAfterTransfer = Object.freeze({
 })
 
 /**
+ * The organisation holding the accreditation, with the accreditation in
+ * `status`.
+ * @param {AccreditationStatus} status
+ */
+const organisationWith = (status) =>
+  buildOrganisationView({
+    registrations: {
+      R26ENG0001: buildRegistrationView({
+        accreditations: {
+          2026: buildAccreditationView({
+            status: { current: status, timeline: [] }
+          })
+        }
+      })
+    }
+  })
+
+/**
  * Answers the reads behind the confirmation page as the backend does.
  * @param {SetupServer} msw
  * @param {{
  *   wasteBalance?: object,
  *   mode?: 'pool' | 'manual' | 'none',
- *   declarationWindow?: ActivityWindowStatus
+ *   declarationWindow?: ActivityWindowStatus,
+ *   issuingWindow?: ActivityWindowStatus,
+ *   accreditationStatus?: AccreditationStatus
  * }} [answers]
  */
 export const backendHolds = (
@@ -53,11 +83,18 @@ export const backendHolds = (
   {
     wasteBalance = balanceWithPartTonne,
     mode = 'pool',
-    declarationWindow = ACTIVITY_WINDOW_STATUS.OPEN
+    declarationWindow = ACTIVITY_WINDOW_STATUS.OPEN,
+    issuingWindow = ACTIVITY_WINDOW_STATUS.OPEN,
+    accreditationStatus = ACCREDITATION_STATUS.APPROVED
   } = {}
 ) => {
   answersDecemberWasteDeclarationWindow(msw, { status: declarationWindow })
+  answersPrnIssuingWindow(msw, { status: issuingWindow })
   msw.use(
+    http.get(
+      `${config.get('eprBackendUrl')}/organisations/${organisationNumber}`,
+      () => HttpResponse.json(organisationWith(accreditationStatus))
+    ),
     http.get(`${backendAccreditationUrl}/waste-balance`, () =>
       HttpResponse.json(wasteBalance, { headers: { etag: '"6"' } })
     ),

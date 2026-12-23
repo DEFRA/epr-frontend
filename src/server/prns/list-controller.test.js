@@ -1,4 +1,5 @@
 import { config } from '#config/config.js'
+import { ACCREDITATION_STATUS } from '#domain/organisations/model.js'
 import { toYear } from '#server/common/helpers/year.js'
 import { toAccreditationNumber } from '#server/common/helpers/accreditation-number.js'
 import { toOrganisationNumber } from '#server/common/helpers/organisation-number.js'
@@ -1892,6 +1893,23 @@ describe('#listPrnsController', () => {
         ).toBe(
           '/organisations/500001/registrations/R26ER5000010001GL/accreditations/2026/december-part-tonne-transfer'
         )
+      })
+
+      it('offers a suspended accreditation no transfer', async ({ server }) => {
+        vi.mocked(fetchRequiredAccreditation).mockResolvedValue({
+          ...fixtureReprocessor,
+          accreditation: buildAccreditationView({
+            accreditationNumber: toAccreditationNumber('A26ER5000010001GL'),
+            status: {
+              current: ACCREDITATION_STATUS.SUSPENDED,
+              timeline: []
+            }
+          })
+        })
+
+        const { body } = await openList(server)
+
+        expect(byTestId(body, 'december-part-tonne-transfer-link')).toBeNull()
       })
     })
 
