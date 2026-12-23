@@ -8,8 +8,15 @@ import { RELEVANT_YEAR_CLOSED } from '#server/prns/helpers/issuing-window-closed
 
 /**
  * @import { SetupServer } from 'msw/node'
+ * @import { CalendarDate } from '#server/common/helpers/calendar-date.js'
  * @import { ActivityWindowAnswer } from '#server/common/test-helpers/activity-window.js'
  */
+
+/**
+ * When the PRN windows close on their last day.
+ * @param {CalendarDate} to
+ */
+export const prnWindowClosesAt = (to) => `${to}T23:30:00.000Z`
 
 /**
  * Answers the PRN issuing window beside an accreditation's PRNs as the backend
@@ -23,7 +30,8 @@ export const answersPrnIssuingWindow = (msw, answer) =>
     {
       type: 'prnIssuingWindows',
       paths: ['/accreditations/:year/packaging-recycling-notes/issuing-window'],
-      to: toCalendarDate('2027-01-31')
+      to: toCalendarDate('2027-01-31'),
+      closesAtOn: prnWindowClosesAt
     },
     answer
   )
@@ -53,7 +61,10 @@ export const issuingWindowClosedBody = {
       status: '409',
       code: RELEVANT_YEAR_CLOSED,
       title: 'PRN issuing for this year has closed',
-      meta: { reason: 'deadlinePassed', period: { to: '2027-01-31' } }
+      meta: {
+        reason: 'deadlinePassed',
+        period: { to: '2027-01-31', closesAt: '2027-01-31T23:30:00.000Z' }
+      }
     }
   ]
 }
