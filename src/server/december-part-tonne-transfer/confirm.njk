@@ -1,0 +1,59 @@
+{% extends 'layouts/page.njk' %}
+{% from "govuk/components/back-link/macro.njk" import govukBackLink %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% from "govuk/components/inset-text/macro.njk" import govukInsetText %}
+{% from "govuk/components/radios/macro.njk" import govukRadios %}
+
+{% block beforeContent %}
+  {{ govukBackLink({
+    text: localise("common:back"),
+    href: backUrl
+  }) }}
+{% endblock %}
+
+{% block content %}
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    {% if errorSummary %}
+      {{ govukErrorSummary(errorSummary) }}
+    {% endif %}
+
+    <h1 class="govuk-heading-xl">{{ heading }}</h1>
+
+    {{ govukInsetText({ text: cannotBeUndone }) }}
+
+    <p class="govuk-body" data-testid="transfer-question">{{ question }}</p>
+
+    <p class="govuk-body">{{ ifYouMake }}</p>
+    <ul class="govuk-list govuk-list--bullet" data-testid="figures-after-transfer">
+      {% for figure in figuresAfter %}
+      <li>{{ figure }}</li>
+      {% endfor %}
+    </ul>
+
+    {% if hasWriteScope %}
+    <form method="POST" novalidate>
+      <input type="hidden" name="crumb" value="{{ crumb }}" />
+      <input type="hidden" name="tonnage" value="{{ tonnage }}" />
+      <input type="hidden" name="version" value="{{ version }}" />
+
+      {{ govukRadios({
+        name: "answer",
+        idPrefix: "answer",
+        fieldset: {
+          legend: { text: heading, classes: "govuk-visually-hidden" }
+        },
+        errorMessage: errorMessage,
+        items: answers
+      }) }}
+
+      <div class="govuk-button-group">
+        {{ govukButton({ text: continueText, preventDoubleClick: true }) }}
+        {{ govukButton({ text: cancel.text, href: cancel.href, classes: "govuk-button--secondary" }) }}
+      </div>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

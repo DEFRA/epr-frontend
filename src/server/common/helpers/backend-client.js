@@ -46,6 +46,8 @@ import { getTracingHeaderName } from './request-tracing.js'
  * @template T
  * @typedef {{
  *   accept?: string,
+ *   contentType?: string,
+ *   ifMatch?: string,
  *   onError?: OnError,
  *   parse?: Parse<T>,
  *   query?: Query,
@@ -197,14 +199,30 @@ const rejection = async (url, response) => {
 }
 
 /**
+ * @typedef {{
+ *   accept: string,
+ *   contentType?: string,
+ *   ifMatch?: string,
+ *   timeout?: number
+ * }} SendOptions
+ */
+
+/**
+ * The backend's answer once it has accepted the call.
  * @param {BackendToken} token
  * @param {string} method
  * @param {string} url
  * @param {unknown} body
- * @param {{ accept: string, timeout?: number }} options
- * @returns {Promise<unknown>}
+ * @param {SendOptions} options
+ * @returns {Promise<Response>}
  */
-const sendJson = async (token, method, url, body, { accept, timeout }) => {
+const send = async (
+  token,
+  method,
+  url,
+  body,
+  { accept, contentType = MEDIA_TYPES.json, ifMatch, timeout }
+) => {
   const hasBody = body !== undefined
 
   const response = await request(url, {
@@ -212,7 +230,8 @@ const sendJson = async (token, method, url, body, { accept, timeout }) => {
     headers: {
       Accept: accept,
       Authorization: `Bearer ${token}`,
-      ...(hasBody && { 'Content-Type': MEDIA_TYPES.json })
+      ...(hasBody && { 'Content-Type': contentType }),
+      ...(ifMatch !== undefined && { 'If-Match': ifMatch })
     },
     body: hasBody ? JSON.stringify(body) : undefined,
     ...(timeout !== undefined && { signal: AbortSignal.timeout(timeout) })
@@ -226,7 +245,47 @@ const sendJson = async (token, method, url, body, { accept, timeout }) => {
     throw unexpectedStatus(url, response, 'external_fetch')
   }
 
-  return hasJsonBody(response) ? readJson(url, response) : undefined
+  return response
+}
+
+/**
+ * @param {string} url
+ * @param {Response} response
+ * @returns {Promise<unknown>}
+ */
+const bodyOf = (url, response) =>
+  hasJsonBody(response) ? readJson(url, response) : Promise.resolve(undefined)
+
+/**
+ * @param {BackendToken} token
+ * @param {string} method
+ * @param {string} url
+ * @param {unknown} body
+ * @param {SendOptions} options
+ * @returns {Promise<unknown>}
+ */
+const sendJson = async (token, method, url, body, options) =>
+  bodyOf(url, await send(token, method, url, body, options))
+
+/**
+ * The version the backend tags its answer with, which a write based on it
+ * sends back unchanged in `If-Match`.
+ * @param {string} url
+ * @param {Response} response
+ * @returns {string}
+ */
+const versionOf = (url, response) => {
+  const version = response.headers.get('etag')
+
+  if (!version) {
+    throw badGateway(
+      `Backend gave no version for: ${url}`,
+      errorCodes.externalFetchFailed,
+      { event: { action: 'external_fetch', reason: 'missing_etag' } }
+    )
+  }
+
+  return version
 }
 
 /**
@@ -350,12 +409,22 @@ export const backend = (token, defaults = {}) => {
     method,
     endpoint,
     body,
-    { accept = MEDIA_TYPES.json, parse, query, timeout, ...options }
+    {
+      accept = MEDIA_TYPES.json,
+      contentType,
+      ifMatch,
+      parse,
+      query,
+      timeout,
+      ...options
+    }
   ) =>
     guarded(options, async () => {
       const url = urlOf(endpoint, query)
       const payload = await sendJson(token, method, url, body, {
         accept,
+        contentType,
+        ifMatch,
         timeout
       })
       return parse ? parse(payload, { url }) : /** @type {T} */ (payload)
@@ -384,6 +453,31 @@ export const backend = (token, defaults = {}) => {
      * @returns {Promise<T>}
      */
     get: (endpoint, options = {}) => call('GET', endpoint, undefined, options),
+    /**
+     * The body with the version the backend tags it with, for a write based
+     * on it to send back in `If-Match`.
+     * @template [T=unknown]
+     * @param {string} endpoint
+     * @param {CallOptions<T>} [options]
+     * @returns {Promise<{ body: T, version: string }>}
+     */
+    getWithVersion: (
+      endpoint,
+      { accept = MEDIA_TYPES.json, parse, query, timeout, ...options } = {}
+    ) =>
+      guarded(options, async () => {
+        const url = urlOf(endpoint, query)
+        const response = await send(token, 'GET', url, undefined, {
+          accept,
+          timeout
+        })
+        const version = versionOf(url, response)
+        const payload = await bodyOf(url, response)
+        return {
+          body: parse ? parse(payload, { url }) : /** @type {T} */ (payload),
+          version
+        }
+      }),
     post: withBody('POST'),
     put: withBody('PUT'),
     patch: withBody('PATCH'),

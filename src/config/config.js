@@ -428,6 +428,12 @@ export const config = convict({
     }
   },
   featureFlags: {
+    decemberPartTonneTransfer: {
+      doc: 'Feature Flag: Offer operators the transfer of the December part-tonne into the non-December waste balance. Turn on only once every backend pod can read a transfer ledger event',
+      format: Boolean,
+      default: false,
+      env: 'FEATURE_FLAG_DECEMBER_PART_TONNE_TRANSFER'
+    },
     marketInsights: {
       doc: 'Feature Flag: Link regulators to the market insights page from their home page',
       format: Boolean,

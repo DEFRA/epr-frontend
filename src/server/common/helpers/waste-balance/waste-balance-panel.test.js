@@ -29,8 +29,14 @@ const panelOf = (facts) =>
     noteTypePlural: 'PRNs',
     year: toYear(2026),
     localise,
+    transferPath: null,
     ...facts
   })
+
+const transferPath =
+  '/organisations/500001/registrations/R26ENG0001/accreditations/2026/december-part-tonne-transfer'
+
+const withPartTonne = { ...wasteBalance, decemberPartTonne: 0.25 }
 
 describe('#toWasteBalancePanel', () => {
   it('splits the available balance while December waste can be declared', () => {
@@ -119,6 +125,61 @@ describe('#toWasteBalancePanel', () => {
         testId: 'total-waste-balance'
       }
     ])
+  })
+
+  it('offers the transfer when the December balance has a part-tonne', () => {
+    const panel = panelOf({ wasteBalance: withPartTonne, transferPath })
+
+    expect(panel.kind === 'breakdown' && panel.transfer).toStrictEqual({
+      intro: 'december-part-tonne-transfer:panel.youCan',
+      canCreate:
+        'december-part-tonne-transfer:panel.createFromEither {"noteTypePlural":"PRNs"}',
+      link: {
+        href: transferPath,
+        text: 'december-part-tonne-transfer:panel.link'
+      },
+      afterLink: 'december-part-tonne-transfer:panel.afterLink'
+    })
+  })
+
+  it.for([
+    {
+      description: 'the December balance is whole',
+      facts: {
+        wasteBalance: { ...wasteBalance, decemberPartTonne: 0 },
+        transferPath
+      }
+    },
+    {
+      description: 'the balance serves no part-tonne',
+      facts: { wasteBalance, transferPath }
+    },
+    {
+      description: 'the session may not transfer',
+      facts: { wasteBalance: withPartTonne, transferPath: null }
+    },
+    {
+      description: 'the issuing window has closed',
+      facts: {
+        wasteBalance: withPartTonne,
+        transferPath,
+        issuingWindowClosed: true
+      }
+    }
+  ])('offers no transfer when $description', ({ facts }) => {
+    const panel = panelOf(facts)
+
+    expect(panel.kind === 'breakdown' && panel.transfer).toBeUndefined()
+  })
+
+  it('offers no transfer on the single-figure panel', () => {
+    const panel = panelOf({
+      wasteBalance: withPartTonne,
+      transferPath,
+      decemberPool: { hasDecemberPool: true, isDeclarationWindowOpen: false }
+    })
+
+    expect(panel).not.toHaveProperty('transfer')
   })
 
   it('shows a zero balance where none could be read', () => {

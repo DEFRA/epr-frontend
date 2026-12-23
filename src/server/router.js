@@ -4,6 +4,7 @@ import { auth } from '#server/auth/index.js'
 import { serveStaticFiles } from '#server/common/helpers/serve-static-files.js'
 import { contact } from '#server/contact/index.js'
 import { cookies } from '#server/cookies/index.js'
+import { decemberPartTonneTransfer } from '#server/december-part-tonne-transfer/index.js'
 import { health } from '#server/health/index.js'
 import { home } from '#server/home/index.js'
 import { loggedOut } from '#server/logged-out/index.js'
@@ -34,6 +35,9 @@ export const router = {
         auth,
         contact,
         cookies,
+        ...(config.get('featureFlags.decemberPartTonneTransfer')
+          ? [decemberPartTonneTransfer]
+          : []),
         home,
         loggedOut,
         login,

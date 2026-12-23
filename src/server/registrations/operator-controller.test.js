@@ -1855,3 +1855,79 @@ describe('the PRNs card and waste balance once the issuing window has closed', (
     )
   })
 })
+
+describe('the December part-tonne transfer on the waste balance panel', () => {
+  const withPartTonne = () =>
+    HttpResponse.json({
+      [accreditationNumber]: {
+        amount: 500.35,
+        availableAmount: 500.35,
+        decemberAvailableAmount: 120.25,
+        decemberPartTonne: 0.25,
+        nonDecemberAvailableAmount: 380.1
+      }
+    })
+
+  beforeEach(() => {
+    pointAtWs2()
+    config.set('featureFlags.decemberPartTonneTransfer', true)
+  })
+
+  afterEach(() => {
+    restoreTheWs2BaseUrl()
+    config.set('featureFlags.decemberPartTonneTransfer', false)
+  })
+
+  it('links to the transfer of the December part-tonne', async ({
+    server,
+    msw
+  }) => {
+    backendHolds(msw, {
+      balances: withPartTonne,
+      declarationWindow: ACTIVITY_WINDOW_STATUS.OPEN
+    })
+
+    const { body } = await visit(server)
+
+    expect(
+      hrefOf(
+        body,
+        'transfer the part-tonne increment from your December waste balance'
+      )
+    ).toBe(`${accreditationPath}/december-part-tonne-transfer`)
+    expect(
+      queryByTestId(body, 'december-balance-panel')?.textContent
+    ).toContain('create PRNs from either of your waste balances')
+  })
+
+  it('offers a session that cannot write no transfer', async ({
+    server,
+    msw
+  }) => {
+    backendHolds(msw, {
+      balances: withPartTonne,
+      declarationWindow: ACTIVITY_WINDOW_STATUS.OPEN
+    })
+
+    const { body } = await visit(server, {
+      auth: buildMockAuth({
+        linkedOrganisationId: organisationId,
+        scope: [SCOPES.organisationRead]
+      })
+    })
+
+    expect(queryByTestId(body, 'december-part-tonne-transfer-link')).toBeNull()
+  })
+
+  it('offers no transfer while the feature is off', async ({ server, msw }) => {
+    config.set('featureFlags.decemberPartTonneTransfer', false)
+    backendHolds(msw, {
+      balances: withPartTonne,
+      declarationWindow: ACTIVITY_WINDOW_STATUS.OPEN
+    })
+
+    const { body } = await visit(server)
+
+    expect(queryByTestId(body, 'december-part-tonne-transfer-link')).toBeNull()
+  })
+})
