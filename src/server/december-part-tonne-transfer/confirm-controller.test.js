@@ -52,7 +52,7 @@ describe('the December part-tonne transfer confirmation', () => {
 
       expect(statusCode).toBe(statusCodes.ok)
       expect(getByRole(main, 'heading', { level: 1 }).textContent).toBe(
-        'Are you sure you want to make this transfer?'
+        'Are you sure that you want to make this transfer?'
       )
       expect(main.textContent).toContain(
         'Waste balance transfers cannot be undone.'
@@ -132,7 +132,7 @@ describe('the December part-tonne transfer confirmation', () => {
       const main = mainOf(result)
       expect(statusCode).toBe(statusCodes.ok)
       expect(getByRole(main, 'heading', { level: 1 }).textContent).toBe(
-        'Are you sure you want to make this transfer?'
+        'Are you sure that you want to make this transfer?'
       )
       expect(main.querySelector('form')).toBeNull()
     })

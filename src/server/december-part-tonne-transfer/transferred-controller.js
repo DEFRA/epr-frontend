@@ -1,6 +1,9 @@
 import { formatTonnage } from '#config/nunjucks/filters/format-tonnage.js'
+import { findActivityWindow } from '#server/common/helpers/activity-window.js'
 import { backend } from '#server/common/helpers/backend-client.js'
+import { formatDate } from '#server/common/helpers/format-date.js'
 import { decemberBalanceBreakdownOf } from '#server/common/helpers/waste-balance/december-balance.js'
+import { decemberWasteDeclarationWindowAddress } from '#server/prns/december-waste-declaration-window.js'
 import { accreditationPath } from '#server/reports/helpers/report-paths.js'
 
 import { accreditationKeysOf } from './paths.js'
@@ -22,6 +25,24 @@ import { TRANSFER_OUTCOME } from './transfer-december-part-tonne.js'
  */
 const readBalance = (keys, backendToken) =>
   backend(backendToken).get(`${accreditationPath(keys)}/waste-balance`)
+
+/**
+ * The December waste window the accreditation transfers within, or null where
+ * the backend has none.
+ * @param {AccreditationKeys} keys
+ * @param {BackendToken} backendToken
+ */
+const findDecemberWasteWindow = (
+  { organisationNumber, registrationNumber, year },
+  backendToken
+) =>
+  findActivityWindow(
+    decemberWasteDeclarationWindowAddress({
+      keys: { organisationNumber, registrationNumber },
+      year
+    }),
+    backendToken
+  )
 
 /**
  * The balances once the transfer is made, shown once, straight after it.
@@ -46,9 +67,12 @@ export const transferredController = {
     }
 
     const { t: localise } = request
-    const breakdown = decemberBalanceBreakdownOf(
-      await readBalance(keys, request.auth.credentials.backendToken)
-    )
+    const { backendToken } = request.auth.credentials
+    const [wasteBalance, decemberWasteWindow] = await Promise.all([
+      readBalance(keys, backendToken),
+      findDecemberWasteWindow(keys, backendToken)
+    ])
+    const breakdown = decemberBalanceBreakdownOf(wasteBalance)
 
     return h.view('december-part-tonne-transfer/transferred', {
       pageTitle: localise('december-part-tonne-transfer:transferred.pageTitle'),
@@ -59,8 +83,17 @@ export const transferredController = {
         }),
         localise('december-part-tonne-transfer:transferred.nonDecember', {
           tonnage: formatTonnage(breakdown.nonDecember)
+        }),
+        localise('december-part-tonne-transfer:transferred.total', {
+          tonnage: formatTonnage(breakdown.total)
         })
       ],
+      ...(decemberWasteWindow && {
+        transferUntil: localise(
+          'december-part-tonne-transfer:transferred.transferUntil',
+          { lastDay: formatDate(decemberWasteWindow.period.to) }
+        )
+      }),
       returnToDashboard: {
         text: localise('december-part-tonne-transfer:returnToDashboard'),
         href: request.localiseUrl(homepage)

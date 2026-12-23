@@ -13,6 +13,10 @@
       </div>
     </div>
 
+    {% if transferUntil %}
+    <p class="govuk-body">{{ transferUntil }}</p>
+    {% endif %}
+
     {{ govukButton({ text: returnToDashboard.text, href: returnToDashboard.href }) }}
   </div>
 </div>

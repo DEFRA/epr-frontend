@@ -1,7 +1,7 @@
 {
   "confirm": {
-    "pageTitle": "Are you sure you want to make this transfer?",
-    "heading": "Are you sure you want to make this transfer?",
+    "pageTitle": "Are you sure that you want to make this transfer?",
+    "heading": "Are you sure that you want to make this transfer?",
     "cannotBeUndone": "Waste balance transfers cannot be undone.",
     "question": "Do you definitely want to transfer {{tonnage}} tonnes from your December waste balance into your non-December waste balance?",
     "ifYouMake": "If you make the transfer, your",
@@ -30,9 +30,11 @@
   },
   "returnToDashboard": "Return to dashboard",
   "transferred": {
-    "pageTitle": "Transfer complete",
-    "heading": "Transfer complete",
+    "pageTitle": "Waste balance transfer complete",
+    "heading": "Waste balance transfer complete",
     "december": "December waste balance: {{tonnage}} tonnes",
-    "nonDecember": "Non-December waste balance: {{tonnage}} tonnes"
+    "nonDecember": "Non-December waste balance: {{tonnage}} tonnes",
+    "total": "Total tonnage: {{tonnage}} tonnes",
+    "transferUntil": "You can transfer part-tonne increments into your non-December waste balance until {{lastDay}}."
   }
 }

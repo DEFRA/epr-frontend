@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect } from 'vitest'
 
 import { config } from '#config/config.js'
 import { statusCodes } from '#server/common/constants/status-codes.js'
+import { answersDecemberWasteDeclarationWindow } from '#server/common/test-helpers/december-waste-declaration-window.js'
 import { it } from '#vite/fixtures/server.js'
 
 import {
@@ -47,7 +48,7 @@ describe('the Transfer complete page', () => {
     )
     expect(statusCode).toBe(statusCodes.ok)
     expect(getByRole(main, 'heading', { level: 1 }).textContent?.trim()).toBe(
-      'Transfer complete'
+      'Waste balance transfer complete'
     )
     expect(
       main
@@ -55,13 +56,39 @@ describe('the Transfer complete page', () => {
         ?.textContent?.replaceAll(/\s+/g, ' ')
         .trim()
     ).toBe(
-      'December waste balance: 120.00 tonnes Non-December waste balance: 380.35 tonnes'
+      'December waste balance: 120.00 tonnes Non-December waste balance: 380.35 tonnes Total tonnage: 500.35 tonnes'
+    )
+    expect(main.textContent).toContain(
+      'You can transfer part-tonne increments into your non-December waste balance until 31 January 2027.'
     )
     expect(
       getByRole(main, 'button', { name: 'Return to dashboard' }).getAttribute(
         'href'
       )
     ).toBe(homepage)
+  })
+
+  it('leaves out the last day when the December waste window cannot be found', async ({
+    server,
+    msw
+  }) => {
+    backendHolds(msw)
+    backendAnswersTransfer(msw, { status: 201 })
+    const { cookie } = await submitConfirmation(server, { answer: 'yes' })
+    backendHolds(msw, { wasteBalance: balanceAfterTransfer })
+    answersDecemberWasteDeclarationWindow(msw, { found: false })
+
+    const { statusCode, result } = await server.inject({
+      method: 'GET',
+      url: transferredUrl,
+      auth: operator,
+      headers: { cookie }
+    })
+
+    expect(statusCode).toBe(statusCodes.ok)
+    expect(String(result)).not.toContain(
+      'You can transfer part-tonne increments'
+    )
   })
 
   it('returns to the homepage on reload', async ({ server, msw }) => {
