@@ -25,7 +25,7 @@
     "youCan": "You can:",
     "createFromEither": "create {{noteTypePlural}} from either of your waste balances",
     "link": "transfer the part-tonne increment from your December waste balance",
-    "afterLink": "into your non-December waste balance, so that you do not lose any of your total tonnage (for example, if your December balance was 5.75 you could add the .75 into your non-December balance)"
+    "afterLink": "into your non-December waste balance (for example, if your December balance was 5.75 you could add the .75 into your non-December balance)"
   },
   "returnToDashboard": "Return to dashboard",
   "transferred": {
