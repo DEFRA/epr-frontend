@@ -1,7 +1,9 @@
 import { formatTonnage } from '#config/nunjucks/filters/format-tonnage.js'
 import { accreditationPath } from '#server/reports/helpers/report-paths.js'
 
+import { accreditationKeysOf } from './paths.js'
 import { takeTransferResult } from './session.js'
+import { TRANSFER_OUTCOME } from './transfer-december-part-tonne.js'
 
 /**
  * @import { ResponseToolkit } from '@hapi/hapi'
@@ -20,14 +22,9 @@ export const notCompletedController = {
    * @param {ResponseToolkit} h
    */
   handler(request, h) {
-    const { organisationNumber, registrationNumber, year } = request.params
-    const homepage = accreditationPath({
-      organisationNumber,
-      registrationNumber,
-      year
-    })
+    const homepage = accreditationPath(accreditationKeysOf(request))
     const result = takeTransferResult(request, {
-      outcome: 'not-completed',
+      outcome: TRANSFER_OUTCOME.BALANCE_MOVED_ON,
       homepage
     })
 

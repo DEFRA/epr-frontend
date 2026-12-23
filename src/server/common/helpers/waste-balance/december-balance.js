@@ -113,10 +113,14 @@ const showsDecemberBalance = async (params) =>
  * @returns {DecemberBalanceBreakdown | null}
  */
 function toDecemberBalanceBreakdown({ showsDecember, wasteBalance }) {
-  if (!showsDecember) {
-    return null
-  }
+  return showsDecember ? decemberBalanceBreakdownOf(wasteBalance) : null
+}
 
+/**
+ * @param {Partial<WasteBalance> | null | undefined} wasteBalance
+ * @returns {DecemberBalanceBreakdown}
+ */
+function decemberBalanceBreakdownOf(wasteBalance) {
   const total = wasteBalance?.availableAmount ?? 0
   const december = wasteBalance?.decemberAvailableAmount ?? 0
   const nonDecember = wasteBalance?.nonDecemberAvailableAmount ?? total
@@ -124,4 +128,9 @@ function toDecemberBalanceBreakdown({ showsDecember, wasteBalance }) {
   return { december, nonDecember, total }
 }
 
-export { readDecemberPool, showsDecemberBalance, toDecemberBalanceBreakdown }
+export {
+  decemberBalanceBreakdownOf,
+  readDecemberPool,
+  showsDecemberBalance,
+  toDecemberBalanceBreakdown
+}

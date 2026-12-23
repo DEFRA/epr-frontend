@@ -8,6 +8,14 @@ import { accreditationPath } from '#server/reports/helpers/report-paths.js'
  */
 
 /**
+ * @param {{ params: AccreditationKeys }} request
+ * @returns {AccreditationKeys}
+ */
+export const accreditationKeysOf = ({
+  params: { organisationNumber, registrationNumber, year }
+}) => ({ organisationNumber, registrationNumber, year })
+
+/**
  * The confirmation page, which its form posts back to.
  * @param {AccreditationKeys} keys
  */

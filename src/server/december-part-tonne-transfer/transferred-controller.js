@@ -1,9 +1,11 @@
 import { formatTonnage } from '#config/nunjucks/filters/format-tonnage.js'
 import { backend } from '#server/common/helpers/backend-client.js'
-import { toDecemberBalanceBreakdown } from '#server/common/helpers/waste-balance/december-balance.js'
+import { decemberBalanceBreakdownOf } from '#server/common/helpers/waste-balance/december-balance.js'
 import { accreditationPath } from '#server/reports/helpers/report-paths.js'
 
+import { accreditationKeysOf } from './paths.js'
 import { takeTransferResult } from './session.js'
+import { TRANSFER_OUTCOME } from './transfer-december-part-tonne.js'
 
 /**
  * @import { ResponseToolkit } from '@hapi/hapi'
@@ -31,32 +33,32 @@ export const transferredController = {
    * @param {ResponseToolkit} h
    */
   async handler(request, h) {
-    const { organisationNumber, registrationNumber, year } = request.params
-    const keys = { organisationNumber, registrationNumber, year }
+    const keys = accreditationKeysOf(request)
     const homepage = accreditationPath(keys)
 
-    if (!takeTransferResult(request, { outcome: 'transferred', homepage })) {
+    if (
+      !takeTransferResult(request, {
+        outcome: TRANSFER_OUTCOME.TRANSFERRED,
+        homepage
+      })
+    ) {
       return h.redirect(request.localiseUrl(homepage))
     }
 
     const { t: localise } = request
-    const breakdown = toDecemberBalanceBreakdown({
-      showsDecember: true,
-      wasteBalance: await readBalance(
-        keys,
-        request.auth.credentials.backendToken
-      )
-    })
+    const breakdown = decemberBalanceBreakdownOf(
+      await readBalance(keys, request.auth.credentials.backendToken)
+    )
 
     return h.view('december-part-tonne-transfer/transferred', {
       pageTitle: localise('december-part-tonne-transfer:transferred.pageTitle'),
       heading: localise('december-part-tonne-transfer:transferred.heading'),
       balances: [
         localise('december-part-tonne-transfer:transferred.december', {
-          tonnage: formatTonnage(breakdown?.december)
+          tonnage: formatTonnage(breakdown.december)
         }),
         localise('december-part-tonne-transfer:transferred.nonDecember', {
-          tonnage: formatTonnage(breakdown?.nonDecember)
+          tonnage: formatTonnage(breakdown.nonDecember)
         })
       ],
       returnToDashboard: {

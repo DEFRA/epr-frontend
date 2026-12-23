@@ -117,6 +117,26 @@ describe('the December part-tonne transfer confirmation', () => {
       ).toBe('"6"')
     })
 
+    it('shows a session that cannot write the page without the form', async ({
+      server,
+      msw
+    }) => {
+      backendHolds(msw)
+
+      const { statusCode, result } = await server.inject({
+        method: 'GET',
+        url: confirmUrl,
+        auth: buildMockAuth({ scope: [SCOPES.organisationRead] })
+      })
+
+      const main = mainOf(result)
+      expect(statusCode).toBe(statusCodes.ok)
+      expect(getByRole(main, 'heading', { level: 1 }).textContent).toBe(
+        'Are you sure you want to make this transfer?'
+      )
+      expect(main.querySelector('form')).toBeNull()
+    })
+
     it.for([
       {
         description: 'the December balance is whole',

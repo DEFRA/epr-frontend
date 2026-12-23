@@ -6,7 +6,11 @@ import { badRequest } from '#server/common/helpers/logging/cdp-boom.js'
 import { accreditationPath } from '#server/reports/helpers/report-paths.js'
 
 import { figuresAfterTransfer } from './figures-after-transfer.js'
-import { notCompletedPath, transferredPath } from './paths.js'
+import {
+  accreditationKeysOf,
+  notCompletedPath,
+  transferredPath
+} from './paths.js'
 import { readDecemberPartTonne } from './read-december-part-tonne.js'
 import { keepTransferResult } from './session.js'
 import {
@@ -42,22 +46,12 @@ const confirmPayload = Joi.object({
 
 /**
  * @param {ConfirmRequest} request
- * @returns {AccreditationKeys}
- */
-const keysOf = ({
-  params: { organisationNumber, registrationNumber, year }
-}) => ({
-  organisationNumber,
-  registrationNumber,
-  year
-})
-
-/**
- * @param {ConfirmRequest} request
  * @param {ResponseToolkit} h
  */
 const toHomepage = (request, h) =>
-  h.redirect(request.localiseUrl(accreditationPath(keysOf(request))))
+  h.redirect(
+    request.localiseUrl(accreditationPath(accreditationKeysOf(request)))
+  )
 
 /**
  * @param {ConfirmRequest} request
@@ -70,7 +64,9 @@ const confirmPage = (
   { unanswered }
 ) => {
   const { t: localise } = request
-  const homepage = request.localiseUrl(accreditationPath(keysOf(request)))
+  const homepage = request.localiseUrl(
+    accreditationPath(accreditationKeysOf(request))
+  )
   const after = figuresAfterTransfer(breakdown, tonnage)
   const shownTonnage = formatTonnage(tonnage)
   const chooseOne = localise('december-part-tonne-transfer:confirm.chooseOne')
@@ -136,7 +132,7 @@ const confirmPage = (
  */
 const showConfirmation = async (request, h, state) => {
   const partTonne = await readDecemberPartTonne({
-    keys: keysOf(request),
+    keys: accreditationKeysOf(request),
     backendToken: request.auth.credentials.backendToken,
     logger: request.logger
   })
@@ -192,7 +188,7 @@ export const confirmPostController = {
       return toHomepage(request, h)
     }
 
-    const keys = keysOf(request)
+    const keys = accreditationKeysOf(request)
     const homepage = accreditationPath(keys)
     const outcome = await transferDecemberPartTonne({
       keys,
@@ -202,16 +198,12 @@ export const confirmPostController = {
     })
 
     if (outcome === TRANSFER_OUTCOME.TRANSFERRED) {
-      keepTransferResult(request, { outcome: 'transferred', homepage })
+      keepTransferResult(request, { outcome, homepage })
       return h.redirect(request.localiseUrl(transferredPath(keys)))
     }
 
     if (outcome === TRANSFER_OUTCOME.BALANCE_MOVED_ON) {
-      keepTransferResult(request, {
-        outcome: 'not-completed',
-        homepage,
-        tonnage
-      })
+      keepTransferResult(request, { outcome, homepage, tonnage })
       return h.redirect(request.localiseUrl(notCompletedPath(keys)))
     }
 

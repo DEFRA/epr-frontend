@@ -2,6 +2,7 @@ import { take } from '#server/common/helpers/session-cache/take.js'
 
 /**
  * @import { HapiRequest } from '#server/common/hapi-types.js'
+ * @import { TRANSFER_OUTCOME } from './transfer-december-part-tonne.js'
  */
 
 /**
@@ -9,8 +10,12 @@ import { take } from '#server/common/helpers/session-cache/take.js'
  * `homepage` is the accreditation it was made on, so the page shows only
  * after a transfer on that accreditation.
  * @typedef {(
- *   { outcome: 'transferred', homepage: string }
- *   | { outcome: 'not-completed', homepage: string, tonnage: number }
+ *   { outcome: typeof TRANSFER_OUTCOME.TRANSFERRED, homepage: string }
+ *   | {
+ *       outcome: typeof TRANSFER_OUTCOME.BALANCE_MOVED_ON,
+ *       homepage: string,
+ *       tonnage: number
+ *     }
  * )} TransferResult
  */
 
