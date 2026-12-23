@@ -40,6 +40,11 @@ const registeredOnly = buildRegistrationView({
 
 const open = (to) => ({ status: 'open', period: { to } })
 
+const prnIssuingOpen = {
+  status: 'open',
+  period: { to: '2027-01-31', closesAt: '2027-01-31T23:30:00.000Z' }
+}
+
 /** @param {string[]} requests */
 const pathsOf = (requests) => requests.map((url) => new URL(url).pathname)
 
@@ -59,7 +64,7 @@ describe(readActivityWindows, () => {
       })
     ).resolves.toStrictEqual({
       summaryLogUploads: open('2027-02-27'),
-      prnIssuing: open('2027-01-31')
+      prnIssuing: prnIssuingOpen
     })
   })
 
@@ -138,7 +143,7 @@ describe(readActivityWindows, () => {
       })
     ).resolves.toStrictEqual({
       summaryLogUploads: null,
-      prnIssuing: open('2027-01-31')
+      prnIssuing: prnIssuingOpen
     })
     expect(uploads).toStrictEqual([])
   })
@@ -164,7 +169,7 @@ describe(readActivityWindows, () => {
       })
     ).resolves.toStrictEqual({
       summaryLogUploads: null,
-      prnIssuing: open('2027-01-31')
+      prnIssuing: prnIssuingOpen
     })
   })
 

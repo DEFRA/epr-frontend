@@ -22,13 +22,13 @@ const backendRegistrationPath = `${config.get('eprBackendUrl')}/organisations/:o
  * Answers a window of `type` at each of `paths` under a registration, as the
  * backend does, and records the URL of each request made for it.
  * @param {SetupServer} msw
- * @param {{ type: string, paths: string[], to: CalendarDate }} window
+ * @param {{ type: string, paths: string[], to: CalendarDate, closesAtOn?: (to: CalendarDate) => string }} window
  * @param {ActivityWindowAnswer} [answer]
  * @returns {string[]}
  */
 export const answersActivityWindow = (
   msw,
-  { type, paths, to: defaultTo },
+  { type, paths, to: defaultTo, closesAtOn },
   {
     status = ACTIVITY_WINDOW_STATUS.OPEN,
     to = defaultTo,
@@ -63,7 +63,7 @@ export const answersActivityWindow = (
             ...(status === ACTIVITY_WINDOW_STATUS.CLOSED && {
               reason: 'deadlinePassed'
             }),
-            period: { to }
+            period: { to, ...(closesAtOn && { closesAt: closesAtOn(to) }) }
           },
           links: { self }
         },

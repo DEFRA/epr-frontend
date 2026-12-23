@@ -1,5 +1,5 @@
 import {
-  findActivityWindow,
+  findTimedActivityWindow,
   isActivityWindowClosed
 } from '#server/common/helpers/activity-window.js'
 import { registrationPath } from '#server/reports/helpers/report-paths.js'
@@ -23,10 +23,10 @@ export const prnIssuingWindowAddress = ({ keys, year }) => ({
  * backend cannot serve fails the page.
  * @param {PrnIssuingWindowKey} key
  * @param {BackendToken} backendToken
- * @returns {Promise<ActivityWindow | null>}
+ * @returns {Promise<TimedActivityWindow | null>}
  */
 export const findPrnIssuingWindow = (key, backendToken) =>
-  findActivityWindow(prnIssuingWindowAddress(key), backendToken)
+  findTimedActivityWindow(prnIssuingWindowAddress(key), backendToken)
 
 /**
  * @param {AccreditationKeys} keys
@@ -44,7 +44,7 @@ export const isIssuingWindowClosed = async (
   )
 
 /**
- * @import { ActivityWindow, ActivityWindowAddress } from '#server/common/helpers/activity-window.js'
+ * @import { ActivityWindowAddress, TimedActivityWindow } from '#server/common/helpers/activity-window.js'
  * @import { BackendToken } from '#server/common/helpers/backend-token.js'
  * @import { Year } from '#server/common/helpers/year.js'
  * @import { AccreditationKeys, RegistrationKeys } from '#server/reports/helpers/report-paths.js'

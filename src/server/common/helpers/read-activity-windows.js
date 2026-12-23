@@ -10,7 +10,7 @@ import { readSummaryLogUploadWindow } from '#server/summary-log-upload/upload-wi
  * the page.
  * @typedef {{
  *   summaryLogUploads: ActivityWindow | null,
- *   prnIssuing: ActivityWindow | null
+ *   prnIssuing: TimedActivityWindow | null
  * }} ActivityWindows
  */
 
@@ -67,7 +67,7 @@ export const readActivityWindows = async ({
 }
 
 /**
- * @import { ActivityWindow } from '#server/common/helpers/activity-window.js'
+ * @import { ActivityWindow, TimedActivityWindow } from '#server/common/helpers/activity-window.js'
  * @import { BackendToken } from '#server/common/helpers/backend-token.js'
  * @import { TypedLogger } from '#server/common/helpers/logging/logger.js'
  * @import { RegistrationView } from '#server/common/helpers/organisations/organisation-view.js'

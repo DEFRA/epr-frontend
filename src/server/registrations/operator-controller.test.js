@@ -9,7 +9,11 @@ import {
   utcCalendarDate
 } from '#server/common/helpers/calendar-date.js'
 import { formatDate } from '#server/common/helpers/format-date.js'
-import { answersPrnIssuingWindow } from '#server/common/test-helpers/prn-issuing-window.js'
+import { formatTime, UK_TIME_ZONE } from '#server/common/helpers/format-time.js'
+import {
+  answersPrnIssuingWindow,
+  prnWindowClosesAt
+} from '#server/common/test-helpers/prn-issuing-window.js'
 import { answersDecemberWasteDeclarationWindow } from '#server/common/test-helpers/december-waste-declaration-window.js'
 import { ACTIVITY_WINDOW_STATUS } from '#server/common/enums/activity-window-status.js'
 import { answersSummaryLogUploadWindow } from '#server/common/test-helpers/summary-log-upload-window.js'
@@ -1546,6 +1550,12 @@ describe('the closing-soon banners', () => {
   const pathsOf = (requests) =>
     requests.map((request) => new URL(request).pathname)
 
+  /** @param {ReturnType<typeof daysFromToday>} lastDay */
+  const closingTimeOn = (lastDay) => {
+    const closesAt = prnWindowClosesAt(lastDay)
+    return `${formatTime(closesAt)} on ${formatDate(closesAt, { timeZone: UK_TIME_ZONE })}`
+  }
+
   it("warns a reprocessor 14 days before the last day that the year's PRN issuing window is closing", async ({
     server,
     msw
@@ -1557,7 +1567,7 @@ describe('the closing-soon banners', () => {
     const { body } = await visit(server)
 
     expect(bannersOn(body)).toStrictEqual([
-      `Warning The ${year} PRN issuing window is closing soon. You’ll no longer be able to create and manage PRNs for ${year} after ${formatDate(lastDay)}.`
+      `Warning The ${year} PRN issuing window is closing soon. You’ll no longer be able to create and manage PRNs for ${year} from ${closingTimeOn(lastDay)}.`
     ])
   })
 
@@ -1571,7 +1581,7 @@ describe('the closing-soon banners', () => {
     const { body } = await visit(server)
 
     expect(bannersOn(body)).toStrictEqual([
-      `Warning The ${year} PERN issuing window is closing soon. You’ll no longer be able to create and manage PERNs for ${year} after ${formatDate(lastDay)}.`
+      `Warning The ${year} PERN issuing window is closing soon. You’ll no longer be able to create and manage PERNs for ${year} from ${closingTimeOn(lastDay)}.`
     ])
   })
 

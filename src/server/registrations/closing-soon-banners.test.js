@@ -16,7 +16,10 @@ const prnIssuingOpenUntil31January = {
   ...NO_ACTIVITY_WINDOWS,
   prnIssuing: {
     status: ACTIVITY_WINDOW_STATUS.OPEN,
-    period: { to: toCalendarDate('2027-01-31') }
+    period: {
+      to: toCalendarDate('2027-01-31'),
+      closesAt: '2027-01-31T23:30:00.000Z'
+    }
   }
 }
 
@@ -42,7 +45,7 @@ const bannersFor = ({ activityWindows, today }) => {
 }
 
 describe(closingSoonBanners, () => {
-  it('warns of the PRN issuing window closing soon, naming its last day', () => {
+  it('warns of the PRN issuing window closing soon, naming when it closes', () => {
     const { banners, localise } = bannersFor({
       activityWindows: prnIssuingOpenUntil31January,
       today: '2027-01-20'
@@ -53,7 +56,8 @@ describe(closingSoonBanners, () => {
       'registrations:prnIssuingClosingSoon',
       {
         year: 2026,
-        lastDay: '31 January 2027',
+        time: '11:30pm',
+        date: '31 January 2027',
         noteType: 'PRN',
         noteTypePlural: 'PRNs'
       }
