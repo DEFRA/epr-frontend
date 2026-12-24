@@ -12,7 +12,7 @@ import { LEDGER_EVENT_KIND, SYSTEM_ACTOR_ID } from './ledger-event-kinds.js'
 import { formatLedgerTimestamp } from './format-ledger-timestamp.js'
 
 /**
- * @import { LedgerEvent } from './fetch-ledger-events.js'
+ * @import { LedgerEvent, WasteBalanceTransferEvent } from './fetch-ledger-events.js'
  */
 
 /**
@@ -45,11 +45,36 @@ const eventName = ({ kind, localise, noteType }) =>
     : kind
 
 /**
+ * What a transfer moved and between which waste balances. The Tonnage column
+ * states what an event moved the available balance by, which a transfer does
+ * not move, so the amount is stated here instead.
+ * @param {{ transfer: WasteBalanceTransferEvent['transfer'], localise: Localise }} params
+ * @returns {string}
+ */
+const transferMoved = ({ transfer, localise }) =>
+  localise('waste-balance-ledger:transferMoved', {
+    tonnage: formatTonnage(transfer.tonnage),
+    from: localise(`waste-balance-ledger:wasteBalances.${transfer.from}`),
+    to: localise(`waste-balance-ledger:wasteBalances.${transfer.to}`)
+  })
+
+/**
+ * The line beneath the event's name: the number of the note it concerns where
+ * that note has one, or what a transfer moved.
+ * @param {{ event: LedgerEvent, localise: Localise }} params
+ * @returns {string | null | undefined}
+ */
+const eventDetail = ({ event, localise }) =>
+  event.transfer
+    ? transferMoved({ transfer: event.transfer, localise })
+    : event.prn?.prnNumber
+
+/**
  * What the event concerns: its name, and beneath it the number of the note it
- * concerns where that note has one.
+ * concerns or what a transfer moved.
  *
  * The cell carries markup only where there is a second line to carry. An event
- * that names no numbered note stays a text cell, escaped by the table macro
+ * with nothing beneath its name stays a text cell, escaped by the table macro
  * rather than here.
  * @param {{
  *   event: LedgerEvent,
@@ -60,13 +85,13 @@ const eventName = ({ kind, localise, noteType }) =>
  */
 const eventCell = ({ event, localise, noteType }) => {
   const name = eventName({ kind: event.kind, localise, noteType })
-  const prnNumber = event.prn?.prnNumber
+  const detail = eventDetail({ event, localise })
 
-  if (!prnNumber) {
+  if (!detail) {
     return { text: name }
   }
 
-  return { html: `${escapeHtml(name)}<br>\n${escapeHtml(prnNumber)}` }
+  return { html: `${escapeHtml(name)}<br>\n${escapeHtml(detail)}` }
 }
 
 /**

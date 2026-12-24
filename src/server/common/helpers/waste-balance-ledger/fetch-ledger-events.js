@@ -4,6 +4,7 @@ import {
   registrationPath
 } from '#server/reports/helpers/report-paths.js'
 
+/** @import { WasteBalanceName } from './ledger-event-kinds.js' */
 /** @import { BackendToken } from '#server/common/helpers/backend-token.js' */
 /** @import { AccreditationKeys, RegistrationYearKeys } from '#server/reports/helpers/report-paths.js' */
 
@@ -37,7 +38,8 @@ import {
  * `summaryLog.id` is the id of the uploaded file, not of the log holding it.
  * @typedef {LedgerEventCommon & {
  *   summaryLog: { id: string, creditTotal: number },
- *   prn?: never
+ *   prn?: never,
+ *   transfer?: never
  * }} SummaryLogEvent
  */
 
@@ -51,12 +53,24 @@ import {
  * so does not have for its whole life.
  * @typedef {LedgerEventCommon & {
  *   prn: { id: string, prnNumber: string | null, tonnage: number },
- *   summaryLog?: never
+ *   summaryLog?: never,
+ *   transfer?: never
  * }} PrnEvent
  */
 
 /**
- * @typedef {SummaryLogEvent | PrnEvent} LedgerEvent
+ * An entry that moves tonnage from one waste balance to the other. Neither the
+ * total nor the available amount moves, so `tonnage` is the only place the
+ * amount transferred is stated.
+ * @typedef {LedgerEventCommon & {
+ *   transfer: { kind: string, tonnage: number, from: WasteBalanceName, to: WasteBalanceName },
+ *   prn?: never,
+ *   summaryLog?: never
+ * }} WasteBalanceTransferEvent
+ */
+
+/**
+ * @typedef {SummaryLogEvent | PrnEvent | WasteBalanceTransferEvent} LedgerEvent
  */
 
 /**
