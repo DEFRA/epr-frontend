@@ -46,17 +46,20 @@ describe('#toWasteBalancePanel', () => {
       rows: [
         {
           label: 'common:wasteBalance.decemberPanel.december',
-          amount: '200.00',
+          amount:
+            'common:wasteBalance.decemberPanel.amount {"tonnage":"200.00"}',
           testId: 'december-waste-balance'
         },
         {
           label: 'common:wasteBalance.decemberPanel.nonDecember',
-          amount: '1,034.50',
+          amount:
+            'common:wasteBalance.decemberPanel.amount {"tonnage":"1,034.50"}',
           testId: 'non-december-waste-balance'
         },
         {
           label: 'common:wasteBalance.decemberPanel.total',
-          amount: '1,234.50',
+          amount:
+            'common:wasteBalance.decemberPanel.amount {"tonnage":"1,234.50"}',
           testId: 'total-waste-balance'
         }
       ],

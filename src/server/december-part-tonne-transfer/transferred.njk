@@ -6,7 +6,7 @@
   <div class="govuk-grid-column-two-thirds">
     <div class="govuk-panel govuk-panel--confirmation">
       <h1 class="govuk-panel__title">{{ heading }}</h1>
-      <div class="govuk-panel__body" data-testid="balances-after-transfer">
+      <div class="govuk-panel__body govuk-!-font-size-24 govuk-!-font-weight-bold" data-testid="balances-after-transfer">
         {% for balance in balances %}
         {{ balance }}{% if not loop.last %}<br>{% endif %}
         {% endfor %}

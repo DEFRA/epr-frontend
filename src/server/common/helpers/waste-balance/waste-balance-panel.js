@@ -166,7 +166,10 @@ export const toWasteBalancePanel = ({
         localise,
         toDecemberBalanceBreakdown({ showsDecember: true, wasteBalance }),
         total,
-        formatTonnage
+        (tonnage) =>
+          localise('common:wasteBalance.decemberPanel.amount', {
+            tonnage: formatTonnage(tonnage)
+          })
       ),
       hint: localise('common:wasteBalance.decemberPanel.hint', {
         noteTypePlural

@@ -1827,14 +1827,14 @@ describe('#listPrnsController', () => {
     }) => {
       const { body } = await openList(server)
 
-      expect(byTestId(body, 'december-waste-balance')?.textContent).toContain(
-        '30.25'
+      expect(byTestId(body, 'december-waste-balance')?.textContent).toBe(
+        '30.25 tonnes'
       )
-      expect(
-        byTestId(body, 'non-december-waste-balance')?.textContent
-      ).toContain('120.25')
-      expect(byTestId(body, 'total-waste-balance')?.textContent).toContain(
-        '150.50'
+      expect(byTestId(body, 'non-december-waste-balance')?.textContent).toBe(
+        '120.25 tonnes'
+      )
+      expect(byTestId(body, 'total-waste-balance')?.textContent).toBe(
+        '150.50 tonnes'
       )
     })
 
