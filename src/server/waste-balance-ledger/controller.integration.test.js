@@ -252,6 +252,57 @@ describe('the waste balance ledger page', () => {
       }
     )
 
+    it('states what a transfer moved beneath its name, and that the available balance did not move', async ({
+      msw,
+      server
+    }) => {
+      msw.use(
+        http.get(accreditedLedgerUrl, () =>
+          HttpResponse.json(
+            ledgerOf([
+              {
+                number: 4,
+                kind: 'waste-balance-transferred',
+                createdAt: '2026-12-24T13:00:00.000Z',
+                transfer: {
+                  kind: 'decemberPartTonne',
+                  tonnage: 0.25,
+                  from: 'december',
+                  to: 'nonDecember'
+                },
+                balance: {
+                  opening: { total: 20.21, available: 20.21 },
+                  closing: { total: 20.21, available: 20.21 }
+                },
+                createdBy: {
+                  id: 'user-1',
+                  name: 'Ada Lovelace',
+                  email: 'ada@example.com'
+                }
+              }
+            ])
+          )
+        )
+      )
+
+      const { result } = await server.inject({
+        method: 'GET',
+        url: accreditedPath,
+        auth: regulator
+      })
+
+      expect(rowsOf(documentOf(asHtml(result)))).toStrictEqual([
+        [
+          '24 December 2026, 1:00pm',
+          'December part-tonne transferred\n0.25 tonnes from December to non-December',
+          'N/A',
+          '20.21',
+          'Ada Lovelace (ada@example.com)',
+          ''
+        ]
+      ])
+    })
+
     it('offers the workbook alone while the records are dark', async ({
       msw,
       server

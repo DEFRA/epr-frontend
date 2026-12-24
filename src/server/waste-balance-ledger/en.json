@@ -9,7 +9,8 @@
     "prn-creation-cancelled": "{{ noteType }} cancelled before issue",
     "prn-issued": "{{ noteType }} issued",
     "prn-rejected": "{{ noteType }} rejected",
-    "summary-log-submitted": "Summary log submitted"
+    "summary-log-submitted": "Summary log submitted",
+    "waste-balance-transferred": "December part-tonne transferred"
   },
   "heading": "Waste balance ledger",
   "noEvents": "Nothing has changed this waste balance yet.",
@@ -23,5 +24,10 @@
     "noMovement": "N/A",
     "tonnage": "Tonnage",
     "who": "Who"
+  },
+  "transferMoved": "{{ tonnage }} tonnes from {{ from }} to {{ to }}",
+  "wasteBalances": {
+    "december": "December",
+    "nonDecember": "non-December"
   }
 }
