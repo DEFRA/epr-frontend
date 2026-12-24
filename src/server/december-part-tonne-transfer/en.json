@@ -35,6 +35,6 @@
     "december": "December waste balance: {{tonnage}} tonnes",
     "nonDecember": "Non-December waste balance: {{tonnage}} tonnes",
     "total": "Total tonnage: {{tonnage}} tonnes",
-    "transferUntil": "You can transfer part-tonne increments into your non-December waste balance until {{lastDay}}."
+    "transferUntil": "You can transfer part-tonne increments into your non-December waste balance before {{time}} on {{date}}."
   }
 }

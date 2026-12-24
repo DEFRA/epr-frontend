@@ -3,20 +3,16 @@ import Boom from '@hapi/boom'
 import { statusCodes } from '#server/common/constants/status-codes.js'
 import { toCalendarDate } from '#server/common/helpers/calendar-date.js'
 import { answersActivityWindow } from '#server/common/test-helpers/activity-window.js'
-import { answersDecemberWasteDeclarationWindow } from '#server/common/test-helpers/december-waste-declaration-window.js'
+import {
+  answersDecemberWasteDeclarationWindow,
+  prnWindowClosesAt
+} from '#server/common/test-helpers/december-waste-declaration-window.js'
 import { RELEVANT_YEAR_CLOSED } from '#server/prns/helpers/issuing-window-closed.js'
 
 /**
  * @import { SetupServer } from 'msw/node'
- * @import { CalendarDate } from '#server/common/helpers/calendar-date.js'
  * @import { ActivityWindowAnswer } from '#server/common/test-helpers/activity-window.js'
  */
-
-/**
- * When the PRN windows close on their last day.
- * @param {CalendarDate} to
- */
-export const prnWindowClosesAt = (to) => `${to}T23:30:00.000Z`
 
 /**
  * Answers the PRN issuing window beside an accreditation's PRNs as the backend

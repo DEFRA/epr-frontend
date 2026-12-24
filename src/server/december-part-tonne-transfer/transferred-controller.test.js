@@ -59,7 +59,7 @@ describe('the Transfer complete page', () => {
       'December waste balance: 120.00 tonnes Non-December waste balance: 380.35 tonnes Total tonnage: 500.35 tonnes'
     )
     expect(main.textContent).toContain(
-      'You can transfer part-tonne increments into your non-December waste balance until 31 January 2027.'
+      'You can transfer part-tonne increments into your non-December waste balance before 11:30pm on 31 January 2027.'
     )
     expect(
       getByRole(main, 'button', { name: 'Return to dashboard' }).getAttribute(

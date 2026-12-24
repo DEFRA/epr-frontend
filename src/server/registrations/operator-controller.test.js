@@ -10,11 +10,11 @@ import {
 } from '#server/common/helpers/calendar-date.js'
 import { formatDate } from '#server/common/helpers/format-date.js'
 import { formatTime, UK_TIME_ZONE } from '#server/common/helpers/format-time.js'
+import { answersPrnIssuingWindow } from '#server/common/test-helpers/prn-issuing-window.js'
 import {
-  answersPrnIssuingWindow,
+  answersDecemberWasteDeclarationWindow,
   prnWindowClosesAt
-} from '#server/common/test-helpers/prn-issuing-window.js'
-import { answersDecemberWasteDeclarationWindow } from '#server/common/test-helpers/december-waste-declaration-window.js'
+} from '#server/common/test-helpers/december-waste-declaration-window.js'
 import { ACTIVITY_WINDOW_STATUS } from '#server/common/enums/activity-window-status.js'
 import { answersSummaryLogUploadWindow } from '#server/common/test-helpers/summary-log-upload-window.js'
 import { it } from '#vite/fixtures/server.js'

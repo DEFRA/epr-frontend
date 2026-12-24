@@ -1,5 +1,6 @@
 import {
   findActivityWindow,
+  findTimedActivityWindow,
   isActivityWindowOpen
 } from '#server/common/helpers/activity-window.js'
 import { registrationPath } from '#server/reports/helpers/report-paths.js'
@@ -13,6 +14,19 @@ export const decemberWasteDeclarationWindowAddress = ({ keys, year }) => ({
   type: 'decemberWasteDeclarationWindows',
   path: `${registrationPath(keys)}/accreditations/${year}/packaging-recycling-notes/december-waste-declaration-window`
 })
+
+/**
+ * The window with the instant it closes, or null where the year has no
+ * accreditation.
+ * @param {{ keys: RegistrationKeys, year: Year }} key
+ * @param {BackendToken} backendToken
+ * @returns {Promise<TimedActivityWindow | null>}
+ */
+export const findDecemberWasteDeclarationWindow = (key, backendToken) =>
+  findTimedActivityWindow(
+    decemberWasteDeclarationWindowAddress(key),
+    backendToken
+  )
 
 /**
  * @param {AccreditationKeys} keys
@@ -33,7 +47,7 @@ export const isDecemberWasteDeclarationWindowOpen = async (
   )
 
 /**
- * @import { ActivityWindowAddress } from '#server/common/helpers/activity-window.js'
+ * @import { ActivityWindowAddress, TimedActivityWindow } from '#server/common/helpers/activity-window.js'
  * @import { BackendToken } from '#server/common/helpers/backend-token.js'
  * @import { Year } from '#server/common/helpers/year.js'
  * @import { AccreditationKeys, RegistrationKeys } from '#server/reports/helpers/report-paths.js'

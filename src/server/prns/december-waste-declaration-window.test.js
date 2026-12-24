@@ -12,6 +12,7 @@ import { test } from '#vite/fixtures/server.js'
 
 import {
   decemberWasteDeclarationWindowAddress,
+  findDecemberWasteDeclarationWindow,
   isDecemberWasteDeclarationWindowOpen
 } from './december-waste-declaration-window.js'
 
@@ -29,6 +30,34 @@ describe(decemberWasteDeclarationWindowAddress, () => {
     expect(
       decemberWasteDeclarationWindowAddress({ keys, year: toYear(2026) })
     ).toStrictEqual({ type: 'decemberWasteDeclarationWindows', path })
+  })
+})
+
+describe(findDecemberWasteDeclarationWindow, () => {
+  test('reads the window with the instant it closes', async ({ msw }) => {
+    const requests = answersDecemberWasteDeclarationWindow(msw)
+
+    await expect(
+      findDecemberWasteDeclarationWindow(
+        { keys, year: toYear(2026) },
+        backendToken
+      )
+    ).resolves.toStrictEqual({
+      status: 'open',
+      period: { to: '2027-01-31', closesAt: '2027-01-31T23:30:00.000Z' }
+    })
+    expect(requests.map((url) => new URL(url).pathname)).toStrictEqual([path])
+  })
+
+  test('is null when the accreditation has no window', async ({ msw }) => {
+    answersDecemberWasteDeclarationWindow(msw, { found: false })
+
+    await expect(
+      findDecemberWasteDeclarationWindow(
+        { keys, year: toYear(2026) },
+        backendToken
+      )
+    ).resolves.toBeNull()
   })
 })
 
