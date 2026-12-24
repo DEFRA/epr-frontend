@@ -294,7 +294,7 @@ describe('the waste balance ledger page', () => {
       expect(rowsOf(documentOf(asHtml(result)))).toStrictEqual([
         [
           '24 December 2026, 1:00pm',
-          'December part-tonne transferred\n0.25 tonnes from December to non-December',
+          'Waste balance transfer\n0.25 tonnes from December to non-December',
           'N/A',
           '20.21',
           'Ada Lovelace (ada@example.com)',

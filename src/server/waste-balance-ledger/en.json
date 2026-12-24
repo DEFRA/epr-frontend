@@ -10,7 +10,7 @@
     "prn-issued": "{{ noteType }} issued",
     "prn-rejected": "{{ noteType }} rejected",
     "summary-log-submitted": "Summary log submitted",
-    "waste-balance-transferred": "December part-tonne transferred"
+    "waste-balance-transferred": "Waste balance transfer"
   },
   "heading": "Waste balance ledger",
   "noEvents": "Nothing has changed this waste balance yet.",
