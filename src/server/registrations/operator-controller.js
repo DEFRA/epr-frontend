@@ -1,6 +1,7 @@
 import { config } from '#config/config.js'
 import { LEDGER_KINDS } from '#domain/ledger-kinds.js'
 import { hasWriteScope } from '#server/auth/scopes.js'
+import { decemberPartTonneTransferPathFor } from '#server/december-part-tonne-transfer/index.js'
 import { errorCodes } from '#server/common/enums/error-codes.js'
 import {
   isActivityWindowClosed,
@@ -486,7 +487,12 @@ const buildViewModel = ({
       issuingWindowClosed,
       noteTypePlural,
       year,
-      localise: request.t
+      localise: request.t,
+      transferPath: decemberPartTonneTransferPathFor(
+        request,
+        keys,
+        accreditation
+      )
     })
   }
 }

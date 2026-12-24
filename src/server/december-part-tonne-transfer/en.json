@@ -1,0 +1,40 @@
+{
+  "confirm": {
+    "pageTitle": "Are you sure that you want to make this transfer?",
+    "heading": "Are you sure that you want to make this transfer?",
+    "cannotBeUndone": "Waste balance transfers cannot be undone.",
+    "question": "Do you definitely want to transfer {{tonnage}} tonnes from your December waste balance into your non-December waste balance?",
+    "ifYouMake": "If you make the transfer, your",
+    "decemberWillBe": "December waste balance will be {{tonnage}} tonnes",
+    "nonDecemberWillBe": "non-December waste balance will be {{tonnage}} tonnes",
+    "totalStill": "total tonnage will still be {{tonnage}} tonnes",
+    "yes": "Yes, transfer {{tonnage}} tonnes to our non-December waste balance",
+    "no": "No, do not make the transfer",
+    "continue": "Continue",
+    "cancel": "Cancel",
+    "errorSummaryTitle": "There is a problem",
+    "chooseOne": "Select yes if you want to make this transfer"
+  },
+  "notCompleted": {
+    "pageTitle": "This transfer cannot be completed",
+    "heading": "This transfer cannot be completed",
+    "changed": "Your waste balance has changed since you said that you wanted to transfer {{tonnage}} tonnes to your non-December waste balance.",
+    "returnToDecide": "Return to the material dashboard to decide whether you still want to make a balance transfer.",
+    "notAllowed": "You cannot transfer {{tonnage}} tonnes to your non-December waste balance at the moment."
+  },
+  "panel": {
+    "youCan": "You can:",
+    "createFromEither": "create {{noteTypePlural}} from either of your waste balances",
+    "link": "transfer the part-tonne increment from your December waste balance",
+    "afterLink": "into your non-December waste balance (for example, if your December balance was 5.75 you could add the .75 into your non-December balance)"
+  },
+  "returnToDashboard": "Return to dashboard",
+  "transferred": {
+    "pageTitle": "Waste balance transfer complete",
+    "heading": "Waste balance transfer complete",
+    "december": "December waste balance: {{tonnage}} tonnes",
+    "nonDecember": "Non-December waste balance: {{tonnage}} tonnes",
+    "total": "Total tonnage: {{tonnage}} tonnes",
+    "transferUntil": "You can transfer part-tonne increments into your non-December waste balance before {{time}} on {{date}}."
+  }
+}

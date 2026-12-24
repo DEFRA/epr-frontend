@@ -21,7 +21,18 @@
     </dl>
   </div>
   <div class="epr-waste-balance-banner__hint">
+    {% if wasteBalance.transfer %}
+    <p class="govuk-body">{{ wasteBalance.transfer.intro }}</p>
+    <ul class="govuk-list govuk-list--bullet govuk-!-margin-bottom-0">
+      <li>{{ wasteBalance.transfer.canCreate }}</li>
+      <li>
+        <a href="{{ wasteBalance.transfer.link.href }}" class="govuk-link" data-testid="december-part-tonne-transfer-link">{{ wasteBalance.transfer.link.text }}</a>
+        {{ wasteBalance.transfer.afterLink }}
+      </li>
+    </ul>
+    {% else %}
     <p class="govuk-body govuk-!-margin-bottom-0">{{ wasteBalance.hint }}</p>
+    {% endif %}
   </div>
 </div>
 {% else %}

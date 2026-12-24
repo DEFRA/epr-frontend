@@ -463,6 +463,115 @@ describe('backend-client', () => {
           })
         ).rejects.toBeInstanceOf(Mapped)
       })
+
+      it("should send the call's content type and If-Match", async ({
+        msw
+      }) => {
+        /** @type {{ contentType: string | null, ifMatch: string | null }[]} */
+        const requests = []
+        msw.use(
+          http.post(`${backendUrl}/v1/thing`, ({ request }) => {
+            requests.push({
+              contentType: request.headers.get('content-type'),
+              ifMatch: request.headers.get('if-match')
+            })
+            return new HttpResponse(null, { status: 204 })
+          })
+        )
+
+        await backend(token).post(
+          '/v1/thing',
+          { data: { type: 'things' } },
+          { contentType: 'application/vnd.api+json', ifMatch: '"6"' }
+        )
+
+        expect(requests).toStrictEqual([
+          { contentType: 'application/vnd.api+json', ifMatch: '"6"' }
+        ])
+      })
+
+      it('should send no If-Match unless the call gives one', async ({
+        msw
+      }) => {
+        /** @type {(string | null)[]} */
+        const ifMatches = []
+        msw.use(
+          http.post(`${backendUrl}/v1/thing`, ({ request }) => {
+            ifMatches.push(request.headers.get('if-match'))
+            return new HttpResponse(null, { status: 204 })
+          })
+        )
+
+        await backend(token).post('/v1/thing', {})
+
+        expect(ifMatches).toStrictEqual([null])
+      })
+    })
+
+    describe('getWithVersion', () => {
+      it('should read the body with the version its ETag gives', async ({
+        msw
+      }) => {
+        msw.use(
+          http.get(`${backendUrl}/v1/thing`, () =>
+            HttpResponse.json({ amount: 5 }, { headers: { etag: '"7"' } })
+          )
+        )
+
+        const result = await backend(token).getWithVersion('/v1/thing')
+
+        expect(result).toStrictEqual({ body: { amount: 5 }, version: '"7"' })
+      })
+
+      it('should give the body to parse', async ({ msw }) => {
+        msw.use(
+          http.get(`${backendUrl}/v1/thing`, () =>
+            HttpResponse.json({ amount: 5 }, { headers: { etag: '"7"' } })
+          )
+        )
+
+        const result = await backend(token).getWithVersion('/v1/thing', {
+          parse: (payload) => ({ parsed: payload })
+        })
+
+        expect(result).toStrictEqual({
+          body: { parsed: { amount: 5 } },
+          version: '"7"'
+        })
+      })
+
+      it('should reject as a bad gateway when the backend gives no ETag', async ({
+        msw
+      }) => {
+        msw.use(
+          http.get(`${backendUrl}/v1/thing`, () =>
+            HttpResponse.json({ amount: 5 })
+          )
+        )
+
+        await expect(
+          backend(token).getWithVersion('/v1/thing')
+        ).rejects.toMatchObject({
+          isBoom: true,
+          output: { statusCode: 502 },
+          message: `Backend gave no version for: ${backendUrl}/v1/thing`
+        })
+      })
+
+      it('should reject with the refusal the backend answers', async ({
+        msw
+      }) => {
+        msw.use(
+          http.get(
+            `${backendUrl}/v1/thing`,
+            () => new HttpResponse(null, { status: 404 })
+          )
+        )
+
+        await expect(
+          backend(token).getWithVersion('/v1/thing')
+        ).rejects.toMatchObject({ isBoom: true, output: { statusCode: 404 } })
+      })
     })
 
     describe('redirect', () => {

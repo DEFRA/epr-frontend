@@ -14,11 +14,29 @@ import { toDecemberBalanceBreakdown } from './december-balance.js'
  */
 
 /**
+ * The offer to transfer the December part-tonne into the non-December
+ * balance, read as "You can:" then a list of the two things the operator can
+ * do, the second being the link.
+ * @typedef {{
+ *   intro: string,
+ *   canCreate: string,
+ *   link: { href: string, text: string },
+ *   afterLink: string
+ * }} DecemberPartTonneTransferOffer
+ */
+
+/**
  * The balance panel on the accreditation homepage and the PRN list: one
  * figure, or a figure per row.
  * @typedef {(
  *   { kind: 'available', title: string, amount: string, hint: string }
- *   | { kind: 'breakdown', title: string, rows: WasteBalanceRow[], hint: string }
+ *   | {
+ *       kind: 'breakdown',
+ *       title: string,
+ *       rows: WasteBalanceRow[],
+ *       hint: string,
+ *       transfer?: DecemberPartTonneTransferOffer
+ *     }
  * )} WasteBalancePanel
  */
 
@@ -29,9 +47,39 @@ import { toDecemberBalanceBreakdown } from './december-balance.js'
  *   issuingWindowClosed: boolean,
  *   noteTypePlural: 'PRNs' | 'PERNs',
  *   year: Year,
- *   localise: (key: string, params?: object) => string
+ *   localise: (key: string, params?: object) => string,
+ *   transferPath: string | null
  * }} WasteBalancePanelFacts
  */
+
+/**
+ * The transfer the panel offers, where the session may transfer and the
+ * December balance has a part-tonne.
+ * @param {Pick<WasteBalancePanelFacts, 'wasteBalance' | 'noteTypePlural' | 'localise' | 'transferPath'>} facts
+ * @returns {DecemberPartTonneTransferOffer | undefined}
+ */
+const transferOfferOf = ({
+  wasteBalance,
+  noteTypePlural,
+  localise,
+  transferPath
+}) =>
+  transferPath !== null && (wasteBalance?.decemberPartTonne ?? 0) > 0
+    ? {
+        intro: localise('december-part-tonne-transfer:panel.youCan'),
+        canCreate: localise(
+          'december-part-tonne-transfer:panel.createFromEither',
+          {
+            noteTypePlural
+          }
+        ),
+        link: {
+          href: transferPath,
+          text: localise('december-part-tonne-transfer:panel.link')
+        },
+        afterLink: localise('december-part-tonne-transfer:panel.afterLink')
+      }
+    : undefined
 
 /**
  * @param {WasteBalancePanelFacts['localise']} localise
@@ -78,7 +126,8 @@ export const toWasteBalancePanel = ({
   issuingWindowClosed,
   noteTypePlural,
   year,
-  localise
+  localise,
+  transferPath
 }) => {
   const total = wasteBalance?.availableAmount ?? 0
 
@@ -103,6 +152,13 @@ export const toWasteBalancePanel = ({
   }
 
   if (showsDecemberPool(decemberPool)) {
+    const transfer = transferOfferOf({
+      wasteBalance,
+      noteTypePlural,
+      localise,
+      transferPath
+    })
+
     return {
       kind: 'breakdown',
       title: localise('common:wasteBalance.decemberPanel.title'),
@@ -110,11 +166,15 @@ export const toWasteBalancePanel = ({
         localise,
         toDecemberBalanceBreakdown({ showsDecember: true, wasteBalance }),
         total,
-        formatTonnage
+        (tonnage) =>
+          localise('common:wasteBalance.decemberPanel.amount', {
+            tonnage: formatTonnage(tonnage)
+          })
       ),
       hint: localise('common:wasteBalance.decemberPanel.hint', {
         noteTypePlural
-      })
+      }),
+      ...(transfer && { transfer })
     }
   }
 

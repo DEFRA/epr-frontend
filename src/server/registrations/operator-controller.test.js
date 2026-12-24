@@ -10,11 +10,11 @@ import {
 } from '#server/common/helpers/calendar-date.js'
 import { formatDate } from '#server/common/helpers/format-date.js'
 import { formatTime, UK_TIME_ZONE } from '#server/common/helpers/format-time.js'
+import { answersPrnIssuingWindow } from '#server/common/test-helpers/prn-issuing-window.js'
 import {
-  answersPrnIssuingWindow,
+  answersDecemberWasteDeclarationWindow,
   prnWindowClosesAt
-} from '#server/common/test-helpers/prn-issuing-window.js'
-import { answersDecemberWasteDeclarationWindow } from '#server/common/test-helpers/december-waste-declaration-window.js'
+} from '#server/common/test-helpers/december-waste-declaration-window.js'
 import { ACTIVITY_WINDOW_STATUS } from '#server/common/enums/activity-window-status.js'
 import { answersSummaryLogUploadWindow } from '#server/common/test-helpers/summary-log-upload-window.js'
 import { it } from '#vite/fixtures/server.js'
@@ -1853,5 +1853,101 @@ describe('the PRNs card and waste balance once the issuing window has closed', (
     expect(queryByTestId(body, 'total-waste-balance')?.textContent).toBe(
       '1,234.50 tonnes (no longer available)'
     )
+  })
+})
+
+describe('the December part-tonne transfer on the waste balance panel', () => {
+  const withPartTonne = () =>
+    HttpResponse.json({
+      [accreditationNumber]: {
+        amount: 500.35,
+        availableAmount: 500.35,
+        decemberAvailableAmount: 120.25,
+        decemberPartTonne: 0.25,
+        nonDecemberAvailableAmount: 380.1
+      }
+    })
+
+  beforeEach(() => {
+    pointAtWs2()
+    config.set('featureFlags.decemberPartTonneTransfer', true)
+  })
+
+  afterEach(() => {
+    restoreTheWs2BaseUrl()
+    config.set('featureFlags.decemberPartTonneTransfer', false)
+  })
+
+  it('links to the transfer of the December part-tonne', async ({
+    server,
+    msw
+  }) => {
+    backendHolds(msw, {
+      balances: withPartTonne,
+      declarationWindow: ACTIVITY_WINDOW_STATUS.OPEN
+    })
+
+    const { body } = await visit(server)
+
+    expect(
+      hrefOf(
+        body,
+        'transfer the part-tonne increment from your December waste balance'
+      )
+    ).toBe(`${accreditationPath}/december-part-tonne-transfer`)
+    expect(
+      queryByTestId(body, 'december-balance-panel')?.textContent
+    ).toContain('create PRNs from either of your waste balances')
+  })
+
+  it('offers a session that cannot write no transfer', async ({
+    server,
+    msw
+  }) => {
+    backendHolds(msw, {
+      balances: withPartTonne,
+      declarationWindow: ACTIVITY_WINDOW_STATUS.OPEN
+    })
+
+    const { body } = await visit(server, {
+      auth: buildMockAuth({
+        linkedOrganisationId: organisationId,
+        scope: [SCOPES.organisationRead]
+      })
+    })
+
+    expect(queryByTestId(body, 'december-part-tonne-transfer-link')).toBeNull()
+  })
+
+  it('offers a suspended accreditation no transfer', async ({
+    server,
+    msw
+  }) => {
+    backendHolds(msw, {
+      registration: {
+        ...reprocessor,
+        accreditations: {
+          [year]: accreditationWith('suspended', ['approved', 'suspended'])
+        }
+      },
+      balances: withPartTonne,
+      declarationWindow: ACTIVITY_WINDOW_STATUS.OPEN
+    })
+
+    const { body } = await visit(server)
+
+    expect(queryByTestId(body, 'december-part-tonne-transfer-link')).toBeNull()
+  })
+
+  it('offers no transfer while the feature is off', async ({ server, msw }) => {
+    config.set('featureFlags.decemberPartTonneTransfer', false)
+    backendHolds(msw, {
+      balances: withPartTonne,
+      declarationWindow: ACTIVITY_WINDOW_STATUS.OPEN
+    })
+
+    const { body } = await visit(server)
+
+    expect(queryByTestId(body, 'december-part-tonne-transfer-link')).toBeNull()
   })
 })

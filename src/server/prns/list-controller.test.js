@@ -1,3 +1,5 @@
+import { config } from '#config/config.js'
+import { ACCREDITATION_STATUS } from '#domain/organisations/model.js'
 import { toYear } from '#server/common/helpers/year.js'
 import { toAccreditationNumber } from '#server/common/helpers/accreditation-number.js'
 import { toOrganisationNumber } from '#server/common/helpers/organisation-number.js'
@@ -38,7 +40,7 @@ import {
 } from '@testing-library/dom'
 import Boom from '@hapi/boom'
 import { JSDOM } from 'jsdom'
-import { describe, expect, vi } from 'vitest'
+import { afterEach, describe, expect, vi } from 'vitest'
 
 vi.mock(
   import('#server/common/helpers/organisations/fetch-registration-with-accreditation.js')
@@ -1825,14 +1827,14 @@ describe('#listPrnsController', () => {
     }) => {
       const { body } = await openList(server)
 
-      expect(byTestId(body, 'december-waste-balance')?.textContent).toContain(
-        '30.25'
+      expect(byTestId(body, 'december-waste-balance')?.textContent).toBe(
+        '30.25 tonnes'
       )
-      expect(
-        byTestId(body, 'non-december-waste-balance')?.textContent
-      ).toContain('120.25')
-      expect(byTestId(body, 'total-waste-balance')?.textContent).toContain(
-        '150.50'
+      expect(byTestId(body, 'non-december-waste-balance')?.textContent).toBe(
+        '120.25 tonnes'
+      )
+      expect(byTestId(body, 'total-waste-balance')?.textContent).toBe(
+        '150.50 tonnes'
       )
     })
 
@@ -1858,6 +1860,57 @@ describe('#listPrnsController', () => {
       const { body } = await openList(server)
 
       expect(byTestId(body, 'waste-balance-amount')).toBeNull()
+    })
+
+    describe('with December part-tonne transfers on', () => {
+      beforeEach(() => {
+        config.set('featureFlags.decemberPartTonneTransfer', true)
+        vi.mocked(fetchPrnWasteBalance).mockResolvedValue(
+          asWasteBalance({
+            amount: 300,
+            availableAmount: 150.5,
+            decemberAmount: 50,
+            decemberAvailableAmount: 30.25,
+            decemberPartTonne: 0.25,
+            nonDecemberAvailableAmount: 120.25
+          })
+        )
+      })
+
+      afterEach(() => {
+        config.set('featureFlags.decemberPartTonneTransfer', false)
+      })
+
+      it('links to the December part-tonne transfer from the panel', async ({
+        server
+      }) => {
+        const { body } = await openList(server)
+
+        expect(
+          byTestId(body, 'december-part-tonne-transfer-link')?.getAttribute(
+            'href'
+          )
+        ).toBe(
+          '/organisations/500001/registrations/R26ER5000010001GL/accreditations/2026/december-part-tonne-transfer'
+        )
+      })
+
+      it('offers a suspended accreditation no transfer', async ({ server }) => {
+        vi.mocked(fetchRequiredAccreditation).mockResolvedValue({
+          ...fixtureReprocessor,
+          accreditation: buildAccreditationView({
+            accreditationNumber: toAccreditationNumber('A26ER5000010001GL'),
+            status: {
+              current: ACCREDITATION_STATUS.SUSPENDED,
+              timeline: []
+            }
+          })
+        })
+
+        const { body } = await openList(server)
+
+        expect(byTestId(body, 'december-part-tonne-transfer-link')).toBeNull()
+      })
     })
 
     it('tells an exporter it can create PERNs from either balance', async ({

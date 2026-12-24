@@ -3,8 +3,15 @@ import { answersActivityWindow } from '#server/common/test-helpers/activity-wind
 
 /**
  * @import { SetupServer } from 'msw/node'
+ * @import { CalendarDate } from '#server/common/helpers/calendar-date.js'
  * @import { ActivityWindowAnswer } from '#server/common/test-helpers/activity-window.js'
  */
+
+/**
+ * When the PRN windows close on their last day.
+ * @param {CalendarDate} to
+ */
+export const prnWindowClosesAt = (to) => `${to}T23:30:00.000Z`
 
 /**
  * Answers the December waste declaration window beside an accreditation's
@@ -20,7 +27,8 @@ export const answersDecemberWasteDeclarationWindow = (msw, answer) =>
       paths: [
         '/accreditations/:year/packaging-recycling-notes/december-waste-declaration-window'
       ],
-      to: toCalendarDate('2027-01-31')
+      to: toCalendarDate('2027-01-31'),
+      closesAtOn: prnWindowClosesAt
     },
     answer
   )

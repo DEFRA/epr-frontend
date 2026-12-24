@@ -1,3 +1,4 @@
+import { decemberPartTonneTransferPathFor } from '#server/december-part-tonne-transfer/index.js'
 import { fetchRequiredAccreditation } from '#server/common/helpers/organisations/fetch-registration-with-accreditation.js'
 import { getNoteTypeDisplayNames } from '#server/common/helpers/prns/registration-helpers.js'
 import { readDecemberPool } from '#server/common/helpers/waste-balance/december-balance.js'
@@ -52,7 +53,12 @@ export const listController = {
         issuingWindowClosed,
         noteTypePlural: getNoteTypeDisplayNames(registration).noteTypePlural,
         year: keys.year,
-        localise: request.t
+        localise: request.t,
+        transferPath: decemberPartTonneTransferPathFor(
+          request,
+          keys,
+          accreditation
+        )
       })
     })
   }
