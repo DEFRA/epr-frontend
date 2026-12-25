@@ -93,7 +93,7 @@
     "openid-client": "6.9.1",
     "pino": "10.4.0",
     "pino-pretty": "13.2.0",
-    "to-words": "7.7.0"
+    "to-words": "7.7.1"
   },
   "devDependencies": {
     "@babel/cli": "8.1.7",
