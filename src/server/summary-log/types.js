@@ -213,7 +213,8 @@
  * @typedef {{
  *   count: number,
  *   added: { count: number, sections: LoadSectionViewModel[] },
- *   reduced: { count: number, sections: LoadSectionViewModel[] }
+ *   reduced: { count: number, sections: LoadSectionViewModel[] },
+ *   corrected: { count: number, otherCount: number, sections: LoadSectionViewModel[] }
  * }} BalanceAffectingViewModel
  */
 
@@ -267,6 +268,23 @@
  */
 
 /**
+ * A row in this upload (rowId) that gives a previous-year row
+ * (previousYearRowId) differently after that year's correction deadline, with
+ * each column it corrects.
+ * @typedef {{
+ *   wasteRecordType: WasteRecordType,
+ *   rowId: RowId,
+ *   previousYearRowId: RowId,
+ *   fields: { field: string }[]
+ * }} PreviousYearCorrectedRow
+ * @typedef {{
+ *   previousYear: Year,
+ *   count: number,
+ *   rows: PreviousYearCorrectedRow[]
+ * }} PreviousYearCorrectionsAfterDeadline
+ */
+
+/**
  * View model for one change type (added or adjusted) within a period. Null when
  * the total count is zero so the template hides the section.
  * @typedef {{
@@ -300,6 +318,7 @@
  *   affectedLaterYearRows?: AffectedLaterYearRows,
  *   ledgerAccreditation?: LedgerAccreditation,
  *   loads?: RawLoads,
+ *   previousYearCorrectionsAfterDeadline?: PreviousYearCorrectionsAfterDeadline,
  *   loadsByReportingPeriod?: LoadsByReportingPeriod,
  *   processingType?: ProcessingType
  *   status: string,

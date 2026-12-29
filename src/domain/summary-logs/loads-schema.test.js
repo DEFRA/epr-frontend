@@ -272,3 +272,48 @@ describe('summaryLogStatusResponseSchema validation', () => {
     })
   })
 })
+
+describe('previousYearCorrectionsAfterDeadline', () => {
+  const previousYearCorrectionsAfterDeadline = {
+    previousYear: 2026,
+    count: 1,
+    rows: [
+      {
+        wasteRecordType: 'exported',
+        rowId: '1001',
+        previousYearRowId: '1500',
+        fields: [{ field: 'DID_WASTE_PASS_THROUGH_AN_INTERIM_SITE' }]
+      }
+    ]
+  }
+
+  it('keeps the previous-year corrections after the deadline when stripping unknown keys', () => {
+    const { error, value } = summaryLogStatusResponseSchema.validate(
+      { status: 'validated', year: 2027, previousYearCorrectionsAfterDeadline },
+      { stripUnknown: true }
+    )
+
+    expect(error).toBeUndefined()
+    expect(value.previousYearCorrectionsAfterDeadline).toStrictEqual(
+      previousYearCorrectionsAfterDeadline
+    )
+  })
+
+  it('rejects a corrected row without the previous year row ID', () => {
+    const { previousYearRowId: _, ...rowWithoutLink } =
+      previousYearCorrectionsAfterDeadline.rows[0]
+
+    const { error } = summaryLogStatusResponseSchema.validate({
+      status: 'validated',
+      year: 2027,
+      previousYearCorrectionsAfterDeadline: {
+        ...previousYearCorrectionsAfterDeadline,
+        rows: [rowWithoutLink]
+      }
+    })
+
+    expect(error?.message).toBe(
+      '"previousYearCorrectionsAfterDeadline.rows[0].previousYearRowId" is required'
+    )
+  })
+})

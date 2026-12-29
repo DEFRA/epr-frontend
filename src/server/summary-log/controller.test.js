@@ -6176,6 +6176,267 @@ describe('summary log check view', () => {
       }
     )
   })
+
+  describe('rows that correct a 2026 row after the correction deadline', () => {
+    const CORRECTION =
+      "The 'Did waste pass through an interim site' data is different from that in row 1500 of your 2026 summary log. Your 2027 data will be used because your 2026 log is now closed."
+
+    const previousYearCorrectionsAfterDeadline = {
+      previousYear: 2026,
+      count: 1,
+      rows: [
+        {
+          wasteRecordType: /** @type {const} */ ('exported'),
+          rowId: '1001',
+          previousYearRowId: '1500',
+          fields: [{ field: 'DID_WASTE_PASS_THROUGH_AN_INTERIM_SITE' }]
+        }
+      ]
+    }
+
+    const loadRow = (overrides = {}) => ({
+      rowId: '1001',
+      wasteRecordType: 'exported',
+      exclusionReasons: [],
+      tonnageDelta: 3,
+      ...overrides
+    })
+
+    const balanceAffecting = (rows) => ({
+      ...ZERO_CHANGE,
+      balanceAffecting: {
+        count: rows.length,
+        tonnageDelta: rows.reduce((sum, row) => sum + row.tonnageDelta, 0),
+        rows
+      }
+    })
+
+    const nonBalanceAffecting = (rows) => ({
+      ...ZERO_CHANGE,
+      nonBalanceAffecting: { count: rows.length, rows }
+    })
+
+    const givenCheckPage = ({
+      openPeriodLoads = emptyPeriod(),
+      closedPeriodLoads = emptyPeriod(),
+      ...overrides
+    }) => {
+      mockFetchSummaryLogStatus.mockResolvedValueOnce({
+        status: summaryLogStatuses.validated,
+        year: 2027,
+        ledgerAccreditation: accreditedLedger,
+        processingType: 'EXPORTER',
+        loadsByReportingPeriod: { openPeriodLoads, closedPeriodLoads },
+        previousYearCorrectionsAfterDeadline,
+        ...overrides
+      })
+    }
+
+    const rowBullets = (main) =>
+      [...main.querySelectorAll('li')]
+        .map((li) => li.textContent.replaceAll(/\s+/g, ' ').trim())
+        .filter((text) => text.startsWith('Row ID'))
+
+    it.for([
+      {
+        bucket: 'an adjusted open period load that added to the waste balance',
+        openPeriodLoads: {
+          added: ZERO_CHANGE,
+          adjusted: balanceAffecting([loadRow()])
+        }
+      },
+      {
+        bucket: 'an adjusted open period load that reduced the waste balance',
+        openPeriodLoads: {
+          added: ZERO_CHANGE,
+          adjusted: balanceAffecting([loadRow({ tonnageDelta: -3 })])
+        }
+      },
+      {
+        bucket: 'an adjustment not relevant to the waste balance',
+        openPeriodLoads: {
+          added: ZERO_CHANGE,
+          adjusted: nonBalanceAffecting([loadRow({ tonnageDelta: 0 })])
+        }
+      },
+      {
+        bucket: 'a new load that will not add to the waste balance',
+        openPeriodLoads: {
+          added: nonBalanceAffecting([loadRow({ tonnageDelta: 0 })]),
+          adjusted: ZERO_CHANGE
+        }
+      },
+      {
+        bucket: 'an adjusted closed period load',
+        closedPeriodLoads: {
+          added: ZERO_CHANGE,
+          adjusted: balanceAffecting([loadRow()])
+        }
+      }
+    ])(
+      'shows the correction on the row for $bucket',
+      async ({ bucket: _, ...loads }, { server }) => {
+        givenCheckPage(loads)
+
+        const { main } = await renderMain(server)
+
+        expect(rowBullets(main)).toStrictEqual([`Row ID: 1001. ${CORRECTION}`])
+      }
+    )
+
+    it('lists only the corrected new loads that add to the waste balance, then says why the others are not shown', async ({
+      server
+    }) => {
+      givenCheckPage({
+        openPeriodLoads: {
+          added: balanceAffecting([
+            loadRow(),
+            loadRow({ rowId: '1002' }),
+            loadRow({ rowId: '1003' })
+          ]),
+          adjusted: ZERO_CHANGE
+        }
+      })
+
+      const { main } = await renderMain(server)
+
+      expect({
+        disclosure: Boolean(queryByText(main, 'Show 1 load')),
+        bullets: rowBullets(main),
+        others: Boolean(
+          queryByText(
+            main,
+            'The other 2 loads are not shown as they include all the required summary log data without any issues.'
+          )
+        ),
+        allData: Boolean(
+          queryByText(
+            main,
+            'The loads include all the required summary log data.'
+          )
+        )
+      }).toStrictEqual({
+        disclosure: true,
+        bullets: [`Row ID: 1001. ${CORRECTION}`],
+        others: true,
+        allData: false
+      })
+    })
+
+    it('says the one other new load is not shown', async ({ server }) => {
+      givenCheckPage({
+        openPeriodLoads: {
+          added: balanceAffecting([loadRow(), loadRow({ rowId: '1002' })]),
+          adjusted: ZERO_CHANGE
+        }
+      })
+
+      const { main } = await renderMain(server)
+
+      expect(
+        queryByText(
+          main,
+          'The other load is not shown as it includes all the required summary log data without any issues.'
+        )
+      ).not.toBeNull()
+    })
+
+    it('lists the only new load with no line about others', async ({
+      server
+    }) => {
+      givenCheckPage({
+        openPeriodLoads: {
+          added: balanceAffecting([loadRow()]),
+          adjusted: ZERO_CHANGE
+        }
+      })
+
+      const { main } = await renderMain(server)
+
+      expect({
+        bullets: rowBullets(main),
+        others: main.textContent.includes('not shown as')
+      }).toStrictEqual({
+        bullets: [`Row ID: 1001. ${CORRECTION}`],
+        others: false
+      })
+    })
+
+    it('keeps the all-data line when no new load is corrected', async ({
+      server
+    }) => {
+      givenCheckPage({
+        openPeriodLoads: {
+          added: balanceAffecting([loadRow({ rowId: '1002' })]),
+          adjusted: ZERO_CHANGE
+        }
+      })
+
+      const { main } = await renderMain(server)
+
+      expect({
+        bullets: rowBullets(main),
+        allData: Boolean(
+          queryByText(
+            main,
+            'The loads include all the required summary log data.'
+          )
+        )
+      }).toStrictEqual({ bullets: [], allData: true })
+    })
+
+    it('shows only the exclusion reason on a corrected row left out for another reason', async ({
+      server
+    }) => {
+      givenCheckPage({
+        openPeriodLoads: {
+          added: nonBalanceAffecting([
+            loadRow({ tonnageDelta: 0, exclusionReasons: ['WASTE_REFUSED'] })
+          ]),
+          adjusted: ZERO_CHANGE
+        }
+      })
+
+      const { main } = await renderMain(server)
+
+      expect(rowBullets(main)).toStrictEqual([
+        'Row ID: 1001. The waste was refused by the recipient destination'
+      ])
+    })
+
+    it.for([
+      {
+        scenario: 'a row with the same ID on a different worksheet',
+        row: loadRow({ wasteRecordType: 'sentOn', tonnageDelta: 0 }),
+        corrections: previousYearCorrectionsAfterDeadline
+      },
+      {
+        scenario: 'every row when the log corrects no 2026 row',
+        row: loadRow({ tonnageDelta: 0 }),
+        corrections: { previousYear: 2026, count: 0, rows: [] }
+      },
+      {
+        scenario: 'every row of a log stored before corrections were listed',
+        row: loadRow({ tonnageDelta: 0 }),
+        corrections: undefined
+      }
+    ])(
+      'lists $scenario without a correction',
+      async ({ row, corrections }, { server }) => {
+        givenCheckPage({
+          openPeriodLoads: {
+            added: ZERO_CHANGE,
+            adjusted: nonBalanceAffecting([row])
+          },
+          previousYearCorrectionsAfterDeadline: corrections
+        })
+
+        const { main } = await renderMain(server)
+
+        expect(rowBullets(main)).toStrictEqual(['Row ID: 1001'])
+      }
+    )
+  })
 })
 
 describe('once the upload window has closed', () => {

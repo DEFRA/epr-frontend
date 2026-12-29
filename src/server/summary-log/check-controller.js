@@ -7,6 +7,7 @@ import {
 } from '#domain/summary-logs/meta-fields.js'
 import { WASTE_RECORD_TYPE } from '#domain/waste-records/model.js'
 import { requiresResubmission } from './closed-period-changes.js'
+import { buildColumnLabel } from './validation-failures-view-model.js'
 
 /**
  * @import { ResponseObject, ResponseToolkit } from '@hapi/hapi'
@@ -26,6 +27,7 @@ import { requiresResubmission } from './closed-period-changes.js'
  *   PeriodStatus,
  *   PeriodStatusByChange,
  *   PeriodViewModel,
+ *   PreviousYearCorrectionsAfterDeadline,
  *   RowId
  * } from './types.js'
  */
@@ -125,10 +127,13 @@ const isNonContributingSection = (sectionRows) =>
 
 /**
  * @typedef {Map<string, { laterYearRowId: RowId, laterYear: Year }>} LaterYearLinks
+ * @typedef {Map<string, { previousYearRowId: RowId, previousYear: Year, fields: { field: string }[] }>} CorrectionsAfterDeadline
  * @typedef {{
  *   processingType: ProcessingType,
  *   localise: Localise,
- *   laterYearLinks: LaterYearLinks
+ *   laterYearLinks: LaterYearLinks,
+ *   correctionsAfterDeadline: CorrectionsAfterDeadline,
+ *   year: Year
  * }} CheckContext
  */
 
@@ -174,6 +179,55 @@ const linkedLaterYearRowText = (
 }
 
 /**
+ * @param {PreviousYearCorrectionsAfterDeadline | undefined} previousYearCorrectionsAfterDeadline
+ * @returns {CorrectionsAfterDeadline}
+ */
+const toCorrectionsAfterDeadline = (previousYearCorrectionsAfterDeadline) => {
+  if (previousYearCorrectionsAfterDeadline === undefined) {
+    return new Map()
+  }
+  const { previousYear, rows } = previousYearCorrectionsAfterDeadline
+  return new Map(
+    rows.map((row) => [
+      linkKey(row.wasteRecordType, row.rowId),
+      {
+        previousYearRowId: row.previousYearRowId,
+        previousYear,
+        fields: row.fields
+      }
+    ])
+  )
+}
+
+/**
+ * A row left out of the waste balance shows only why (its exclusion reason).
+ * @param {LoadRow} row
+ * @param {CheckContext} ctx
+ * @returns {string | null}
+ */
+const correctionAfterDeadlineText = (
+  { wasteRecordType, rowId, exclusionReasons },
+  { localise, correctionsAfterDeadline, year }
+) => {
+  const correction = correctionsAfterDeadline.get(
+    linkKey(wasteRecordType, rowId)
+  )
+  if (correction === undefined || exclusionReasons.length > 0) {
+    return null
+  }
+  return correction.fields
+    .map(({ field }) =>
+      localise('summary-log:check.previousYearCorrectionAfterDeadline', {
+        column: buildColumnLabel(field, localise),
+        previousYearRowId: correction.previousYearRowId,
+        previousYear: correction.previousYear,
+        year
+      })
+    )
+    .join(' ')
+}
+
+/**
  * Projects one backend row into a view row: the row id and (only where the
  * design surfaces it) the exclusion reason text, followed by any linked
  * later-year row message. The worksheet (tab) name is
@@ -192,6 +246,7 @@ const mapLoadRow = (row, ctx, includeReason) => {
           ctx.localise
         )
       : null,
+    correctionAfterDeadlineText(row, ctx),
     linkedLaterYearRowText(row, ctx)
   ].filter((text) => text !== null)
 
@@ -272,6 +327,9 @@ const splitBalanceAffecting = (bucket, ctx) => {
   const rows = bucket.rows ?? []
   const added = rows.filter((row) => row.tonnageDelta >= 0)
   const reduced = rows.filter((row) => row.tonnageDelta < 0)
+  const corrected = rows.filter(
+    (row) => correctionAfterDeadlineText(row, ctx) !== null
+  )
 
   return {
     count: bucket.count,
@@ -282,6 +340,11 @@ const splitBalanceAffecting = (bucket, ctx) => {
     reduced: {
       count: reduced.length,
       sections: groupRowsIntoSections(reduced, ctx, true)
+    },
+    corrected: {
+      count: corrected.length,
+      otherCount: bucket.count - corrected.length,
+      sections: groupRowsIntoSections(corrected, ctx, false)
     }
   }
 }
@@ -399,6 +462,7 @@ const buildPeriodViewModel = (period, ctx) => {
  * @param {{
  *   affectedLaterYearRows?: AffectedLaterYearRows,
  *   loadsByReportingPeriod?: LoadsByReportingPeriod,
+ *   previousYearCorrectionsAfterDeadline?: PreviousYearCorrectionsAfterDeadline,
  *   processingType: ProcessingType,
  *   organisationPath: string,
  *   registrationPath: string,
@@ -415,6 +479,7 @@ export const renderCheckView = (
   {
     affectedLaterYearRows,
     loadsByReportingPeriod,
+    previousYearCorrectionsAfterDeadline,
     processingType,
     organisationPath,
     registrationPath,
@@ -434,7 +499,11 @@ export const renderCheckView = (
   const ctx = {
     processingType,
     localise,
-    laterYearLinks: toLaterYearLinks(affectedLaterYearRows)
+    laterYearLinks: toLaterYearLinks(affectedLaterYearRows),
+    correctionsAfterDeadline: toCorrectionsAfterDeadline(
+      previousYearCorrectionsAfterDeadline
+    ),
+    year
   }
   const open = buildPeriodViewModel(loadsByReportingPeriod.openPeriodLoads, ctx)
   const closed = buildPeriodViewModel(

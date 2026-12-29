@@ -94,7 +94,14 @@
     {% if change.balanceAffecting.count > 0 %}
     {{ sectionRule() }}
     <h3 class="govuk-heading-m">{{ localise('summary-log:check.newLoadsAddedHeading', { count: change.balanceAffecting.count }) }}</h3>
+    {% if change.balanceAffecting.corrected.count > 0 %}
+    {{ loadsAccordion(change.balanceAffecting.corrected.count, change.balanceAffecting.corrected.sections, localise('summary-log:check.tooManyLoads')) }}
+      {% if change.balanceAffecting.corrected.otherCount > 0 %}
+      <p class="govuk-body">{{ localise('summary-log:check.otherLoadsNotShown', { count: change.balanceAffecting.corrected.otherCount }) }}</p>
+      {% endif %}
+    {% else %}
     <p class="govuk-body">{{ localise('summary-log:check.loadsIncludeData') }}</p>
+    {% endif %}
     {% endif %}
     {% if change.nonBalanceAffecting.count > 0 %}
     {{ sectionRule() }}

@@ -171,7 +171,7 @@ const compareRowId = (a, b) => Number(a) - Number(b)
  * @param {Localise} localise
  * @returns {string} Human label, e.g. "Net weight"
  */
-const buildColumnLabel = (header, localise) =>
+export const buildColumnLabel = (header, localise) =>
   localise(`summary-log:columnHeader.${header}`, { defaultValue: header })
 
 /**
