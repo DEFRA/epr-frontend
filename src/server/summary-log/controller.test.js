@@ -6323,6 +6323,68 @@ describe('summary log check view', () => {
       })
     })
 
+    it('says the new loads are too many to list, rather than listing some corrections, when there are 100 or more', async ({
+      server
+    }) => {
+      const rows = Array.from({ length: 100 }, (_, index) =>
+        loadRow({ rowId: String(1001 + index) })
+      )
+      const firstHundredOf150 = balanceAffecting(rows)
+      givenCheckPage({
+        openPeriodLoads: {
+          added: {
+            ...firstHundredOf150,
+            balanceAffecting: {
+              ...firstHundredOf150.balanceAffecting,
+              count: 150
+            }
+          },
+          adjusted: ZERO_CHANGE
+        }
+      })
+
+      const { main } = await renderMain(server)
+
+      expect({
+        tooMany: Boolean(
+          queryByText(
+            main,
+            'As there are 100 or more loads, we are not able to list them all here.'
+          )
+        ),
+        bullets: rowBullets(main),
+        others: main.textContent.includes('not shown as')
+      }).toStrictEqual({ tooMany: true, bullets: [], others: false })
+    })
+
+    it('runs the correction and the later-year link on one row as separate sentences', async ({
+      server
+    }) => {
+      givenCheckPage({
+        openPeriodLoads: {
+          added: ZERO_CHANGE,
+          adjusted: balanceAffecting([loadRow()])
+        },
+        affectedLaterYearRows: {
+          year: 2028,
+          count: 1,
+          rows: [
+            {
+              wasteRecordType: 'exported',
+              rowId: '7',
+              link: { rowId: '1001' }
+            }
+          ]
+        }
+      })
+
+      const { main } = await renderMain(server)
+
+      expect(rowBullets(main)).toStrictEqual([
+        `Row ID: 1001. ${CORRECTION} This row is linked to row 7 in your 2028 summary log and the change you made could affect your 2028 waste balance or reports the next time you upload your 2028 log.`
+      ])
+    })
+
     it('says the one other new load is not shown', async ({ server }) => {
       givenCheckPage({
         openPeriodLoads: {

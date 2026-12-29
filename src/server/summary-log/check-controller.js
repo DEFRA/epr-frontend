@@ -252,7 +252,12 @@ const mapLoadRow = (row, ctx, includeReason) => {
 
   return {
     rowId: row.rowId,
-    rowText: texts.length > 0 ? texts.join('. ') : null
+    rowText:
+      texts.length > 0
+        ? texts.reduce(
+            (text, next) => `${text}${text.endsWith('.') ? ' ' : '. '}${next}`
+          )
+        : null
   }
 }
 
@@ -330,6 +335,9 @@ const splitBalanceAffecting = (bucket, ctx) => {
   const corrected = rows.filter(
     (row) => correctionAfterDeadlineText(row, ctx) !== null
   )
+  // The backend sends only the first rows of a bucket, so a corrected row may be among those not sent
+  const mayHideCorrections =
+    bucket.count >= MAX_ROWS_PER_BUCKET && ctx.correctionsAfterDeadline.size > 0
 
   return {
     count: bucket.count,
@@ -341,11 +349,13 @@ const splitBalanceAffecting = (bucket, ctx) => {
       count: reduced.length,
       sections: groupRowsIntoSections(reduced, ctx, true)
     },
-    corrected: {
-      count: corrected.length,
-      otherCount: bucket.count - corrected.length,
-      sections: groupRowsIntoSections(corrected, ctx, false)
-    }
+    corrected: mayHideCorrections
+      ? { count: bucket.count, otherCount: 0, sections: [] }
+      : {
+          count: corrected.length,
+          otherCount: bucket.count - corrected.length,
+          sections: groupRowsIntoSections(corrected, ctx, false)
+        }
   }
 }
 

@@ -316,4 +316,18 @@ describe('previousYearCorrectionsAfterDeadline', () => {
       '"previousYearCorrectionsAfterDeadline.rows[0].previousYearRowId" is required'
     )
   })
+  it('rejects a corrected row that names no column', () => {
+    const { error } = summaryLogStatusResponseSchema.validate({
+      status: 'validated',
+      year: 2027,
+      previousYearCorrectionsAfterDeadline: {
+        ...previousYearCorrectionsAfterDeadline,
+        rows: [{ ...previousYearCorrectionsAfterDeadline.rows[0], fields: [] }]
+      }
+    })
+
+    expect(error?.message).toBe(
+      '"previousYearCorrectionsAfterDeadline.rows[0].fields" must contain at least 1 items'
+    )
+  })
 })

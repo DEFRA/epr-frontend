@@ -123,6 +123,7 @@ const previousYearCorrectionsAfterDeadlineSchema = Joi.object({
         previousYearRowId: Joi.string().required(),
         fields: Joi.array()
           .items(Joi.object({ field: Joi.string().required() }))
+          .min(1)
           .required()
       })
     )
