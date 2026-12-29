@@ -252,12 +252,8 @@ const mapLoadRow = (row, ctx, includeReason) => {
 
   return {
     rowId: row.rowId,
-    rowText:
-      texts.length > 0
-        ? texts.reduce(
-            (text, next) => `${text}${text.endsWith('.') ? ' ' : '. '}${next}`
-          )
-        : null
+    // The sentence texts end in a full stop and the exclusion reasons do not
+    rowText: texts.length > 0 ? texts.join('. ').replaceAll('.. ', '. ') : null
   }
 }
 
