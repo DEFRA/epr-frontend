@@ -8,11 +8,7 @@ import {
 import { fetchRequiredAccreditation } from '#server/common/helpers/organisations/fetch-registration-with-accreditation.js'
 import { getNoteTypeDisplayNames } from '#server/common/helpers/prns/registration-helpers.js'
 import { buildAccreditationRows } from './helpers/build-accreditation-rows.js'
-import {
-  buildPrnCoreRows,
-  buildPrnIssuerRows,
-  buildStatusRow
-} from './helpers/build-prn-detail-rows.js'
+import { buildNoteRows } from './helpers/build-note-rows.js'
 import { getIssuedToOrgDisplayName } from '#server/common/helpers/waste-organisations/get-issued-to-org-display-name.js'
 import { JOURNEY } from '#server/common/helpers/metrics/constants.js'
 import { metrics } from '#server/common/helpers/metrics/index.js'
@@ -23,7 +19,6 @@ import {
   isInsufficientBalanceRefusal
 } from './helpers/insufficient-balance-error.js'
 import { fetchPackagingRecyclingNote } from './helpers/fetch-packaging-recycling-note.js'
-import { getStatusConfig } from './helpers/get-status-config.js'
 import { noteReturn } from './helpers/note-return-path.js'
 import { prnsPath } from './helpers/prn-resource.js'
 import { updatePrnStatus } from './helpers/update-prn-status.js'
@@ -253,12 +248,15 @@ async function handleExistingView(
   h,
   { keys, prnId, localise, session }
 ) {
-  // Fetch PRN and registration data from backend
-  const [{ organisation, registration, accreditation }, prn] =
-    await Promise.all([
-      fetchRequiredAccreditation(keys, session.backendToken),
-      fetchPackagingRecyclingNote(keys, prnId, session.backendToken)
-    ])
+  const [
+    { organisation, registration, accreditation },
+    prn,
+    issuingWindowClosed
+  ] = await Promise.all([
+    fetchRequiredAccreditation(keys, session.backendToken),
+    fetchPackagingRecyclingNote(keys, prnId, session.backendToken),
+    isIssuingWindowClosed(keys, session.backendToken)
+  ])
 
   const recipientDisplayName = getIssuedToOrgDisplayName(
     prn.issuedToOrganisation
@@ -286,33 +284,22 @@ async function handleExistingView(
       })
     : []
 
-  const displayMaterial = getMaterialDisplayName(registration.material)
-
-  const statusConfig = getStatusConfig(prn.status, localise)
-  const isNotDraft = prn.status !== prnStatuses.draft
-
-  const prnDetailRows = buildExistingPrnDetailRows({
+  const { statusRows, detailRows } = buildNoteRows({
     prn,
-    localise,
-    statusConfig,
-    isNotDraft,
-    recipientDisplayName,
-    organisation
-  })
-
-  const accreditationRows = buildAccreditationRows({
+    noteType,
     registration,
     accreditation,
-    displayMaterial,
+    issuerName: organisation.displayName,
+    recipientDisplayName,
     localise
   })
 
   const viewData = buildExistingPrnViewData({
     prn,
     noteType,
-    isNotDraft,
-    prnDetailRows,
-    accreditationRows,
+    issuingWindowClosed,
+    statusRows,
+    detailRows,
     backUrl,
     back,
     isRegulator,
@@ -320,7 +307,7 @@ async function handleExistingView(
     request
   })
 
-  return h.view('prns/view', { ...viewData, breadcrumbs })
+  return h.view('prns/note', { ...viewData, breadcrumbs })
 }
 
 /**
@@ -328,9 +315,9 @@ async function handleExistingView(
  * @param {{
  *   prn: PackagingRecyclingNote,
  *   noteType: 'PRN' | 'PERN',
- *   isNotDraft: boolean,
- *   prnDetailRows: Array<object>,
- *   accreditationRows: Array<object>,
+ *   issuingWindowClosed: boolean,
+ *   statusRows: Array<object>,
+ *   detailRows: Array<object>,
  *   backUrl: string | null,
  *   back: { path: string, textKey: string },
  *   isRegulator: boolean,
@@ -342,9 +329,9 @@ async function handleExistingView(
 function buildExistingPrnViewData({
   prn,
   noteType,
-  isNotDraft,
-  prnDetailRows,
-  accreditationRows,
+  issuingWindowClosed,
+  statusRows,
+  detailRows,
   backUrl,
   back,
   isRegulator,
@@ -352,18 +339,15 @@ function buildExistingPrnViewData({
   request
 }) {
   return {
-    pageTitle: `${noteType} ${prn.prnNumber ?? prn.id}`,
+    pageTitle: localise(`prns:note:pageTitle:${noteType}`),
     heading: localise(`prns:noteName:${noteType}`),
-    showRegulatorLogos: isNotDraft,
+    showRegulatorLogos: prn.status !== prnStatuses.draft,
     noteSummary: prn.issuedAt
-      ? buildNoteSummary(prn, noteType, localise)
+      ? buildNoteSummary(prn, noteType, issuingWindowClosed, localise)
       : null,
-    prnDetailsHeading: prn.issuedAt
-      ? null
-      : localise('prns:details:heading', { noteType }),
-    prnDetailRows,
-    accreditationDetailsHeading: localise('prns:accreditationDetailsHeading'),
-    accreditationRows,
+    statusRows,
+    detailsHeading: localise('prns:details:heading', { noteType }),
+    detailRows,
     backUrl,
     returnLink: isRegulator
       ? null
@@ -433,19 +417,23 @@ function buildDraftPrnDetailRows({ prnDraft, localise, organisation }) {
 }
 
 /**
+ * The blue tag offers a choice of years only while the note can still be
+ * accepted, which ends when the year's issuing window closes.
  * @param {PackagingRecyclingNote} prn
  * @param {'PRN' | 'PERN'} noteType
+ * @param {boolean} issuingWindowClosed
  * @param {Localise} localise
  * @returns {{ acceptedTowards: string | null, decemberWasteTag: string | null, number: string | null, yearOfIssue: string }}
  */
-const buildNoteSummary = (prn, noteType, localise) => ({
+const buildNoteSummary = (prn, noteType, issuingWindowClosed, localise) => ({
   acceptedTowards:
     prn.status === prnStatuses.accepted
       ? localise('prns:view:acceptedTowards', { year: prn.obligation.year })
       : null,
   decemberWasteTag:
     prn.status === prnStatuses.awaitingAcceptance &&
-    prn.obligation.allowedYears.length > 1
+    prn.obligation.allowedYears.length > 1 &&
+    !issuingWindowClosed
       ? localise('prns:view:decemberWasteTag', {
           years: prn.obligation.allowedYears.map(String)
         })
@@ -457,26 +445,6 @@ const buildNoteSummary = (prn, noteType, localise) => ({
     year: prn.accreditationYear
   })
 })
-
-/**
- * Builds the PRN/PERN details rows for an existing PRN (from backend)
- */
-function buildExistingPrnDetailRows({
-  prn,
-  localise,
-  statusConfig,
-  isNotDraft,
-  recipientDisplayName,
-  organisation
-}) {
-  return [
-    ...(isNotDraft ? [buildStatusRow(localise, statusConfig)] : []),
-    ...buildPrnCoreRows(prn, localise, recipientDisplayName),
-    ...buildPrnIssuerRows(prn, localise, {
-      issuerName: organisation.displayName
-    })
-  ]
-}
 
 /**
  * @import { ResponseToolkit } from '@hapi/hapi'

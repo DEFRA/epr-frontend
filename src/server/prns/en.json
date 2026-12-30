@@ -189,9 +189,25 @@
   },
   "materialLabel": "Material",
   "notProvided": "Not provided",
+  "note": {
+    "authorisedByLabel": "Authorised by",
+    "dateIssuedLabel": "Date issued",
+    "issuerNoteLabel": "Issuer note",
+    "pageTitle": {
+      "PERN": "Packaging waste export recycling note",
+      "PRN": "Packaging waste recycling note"
+    },
+    "recyclingProcessLabel": "Recycling process",
+    "statusMeaning": {
+      "accepted": "The producer or compliance scheme accepted the {{noteType}}",
+      "awaitingAcceptance": "The producer or compliance scheme has not yet accepted the {{noteType}}.",
+      "cancelled": "The reprocessor, exporter or regulator cancelled the {{noteType}}"
+    },
+    "statusMeaningLabel": "Status meaning"
+  },
   "noteName": {
-    "PERN": "Packaging Export Recycling Note",
-    "PRN": "Packaging Recycling Note"
+    "PERN": "Packaging export recycling note",
+    "PRN": "Packaging recycling note"
   },
   "notesLabel": "Add issuer notes (optional)",
   "positionLabel": "Position",

@@ -1,0 +1,67 @@
+{% extends 'layouts/page.njk' %}
+{% from "govuk/components/back-link/macro.njk" import govukBackLink %}
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+{% from "govuk/components/tag/macro.njk" import govukTag %}
+
+{# `super()` keeps the layout's breadcrumbs. A regulator walks
+   the trail back, so only an operator is offered the back link. #}
+{% block beforeContent %}
+  {{ super() }}
+  {% if backUrl %}
+    {{ govukBackLink({
+      text: localise("common:back"),
+      href: backUrl
+    }) }}
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    {% if showRegulatorLogos %}
+      <div class="epr-regulator-logos govuk-!-margin-bottom-6">
+        <img src="/public/assets/images/logo-environment-agency.svg" alt="Environment Agency" class="epr-regulator-logo">
+        <img src="/public/assets/images/logo-niea.svg" alt="Northern Ireland Environment Agency (NIEA)" class="epr-regulator-logo">
+        <img src="/public/assets/images/logo-sepa.svg" alt="Scottish Environment Protection Agency (SEPA)" class="epr-regulator-logo">
+        <img src="/public/assets/images/logo-nrw.svg" alt="Natural Resources Wales" class="epr-regulator-logo">
+      </div>
+    {% endif %}
+
+    <h1 class="govuk-heading-l">{{ heading }}</h1>
+
+    {% if noteSummary %}
+      <div class="govuk-inset-text">
+        {% if noteSummary.number %}
+          <p class="govuk-body-l govuk-!-font-weight-bold">{{ noteSummary.number }}</p>
+        {% endif %}
+        <p class="govuk-body-l govuk-!-font-weight-bold">{{ noteSummary.yearOfIssue }}</p>
+        {% if noteSummary.decemberWasteTag %}
+          {{ govukTag({
+            text: noteSummary.decemberWasteTag,
+            classes: "govuk-tag--blue epr-tag--no-max-width"
+          }) }}
+        {% endif %}
+        {% if noteSummary.acceptedTowards %}
+          <p class="govuk-body-l govuk-!-font-weight-bold">{{ noteSummary.acceptedTowards }}</p>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    {{ govukSummaryList({
+      rows: statusRows
+    }) }}
+
+    <h2 class="govuk-heading-m">{{ detailsHeading }}</h2>
+
+    {{ govukSummaryList({
+      rows: detailRows
+    }) }}
+
+    {% if returnLink %}
+      <p class="govuk-body epr-print-hide">
+        <a href="{{ returnLink.href }}" class="govuk-link">{{ returnLink.text }}</a>
+      </p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -195,30 +195,6 @@ describe('#viewController', () => {
 
   describe('request handling', () => {
     describe('view existing PRN (from list page)', () => {
-      it('displays PRN details from backend', async ({ server }) => {
-        const { result, statusCode } = await server.inject({
-          method: 'GET',
-          url: viewUrl,
-          auth: mockAuth
-        })
-
-        expect(statusCode).toBe(statusCodes.ok)
-
-        const dom = new JSDOM(result)
-        const { body } = dom.window.document
-        const main = getByRole(body, 'main')
-
-        // Check PRN ID is displayed (appears in caption and PRN number field)
-        const heading = main.querySelector('.govuk-heading-xl')
-        expect(heading.textContent).toBe('Packaging Recycling Note')
-        // Check issued to
-        expect(getByText(main, /Acme Packaging Ltd/i)).toBeDefined()
-        // Check tonnage
-        expect(getByText(main, '100')).toBeDefined()
-        // Check material (in accreditation section)
-        expect(getByText(main, /Plastic/i)).toBeDefined()
-      })
-
       it('reads the note to a regulator without offering a way to change it', async ({
         server
       }) => {
@@ -238,25 +214,6 @@ describe('#viewController', () => {
         expect(getByText(main, /Acme Packaging Ltd/i)).toBeDefined()
         expect(main.querySelector('form')).toBeNull()
         expect(main.querySelector('button')).toBeNull()
-      })
-
-      it('displays issuer organisation name on certificate page', async ({
-        server
-      }) => {
-        const { result, statusCode } = await server.inject({
-          method: 'GET',
-          url: viewUrl,
-          auth: mockAuth
-        })
-
-        expect(statusCode).toBe(statusCodes.ok)
-
-        const dom = new JSDOM(result)
-        const { body } = dom.window.document
-        const main = getByRole(body, 'main')
-
-        expect(getByText(main, /^Issuer$/i)).toBeDefined()
-        expect(getByText(main, /Reprocessor Organisation/i)).toBeDefined()
       })
 
       it('displays the issuer display name on certificate page', async ({
@@ -298,10 +255,110 @@ describe('#viewController', () => {
         isDecemberWaste: false,
         obligation: { year: 2026, allowedYears: [2026] }
       }
-      const issuedPrnSummary = {
-        number: 'PRN number: ER2625001A',
-        detailsHeading: false
+      const prnInset = ['PRN number: ER2625001A', 'Year of issue: 2026']
+
+      /**
+       * The note page as a reader sees it, with the reprocessor's issued PRN as
+       * the default and each case naming only what differs.
+       * @param {{
+       *   noteType?: 'PRN' | 'PERN',
+       *   hasLogos?: boolean,
+       *   inset?: string[],
+       *   status?: string,
+       *   meaning?: string | null,
+       *   issuedBy?: string,
+       *   site?: string | null,
+       *   authorisedBy?: string,
+       *   position?: string,
+       *   dateIssued?: string,
+       *   decemberWaste?: string,
+       *   tonnage?: string,
+       *   recipient?: string,
+       *   issuerNote?: string
+       * }} page
+       */
+      const notePage = ({
+        noteType = 'PRN',
+        hasLogos = true,
+        inset = prnInset,
+        status,
+        meaning = null,
+        issuedBy = 'Reprocessor Organisation',
+        site = 'Reprocessing Site',
+        authorisedBy = 'John Smith',
+        position = 'Director',
+        dateIssued = '14 October 2026',
+        decemberWaste = 'Yes',
+        tonnage = '100',
+        recipient = 'Acme Packaging Ltd',
+        issuerNote = 'Additional notes for this PRN'
+      }) => ({
+        title:
+          noteType === 'PRN'
+            ? 'Packaging waste recycling note'
+            : 'Packaging waste export recycling note',
+        heading:
+          noteType === 'PRN'
+            ? 'Packaging recycling note'
+            : 'Packaging export recycling note',
+        hasLogos,
+        inset,
+        statusTable: [
+          ...(status ? [['Status', status]] : []),
+          ...(meaning ? [['Status meaning', meaning]] : []),
+          ['Issued by', issuedBy],
+          ...(site ? [['Reprocessing site', site]] : []),
+          ['Authorised by', authorisedBy],
+          ['Position', position],
+          ['Accreditation number', 'ACC-001']
+        ],
+        detailsHeading: `${noteType} details`,
+        detailsTable: [
+          ['Date issued', dateIssued],
+          ['December waste?', decemberWaste],
+          ['Material', 'Plastic'],
+          ['Recycling process', 'R3'],
+          ['Tonnage', tonnage],
+          ['Packaging producer or compliance scheme', recipient],
+          ['Issuer note', issuerNote]
+        ]
+      })
+
+      /** @param {ConstructorParameters<typeof JSDOM>[0]} html */
+      const readNotePage = (html) => {
+        const { document } = new JSDOM(html).window
+        const main = getByRole(document.body, 'main')
+        const rowsOf = (list) =>
+          [...list.querySelectorAll('.govuk-summary-list__row')].map((row) => [
+            row.querySelector('dt').textContent.trim(),
+            row.querySelector('dd').textContent.trim()
+          ])
+        const [statusTable, detailsTable] = main.querySelectorAll(
+          '.govuk-summary-list'
+        )
+
+        return {
+          title: document.title.split(' | ')[0],
+          heading: getByRole(main, 'heading', { level: 1 }).textContent.trim(),
+          hasLogos: main.querySelector('.epr-regulator-logos') !== null,
+          inset: [
+            ...main.querySelectorAll(
+              '.govuk-inset-text p, .govuk-inset-text .govuk-tag'
+            )
+          ].map((line) => line.textContent.trim()),
+          statusTable: rowsOf(statusTable),
+          detailsHeading: getByRole(main, 'heading', {
+            level: 2
+          }).textContent.trim(),
+          detailsTable: rowsOf(detailsTable)
+        }
       }
+
+      const awaitingAcceptanceMeaning =
+        'The producer or compliance scheme has not yet accepted the PRN.'
+      const acceptedMeaning =
+        'The producer or compliance scheme accepted the PRN'
+      const blueTag = 'Can be accepted towards 2026 or 2027'
 
       it.for([
         {
@@ -310,16 +367,16 @@ describe('#viewController', () => {
             ...issuedPrn,
             status: 'draft',
             prnNumber: null,
-            issuedAt: null
+            issuedAt: null,
+            issuedBy: null
           },
-          expected: {
-            number: null,
-            yearOfIssue: null,
-            issuedDate: '',
-            tag: null,
-            line: null,
-            detailsHeading: true
-          }
+          expected: notePage({
+            hasLogos: false,
+            inset: [],
+            authorisedBy: '',
+            position: '',
+            dateIssued: ''
+          })
         },
         {
           description: 'a prn awaiting authorisation, which has no number yet',
@@ -327,16 +384,16 @@ describe('#viewController', () => {
             ...issuedPrn,
             status: 'awaiting_authorisation',
             prnNumber: null,
-            issuedAt: null
+            issuedAt: null,
+            issuedBy: null
           },
-          expected: {
-            number: null,
-            yearOfIssue: null,
-            issuedDate: '',
-            tag: null,
-            line: null,
-            detailsHeading: true
-          }
+          expected: notePage({
+            inset: [],
+            status: 'Awaiting authorisation',
+            authorisedBy: '',
+            position: '',
+            dateIssued: ''
+          })
         },
         {
           description: 'an accepted pern',
@@ -348,40 +405,43 @@ describe('#viewController', () => {
             prnNumber: 'EX2625001A',
             issuedAt: '2026-10-14T10:00:00.000Z'
           },
-          expected: {
-            ...issuedPrnSummary,
-            number: 'PERN number: EX2625001A',
-            yearOfIssue: 'Year of issue: 2026',
-            issuedDate: '14 October 2026',
-            tag: null,
-            line: 'Accepted towards 2026 recycling obligations'
-          }
+          expected: notePage({
+            noteType: 'PERN',
+            inset: [
+              'PERN number: EX2625001A',
+              'Year of issue: 2026',
+              'Accepted towards 2026 recycling obligations'
+            ],
+            status: 'Accepted',
+            meaning: 'The producer or compliance scheme accepted the PERN',
+            issuedBy: 'Test Organisation Ltd',
+            site: null,
+            authorisedBy: 'Jane Doe',
+            position: 'Operations Manager',
+            decemberWaste: 'No',
+            tonnage: '50',
+            recipient: 'Export Solutions Ltd',
+            issuerNote: 'Not provided'
+          })
         },
         {
           description: 'a prn awaiting acceptance',
-          note: {
-            ...issuedPrn,
-            status: 'awaiting_acceptance',
-            ...ordinary
-          },
-          expected: {
-            ...issuedPrnSummary,
-            yearOfIssue: 'Year of issue: 2026',
-            issuedDate: '14 October 2026',
-            tag: null,
-            line: null
-          }
+          note: { ...issuedPrn, status: 'awaiting_acceptance', ...ordinary },
+          expected: notePage({
+            status: 'Awaiting acceptance',
+            meaning: awaitingAcceptanceMeaning,
+            decemberWaste: 'No'
+          })
         },
         {
           description: 'a prn accepted in its accreditation year',
           note: { ...issuedPrn, status: 'accepted', ...ordinary },
-          expected: {
-            ...issuedPrnSummary,
-            yearOfIssue: 'Year of issue: 2026',
-            issuedDate: '14 October 2026',
-            tag: null,
-            line: 'Accepted towards 2026 recycling obligations'
-          }
+          expected: notePage({
+            inset: [...prnInset, 'Accepted towards 2026 recycling obligations'],
+            status: 'Accepted',
+            meaning: acceptedMeaning,
+            decemberWaste: 'No'
+          })
         },
         {
           description:
@@ -392,13 +452,13 @@ describe('#viewController', () => {
             ...ordinary,
             issuedAt: '2027-01-20T10:00:00.000Z'
           },
-          expected: {
-            ...issuedPrnSummary,
-            yearOfIssue: 'Year of issue: 2026',
-            issuedDate: '20 January 2027',
-            tag: null,
-            line: 'Accepted towards 2026 recycling obligations'
-          }
+          expected: notePage({
+            inset: [...prnInset, 'Accepted towards 2026 recycling obligations'],
+            status: 'Accepted',
+            meaning: acceptedMeaning,
+            dateIssued: '20 January 2027',
+            decemberWaste: 'No'
+          })
         },
         {
           description:
@@ -411,13 +471,17 @@ describe('#viewController', () => {
             obligation: { year: 2027, allowedYears: [2027] },
             issuedAt: '2027-01-20T10:00:00.000Z'
           },
-          expected: {
-            ...issuedPrnSummary,
-            yearOfIssue: 'Year of issue: 2027',
-            issuedDate: '20 January 2027',
-            tag: null,
-            line: 'Accepted towards 2027 recycling obligations'
-          }
+          expected: notePage({
+            inset: [
+              'PRN number: ER2625001A',
+              'Year of issue: 2027',
+              'Accepted towards 2027 recycling obligations'
+            ],
+            status: 'Accepted',
+            meaning: acceptedMeaning,
+            dateIssued: '20 January 2027',
+            decemberWaste: 'No'
+          })
         },
         {
           description: 'a december prn issued in december',
@@ -426,13 +490,12 @@ describe('#viewController', () => {
             status: 'awaiting_acceptance',
             issuedAt: '2026-12-10T10:00:00.000Z'
           },
-          expected: {
-            ...issuedPrnSummary,
-            yearOfIssue: 'Year of issue: 2026',
-            issuedDate: '10 December 2026',
-            tag: 'Can be accepted towards 2026 or 2027',
-            line: null
-          }
+          expected: notePage({
+            inset: [...prnInset, blueTag],
+            status: 'Awaiting acceptance',
+            meaning: awaitingAcceptanceMeaning,
+            dateIssued: '10 December 2026'
+          })
         },
         {
           description: 'a december prn issued in january',
@@ -441,13 +504,27 @@ describe('#viewController', () => {
             status: 'awaiting_acceptance',
             issuedAt: '2027-01-15T10:00:00.000Z'
           },
-          expected: {
-            ...issuedPrnSummary,
-            yearOfIssue: 'Year of issue: 2026',
-            issuedDate: '15 January 2027',
-            tag: 'Can be accepted towards 2026 or 2027',
-            line: null
-          }
+          expected: notePage({
+            inset: [...prnInset, blueTag],
+            status: 'Awaiting acceptance',
+            meaning: awaitingAcceptanceMeaning,
+            dateIssued: '15 January 2027'
+          })
+        },
+        {
+          description:
+            'a december prn awaiting acceptance once the issuing window has closed',
+          window: ACTIVITY_WINDOW_STATUS.CLOSED,
+          note: {
+            ...issuedPrn,
+            status: 'awaiting_acceptance',
+            issuedAt: '2027-01-15T10:00:00.000Z'
+          },
+          expected: notePage({
+            status: 'Awaiting acceptance',
+            meaning: awaitingAcceptanceMeaning,
+            dateIssued: '15 January 2027'
+          })
         },
         {
           description:
@@ -458,13 +535,12 @@ describe('#viewController', () => {
             obligation: { year: 2027, allowedYears: [2026, 2027] },
             issuedAt: '2027-01-15T10:00:00.000Z'
           },
-          expected: {
-            ...issuedPrnSummary,
-            yearOfIssue: 'Year of issue: 2026',
-            issuedDate: '15 January 2027',
-            tag: null,
-            line: 'Accepted towards 2027 recycling obligations'
-          }
+          expected: notePage({
+            inset: [...prnInset, 'Accepted towards 2027 recycling obligations'],
+            status: 'Accepted',
+            meaning: acceptedMeaning,
+            dateIssued: '15 January 2027'
+          })
         },
         {
           description:
@@ -474,42 +550,57 @@ describe('#viewController', () => {
             status: 'accepted',
             issuedAt: '2027-01-15T10:00:00.000Z'
           },
-          expected: {
-            ...issuedPrnSummary,
-            yearOfIssue: 'Year of issue: 2026',
-            issuedDate: '15 January 2027',
-            tag: null,
-            line: 'Accepted towards 2026 recycling obligations'
-          }
+          expected: notePage({
+            inset: [...prnInset, 'Accepted towards 2026 recycling obligations'],
+            status: 'Accepted',
+            meaning: acceptedMeaning,
+            dateIssued: '15 January 2027'
+          })
         },
         {
           description: 'a cancelled december prn',
           note: { ...issuedPrn, status: 'cancelled' },
-          expected: {
-            ...issuedPrnSummary,
-            yearOfIssue: 'Year of issue: 2026',
-            issuedDate: '14 October 2026',
-            tag: null,
-            line: null
-          }
+          expected: notePage({
+            status: 'Cancelled',
+            meaning: 'The reprocessor, exporter or regulator cancelled the PRN'
+          })
         },
         {
           description: 'a december prn awaiting cancellation',
           note: { ...issuedPrn, status: 'awaiting_cancellation' },
-          expected: {
-            ...issuedPrnSummary,
-            yearOfIssue: 'Year of issue: 2026',
-            issuedDate: '14 October 2026',
-            tag: null,
-            line: null
-          }
+          expected: notePage({ status: 'Awaiting cancellation' })
+        },
+        {
+          description: 'a prn whose issuer gave no note and no position',
+          note: {
+            ...issuedPrn,
+            status: 'accepted',
+            ...ordinary,
+            notes: '',
+            issuedBy: { name: 'John Smith', position: '' }
+          },
+          expected: notePage({
+            inset: [...prnInset, 'Accepted towards 2026 recycling obligations'],
+            status: 'Accepted',
+            meaning: acceptedMeaning,
+            position: '',
+            decemberWaste: 'No',
+            issuerNote: 'Not provided'
+          })
         }
       ])(
-        'shows the note summary for $description',
+        'shows the whole note page for $description',
         async (
-          { url = viewUrl, accreditation = fixtureReprocessor, note, expected },
-          { server }
+          {
+            url = viewUrl,
+            accreditation = fixtureReprocessor,
+            window = ACTIVITY_WINDOW_STATUS.OPEN,
+            note,
+            expected
+          },
+          { server, msw }
         ) => {
+          answersPrnIssuingWindow(msw, { status: window })
           vi.mocked(fetchRequiredAccreditation).mockResolvedValue(accreditation)
           vi.mocked(fetchPackagingRecyclingNote).mockResolvedValue(
             asPackagingRecyclingNote(note)
@@ -521,24 +612,24 @@ describe('#viewController', () => {
             auth: mockAuth
           })
 
-          const main = getByRole(new JSDOM(result).window.document.body, 'main')
-          const textOf = (pattern) =>
-            queryByText(main, pattern)?.textContent.trim() ?? null
-
-          expect({
-            number: textOf(/^PE?RN number: /),
-            yearOfIssue: textOf(/^Year of issue: /),
-            issuedDate:
-              queryByText(main, 'Issued date', {
-                selector: 'dt'
-              })?.nextElementSibling?.textContent.trim() ?? null,
-            tag: textOf(/^Can be accepted towards/),
-            line: textOf(/^Accepted towards/),
-            detailsHeading:
-              queryByRole(main, 'heading', { name: /^PE?RN details$/ }) !== null
-          }).toStrictEqual(expected)
+          expect(readNotePage(result)).toStrictEqual(expected)
         }
       )
+
+      it('fails the page when the issuing window cannot be read', async ({
+        server,
+        msw
+      }) => {
+        answersPrnIssuingWindow(msw, { fails: true })
+
+        const { statusCode } = await server.inject({
+          method: 'GET',
+          url: viewUrl,
+          auth: mockAuth
+        })
+
+        expect(statusCode).toBe(statusCodes.internalServerError)
+      })
 
       it('displays recipient name from PRN data', async ({ server }) => {
         vi.mocked(fetchPackagingRecyclingNote).mockResolvedValue(
@@ -652,74 +743,6 @@ describe('#viewController', () => {
 
         expect(getByText(main, /Scheme Trading Name/i)).toBeDefined()
         expect(body.innerHTML).not.toContain('>Scheme Legal Ltd<')
-      })
-
-      it('labels recipient row as "Packaging producer or compliance scheme"', async ({
-        server
-      }) => {
-        const { result } = await server.inject({
-          method: 'GET',
-          url: viewUrl,
-          auth: mockAuth
-        })
-
-        const dom = new JSDOM(result)
-        const { body } = dom.window.document
-        const main = getByRole(body, 'main')
-
-        expect(
-          getByText(main, 'Packaging producer or compliance scheme')
-        ).toBeDefined()
-      })
-
-      it('displays tonnage in words generated from tonnage value', async ({
-        server
-      }) => {
-        vi.mocked(fetchPackagingRecyclingNote).mockResolvedValue(
-          asPackagingRecyclingNote({
-            ...mockPrnFromBackend,
-            tonnageInWords: undefined
-          })
-        )
-
-        const { result, statusCode } = await server.inject({
-          method: 'GET',
-          url: viewUrl,
-          auth: mockAuth
-        })
-
-        expect(statusCode).toBe(statusCodes.ok)
-
-        const dom = new JSDOM(result)
-        const { body } = dom.window.document
-        const main = getByRole(body, 'main')
-
-        expect(getByText(main, /One hundred/)).toBeDefined()
-      })
-
-      it('displays tonnage in words from backend when provided', async ({
-        server
-      }) => {
-        vi.mocked(fetchPackagingRecyclingNote).mockResolvedValue(
-          asPackagingRecyclingNote({
-            ...mockPrnFromBackend,
-            tonnageInWords: 'One hundred'
-          })
-        )
-
-        const { result, statusCode } = await server.inject({
-          method: 'GET',
-          url: viewUrl,
-          auth: mockAuth
-        })
-
-        expect(statusCode).toBe(statusCodes.ok)
-
-        const dom = new JSDOM(result)
-        const { body } = dom.window.document
-        const main = getByRole(body, 'main')
-
-        expect(getByText(main, /One hundred/)).toBeDefined()
       })
 
       it('displays awaiting authorisation status with blue tag', async ({
@@ -866,143 +889,6 @@ describe('#viewController', () => {
         })
       })
 
-      it('displays PERN details for exporter registration', async ({
-        server
-      }) => {
-        vi.mocked(fetchRequiredAccreditation).mockResolvedValue(fixtureExporter)
-        vi.mocked(fetchPackagingRecyclingNote).mockResolvedValue(
-          mockPernFromBackend
-        )
-
-        const { result, statusCode } = await server.inject({
-          method: 'GET',
-          url: pernViewUrl,
-          auth: mockAuth
-        })
-
-        expect(statusCode).toBe(statusCodes.ok)
-
-        const dom = new JSDOM(result)
-        const { body } = dom.window.document
-        const main = getByRole(body, 'main')
-
-        // Check heading shows PERN long form
-        const heading = main.querySelector('.govuk-heading-xl')
-        expect(heading.textContent).toBe('Packaging Export Recycling Note')
-
-        // Check return link text
-        expect(getByText(main, /Return to PERN list/i)).toBeDefined()
-      })
-
-      it('displays issued date for issued PERN', async ({ server }) => {
-        vi.mocked(fetchRequiredAccreditation).mockResolvedValue(fixtureExporter)
-        vi.mocked(fetchPackagingRecyclingNote).mockResolvedValue(
-          mockPernFromBackend
-        )
-
-        const { result, statusCode } = await server.inject({
-          method: 'GET',
-          url: pernViewUrl,
-          auth: mockAuth
-        })
-
-        expect(statusCode).toBe(statusCodes.ok)
-
-        const dom = new JSDOM(result)
-        const { body } = dom.window.document
-        const main = getByRole(body, 'main')
-
-        // Check issued date is displayed (from issuedAt: '2026-01-21T09:00:00.000Z')
-        expect(getByText(main, /Issued date/i)).toBeDefined()
-        expect(getByText(main, /21 January 2026/i)).toBeDefined()
-      })
-
-      it('displays issued by and position for issued PERN', async ({
-        server
-      }) => {
-        vi.mocked(fetchRequiredAccreditation).mockResolvedValue(fixtureExporter)
-        vi.mocked(fetchPackagingRecyclingNote).mockResolvedValue(
-          mockPernFromBackend
-        )
-
-        const { result, statusCode } = await server.inject({
-          method: 'GET',
-          url: pernViewUrl,
-          auth: mockAuth
-        })
-
-        expect(statusCode).toBe(statusCodes.ok)
-
-        const dom = new JSDOM(result)
-        const { body } = dom.window.document
-        const main = getByRole(body, 'main')
-
-        // Check issued by person and position are displayed
-        expect(getByText(main, /Jane Doe/i)).toBeDefined()
-        expect(getByText(main, /Operations Manager/i)).toBeDefined()
-      })
-
-      it('shows reprocessing site address for reprocessors', async ({
-        server
-      }) => {
-        vi.mocked(fetchRequiredAccreditation).mockResolvedValue(
-          buildRegistrationWithAccreditation({
-            ...fixtureReprocessor,
-            registration: buildRegistrationView({
-              wasteProcessingType: 'reprocessor',
-              reprocessingType: 'input',
-              site: {
-                address: {
-                  line1: '123 Reprocessing Lane',
-                  town: 'Manchester',
-                  postcode: 'M1 1AA'
-                }
-              }
-            })
-          })
-        )
-
-        const { result, statusCode } = await server.inject({
-          method: 'GET',
-          url: viewUrl,
-          auth: mockAuth
-        })
-
-        expect(statusCode).toBe(statusCodes.ok)
-
-        const dom = new JSDOM(result)
-        const { body } = dom.window.document
-        const main = getByRole(body, 'main')
-
-        expect(getByText(main, 'Reprocessing site')).toBeDefined()
-        expect(
-          getByText(main, /123 Reprocessing Lane, Manchester, M1 1AA/i)
-        ).toBeDefined()
-      })
-
-      it('hides reprocessing site address for exporters', async ({
-        server
-      }) => {
-        vi.mocked(fetchRequiredAccreditation).mockResolvedValue(fixtureExporter)
-        vi.mocked(fetchPackagingRecyclingNote).mockResolvedValue(
-          mockPernFromBackend
-        )
-
-        const { result, statusCode } = await server.inject({
-          method: 'GET',
-          url: pernViewUrl,
-          auth: mockAuth
-        })
-
-        expect(statusCode).toBe(statusCodes.ok)
-
-        const dom = new JSDOM(result)
-        const { body } = dom.window.document
-        const html = body.innerHTML
-
-        expect(html).not.toContain('Reprocessing site')
-      })
-
       it('displays accepted status with green tag', async ({ server }) => {
         vi.mocked(fetchPackagingRecyclingNote).mockResolvedValue(
           asPackagingRecyclingNote({
@@ -1047,37 +933,6 @@ describe('#viewController', () => {
         const tag = main.querySelector('.govuk-tag--red')
         expect(tag).toBeDefined()
         expect(tag.textContent.trim()).toBe('Cancelled')
-      })
-
-      it('hides status and logos for draft PRN', async ({ server }) => {
-        vi.mocked(fetchPackagingRecyclingNote).mockResolvedValue(
-          asPackagingRecyclingNote({
-            ...mockPrnFromBackend,
-            status: 'draft'
-          })
-        )
-
-        const { result } = await server.inject({
-          method: 'GET',
-          url: viewUrl,
-          auth: mockAuth
-        })
-
-        const dom = new JSDOM(result)
-        const { body } = dom.window.document
-        const main = getByRole(body, 'main')
-
-        // Should not show status tag
-        const tag = main.querySelector('.govuk-tag')
-        expect(tag).toBeNull()
-
-        // Should not show regulator logos
-        const logos = main.querySelector('.epr-regulator-logos')
-        expect(logos).toBeNull()
-
-        // Heading shows long form for draft
-        const heading = main.querySelector('.govuk-heading-xl')
-        expect(heading.textContent).toBe('Packaging Recycling Note')
       })
 
       it('shows regulator logos above the heading in agency order', async ({
@@ -1145,146 +1000,6 @@ describe('#viewController', () => {
         })
 
         expect(statusCode).toBe(statusCodes.notFound)
-      })
-
-      it('formats issued date correctly', async ({ server }) => {
-        const { result } = await server.inject({
-          method: 'GET',
-          url: viewUrl,
-          auth: mockAuth
-        })
-
-        const dom = new JSDOM(result)
-        const { body } = dom.window.document
-        const main = getByRole(body, 'main')
-
-        // Issued date is the issuedAt date (16 January 2026)
-        expect(getByText(main, /16 January 2026/i)).toBeDefined()
-      })
-
-      it('displays December waste as Yes when true', async ({ server }) => {
-        const { result } = await server.inject({
-          method: 'GET',
-          url: viewUrl,
-          auth: mockAuth
-        })
-
-        const dom = new JSDOM(result)
-        const { body } = dom.window.document
-        const main = getByRole(body, 'main')
-
-        expect(getByText(main, /December waste/i)).toBeDefined()
-        expect(getByText(main, /^Yes$/)).toBeDefined()
-      })
-
-      it('displays December waste as No when false', async ({ server }) => {
-        vi.mocked(fetchPackagingRecyclingNote).mockResolvedValue(
-          asPackagingRecyclingNote({
-            ...mockPrnFromBackend,
-            isDecemberWaste: false
-          })
-        )
-
-        const { result } = await server.inject({
-          method: 'GET',
-          url: viewUrl,
-          auth: mockAuth
-        })
-
-        const dom = new JSDOM(result)
-        const { body } = dom.window.document
-        const main = getByRole(body, 'main')
-
-        expect(getByText(main, /^No$/)).toBeDefined()
-      })
-
-      it('displays issuer notes when present', async ({ server }) => {
-        const { result } = await server.inject({
-          method: 'GET',
-          url: viewUrl,
-          auth: mockAuth
-        })
-
-        const dom = new JSDOM(result)
-        const { body } = dom.window.document
-        const main = getByRole(body, 'main')
-
-        expect(getByText(main, /Issuer notes/i)).toBeDefined()
-        expect(getByText(main, /Additional notes for this PRN/i)).toBeDefined()
-      })
-
-      it('displays "Not provided" when notes are null', async ({ server }) => {
-        vi.mocked(fetchPackagingRecyclingNote).mockResolvedValue(
-          asPackagingRecyclingNote({
-            ...mockPrnFromBackend,
-            notes: null
-          })
-        )
-
-        const { result } = await server.inject({
-          method: 'GET',
-          url: viewUrl,
-          auth: mockAuth
-        })
-
-        const dom = new JSDOM(result)
-        const { body } = dom.window.document
-        const main = getByRole(body, 'main')
-
-        expect(getByText(main, /Not provided/i)).toBeDefined()
-      })
-
-      it('displays issued by person details when present', async ({
-        server
-      }) => {
-        const { result } = await server.inject({
-          method: 'GET',
-          url: viewUrl,
-          auth: mockAuth
-        })
-
-        const dom = new JSDOM(result)
-        const { body } = dom.window.document
-        const main = getByRole(body, 'main')
-
-        expect(getByText(main, /John Smith/i)).toBeDefined()
-        expect(getByText(main, /Position/i)).toBeDefined()
-        expect(getByText(main, /Director/i)).toBeDefined()
-      })
-
-      it('displays issued date when present', async ({ server }) => {
-        const { result } = await server.inject({
-          method: 'GET',
-          url: viewUrl,
-          auth: mockAuth
-        })
-
-        const dom = new JSDOM(result)
-        const { body } = dom.window.document
-        const main = getByRole(body, 'main')
-
-        expect(getByText(main, /Issued date/i)).toBeDefined()
-        expect(getByText(main, /16 January 2026/i)).toBeDefined()
-      })
-
-      it('displays empty values when issue details not present', async ({
-        server
-      }) => {
-        vi.mocked(fetchPackagingRecyclingNote).mockResolvedValue(
-          asPackagingRecyclingNote({
-            ...mockPrnFromBackend,
-            issuedAt: null,
-            issuedBy: null
-          })
-        )
-
-        const { statusCode } = await server.inject({
-          method: 'GET',
-          url: viewUrl,
-          auth: mockAuth
-        })
-
-        expect(statusCode).toBe(statusCodes.ok)
       })
 
       it('handles unknown status gracefully', async ({ server }) => {
