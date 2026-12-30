@@ -209,7 +209,7 @@ async function handleDraftView(h, { keys, prnDraft, localise, session }) {
     localise
   })
 
-  return h.view('prns/view', {
+  return h.view('prns/check-before-creating', {
     accreditationDetailsHeading: localise('prns:accreditationDetailsHeading'),
     accreditationRows,
     authorisationText: localise('prns:create:checkAuthorisationText', {
@@ -307,7 +307,7 @@ async function handleExistingView(
     request
   })
 
-  return h.view('prns/note', { ...viewData, breadcrumbs })
+  return h.view('prns/view', { ...viewData, breadcrumbs })
 }
 
 /**
@@ -339,7 +339,7 @@ function buildExistingPrnViewData({
   request
 }) {
   return {
-    pageTitle: localise(`prns:note:pageTitle:${noteType}`),
+    pageTitle: localise(`prns:view:pageTitle:${noteType}`),
     heading: localise(`prns:noteName:${noteType}`),
     showRegulatorLogos: prn.status !== prnStatuses.draft,
     noteSummary: prn.issuedAt

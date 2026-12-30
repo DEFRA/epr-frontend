@@ -189,22 +189,6 @@
   },
   "materialLabel": "Material",
   "notProvided": "Not provided",
-  "note": {
-    "authorisedByLabel": "Authorised by",
-    "dateIssuedLabel": "Date issued",
-    "issuerNoteLabel": "Issuer note",
-    "pageTitle": {
-      "PERN": "Packaging waste export recycling note",
-      "PRN": "Packaging waste recycling note"
-    },
-    "recyclingProcessLabel": "Recycling process",
-    "statusMeaning": {
-      "accepted": "The producer or compliance scheme accepted the {{noteType}}",
-      "awaitingAcceptance": "The producer or compliance scheme has not yet accepted the {{noteType}}.",
-      "cancelled": "The reprocessor, exporter or regulator cancelled the {{noteType}}"
-    },
-    "statusMeaningLabel": "Status meaning"
-  },
   "noteName": {
     "PERN": "Packaging export recycling note",
     "PRN": "Packaging recycling note"
@@ -234,6 +218,20 @@
     "acceptedTowards": "Accepted towards {{year}} recycling obligations",
     "returnLink": "Return to {{noteType}} list",
     "returnLinkAccreditation": "Return to accreditation",
-    "returnLinkLedger": "Return to waste balance ledger"
+    "returnLinkLedger": "Return to waste balance ledger",
+    "authorisedByLabel": "Authorised by",
+    "dateIssuedLabel": "Date issued",
+    "issuerNoteLabel": "Issuer note",
+    "pageTitle": {
+      "PERN": "Packaging waste export recycling note",
+      "PRN": "Packaging waste recycling note"
+    },
+    "recyclingProcessLabel": "Recycling process",
+    "statusMeaning": {
+      "accepted": "The producer or compliance scheme accepted the {{noteType}}",
+      "awaitingAcceptance": "The producer or compliance scheme has not yet accepted the {{noteType}}.",
+      "cancelled": "The reprocessor, exporter or regulator cancelled the {{noteType}}"
+    },
+    "statusMeaningLabel": "Status meaning"
   }
 }

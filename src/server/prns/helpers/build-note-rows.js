@@ -48,12 +48,12 @@ export const buildNoteRows = ({
         : [buildStatusRow(localise, getStatusConfig(prn.status, localise))]),
       ...(statusMeaning === null
         ? []
-        : [row(localise('prns:note:statusMeaningLabel'), statusMeaning)]),
+        : [row(localise('prns:view:statusMeaningLabel'), statusMeaning)]),
       row(localise('prns:issuedByLabel'), issuerName),
       ...(siteLine === null
         ? []
         : [row(localise('prns:reprocessingSiteAddressLabel'), siteLine)]),
-      row(localise('prns:note:authorisedByLabel'), prn.issuedBy?.name ?? ''),
+      row(localise('prns:view:authorisedByLabel'), prn.issuedBy?.name ?? ''),
       row(localise('prns:positionLabel'), prn.issuedBy?.position ?? ''),
       row(
         localise('prns:accreditationNumberLabel'),
@@ -62,7 +62,7 @@ export const buildNoteRows = ({
     ],
     detailRows: [
       row(
-        localise('prns:note:dateIssuedLabel'),
+        localise('prns:view:dateIssuedLabel'),
         prn.issuedAt ? formatDate(prn.issuedAt) : ''
       ),
       row(
@@ -75,11 +75,11 @@ export const buildNoteRows = ({
         localise('prns:materialLabel'),
         getMaterialDisplayName(registration.material)
       ),
-      row(localise('prns:note:recyclingProcessLabel'), prn.processToBeUsed),
+      row(localise('prns:view:recyclingProcessLabel'), prn.processToBeUsed),
       row(localise('prns:tonnageLabel'), String(prn.tonnage)),
       row(localise('prns:issuedToLabel'), recipientDisplayName),
       row(
-        localise('prns:note:issuerNoteLabel'),
+        localise('prns:view:issuerNoteLabel'),
         prn.notes || localise('prns:notProvided')
       )
     ]

@@ -47,9 +47,9 @@ function getStatusConfig(status, localise) {
 
 const STATUS_MEANING_KEYS = Object.freeze({
   [prnStatuses.awaitingAcceptance]:
-    'prns:note:statusMeaning:awaitingAcceptance',
-  [prnStatuses.accepted]: 'prns:note:statusMeaning:accepted',
-  [prnStatuses.cancelled]: 'prns:note:statusMeaning:cancelled'
+    'prns:view:statusMeaning:awaitingAcceptance',
+  [prnStatuses.accepted]: 'prns:view:statusMeaning:accepted',
+  [prnStatuses.cancelled]: 'prns:view:statusMeaning:cancelled'
 })
 
 /**
