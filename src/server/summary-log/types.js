@@ -40,6 +40,7 @@
  *   actual?: unknown,
  *   expected?: unknown,
  *   deadline?: string,
+ *   previousYear?: unknown,
  *   previousYearRowId?: string,
  *   alreadyLinkedRowId?: string,
  *   affectedReport?: PeriodRef
@@ -72,6 +73,7 @@
  *   actual?: string | number | boolean | null,
  *   expected?: unknown,
  *   deadline?: string,
+ *   previousYear?: unknown,
  *   previousYearRowId?: string,
  *   alreadyLinkedRowId?: string,
  *   affectedReport?: PeriodRef,

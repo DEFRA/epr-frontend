@@ -252,7 +252,7 @@ const EXPORTED_TAB_TABLES = new Set([
 /**
  * @typedef {LocatedCellFailure & { actual: CalendarDate, expected: Year }} DateFailure
  * @typedef {DateFailure & { deadline: CalendarDate }} EarlierDateFailure
- * @typedef {LocatedCellFailure & { expected: Year }} PreviousYearLinkFailure
+ * @typedef {LocatedCellFailure & { previousYear: Year }} PreviousYearLinkFailure
  * @typedef {PreviousYearLinkFailure & { previousYearRowId: RowId }} LinkedRowFailure
  * @typedef {LinkedRowFailure & { deadline: CalendarDate }} MissingDataFailure
  * @typedef {LinkedRowFailure & { alreadyLinkedRowId: RowId }} AlreadyLinkedFailure
@@ -278,7 +278,7 @@ const isEarlierDateFailure = (failure) =>
  * @param {LocatedCellFailure} failure
  * @returns {failure is PreviousYearLinkFailure}
  */
-const isPreviousYearLinkFailure = (failure) => isYear(failure.expected)
+const isPreviousYearLinkFailure = (failure) => isYear(failure.previousYear)
 
 /**
  * @param {LocatedCellFailure} failure
@@ -366,7 +366,7 @@ const previousYearRowNotFoundProblem = (failure, localise) => {
   const previousYearRowId = asRowId(failure.actual)
   return isPreviousYearLinkFailure(failure) && previousYearRowId
     ? localise(`summary-log:cellReason.${failure.errorCode}`, {
-        previousYear: failure.expected,
+        previousYear: failure.previousYear,
         previousYearRowId
       })
     : undefined
@@ -378,7 +378,7 @@ const previousYearRowProblem = (failure, localise, { kind, year }) =>
     ? localise(
         `summary-log:cellReason.${previousYearRowProblemKey(failure.errorCode, kind)}`,
         {
-          previousYear: failure.expected,
+          previousYear: failure.previousYear,
           previousYearRowId: failure.previousYearRowId,
           year
         }
@@ -390,7 +390,7 @@ const previousYearRowMissingDataProblem = (failure, localise, { year }) =>
   isMissingDataFailure(failure)
     ? localise(`summary-log:cellReason.${failure.errorCode}`, {
         deadline: formatDateShort(failure.deadline),
-        previousYear: failure.expected,
+        previousYear: failure.previousYear,
         previousYearRowId: failure.previousYearRowId,
         year
       })
@@ -405,7 +405,7 @@ const previousYearRowRefusedOrStoppedProblem = (failure, localise) =>
           failure.affectedReport.cadence,
           localise
         ),
-        previousYear: failure.expected,
+        previousYear: failure.previousYear,
         previousYearRowId: failure.previousYearRowId
       })
     : undefined
@@ -415,7 +415,7 @@ const previousYearRowAlreadyLinkedProblem = (failure, localise, { year }) =>
   isAlreadyLinkedFailure(failure)
     ? localise(`summary-log:cellReason.${failure.errorCode}`, {
         alreadyLinkedRowId: failure.alreadyLinkedRowId,
-        previousYear: failure.expected,
+        previousYear: failure.previousYear,
         previousYearRowId: failure.previousYearRowId,
         year
       })
@@ -426,7 +426,7 @@ const previousYearRowValueDiffersProblem = (failure, localise) =>
   isValueDiffersFailure(failure)
     ? localise(`summary-log:cellReason.${failure.errorCode}`, {
         deadline: formatDateShort(failure.deadline),
-        previousYear: failure.expected
+        previousYear: failure.previousYear
       })
     : undefined
 
@@ -495,7 +495,7 @@ const MISSING_DATA_CODES = new Set([
 const noDataEntered = (failure, localise) =>
   isMissingDataFailure(failure)
     ? localise('summary-log:cellNoDataEnteredInPreviousYear', {
-        previousYear: failure.expected
+        previousYear: failure.previousYear
       })
     : localise('summary-log:cellNoDataEntered')
 
