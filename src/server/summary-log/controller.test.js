@@ -1491,7 +1491,7 @@ describe('#summaryLogUploadProgressController', () => {
       const exportedWithoutDateProblem = (deadline) =>
         `Row 1000 in your 2026 summary log has a value in 'Tonnage of UK packaging waste exported' but no 'Date of export'. Add the date if it was exported in 2026, or remove the tonnage if it was exported in 2027. Do this by ${deadline}.`
 
-      /** @type {[kind: string, link: Partial<Pick<ValidationFailure, 'previousYearRowId' | 'deadline' | 'expected'>>][]} */
+      /** @type {[kind: string, link: Partial<Pick<ValidationFailure, 'previousYearRowId' | 'deadline' | 'previousYear'>>][]} */
       const unshowableMissingDataLinks = [
         ['without the deadline', { previousYearRowId: '1000' }],
         [
@@ -1507,7 +1507,7 @@ describe('#summaryLogUploadProgressController', () => {
           {
             previousYearRowId: '1000',
             deadline: '2027-02-27',
-            expected: undefined
+            previousYear: undefined
           }
         ],
         [
@@ -1515,7 +1515,7 @@ describe('#summaryLogUploadProgressController', () => {
           {
             previousYearRowId: '1000',
             deadline: '2027-02-27',
-            expected: 2026.5
+            previousYear: 2026.5
           }
         ]
       ]
@@ -1891,7 +1891,7 @@ describe('#summaryLogUploadProgressController', () => {
           },
           {
             kind: 'without the year',
-            overrides: { deadline: '2027-02-27', expected: undefined }
+            overrides: { deadline: '2027-02-27', previousYear: undefined }
           }
         ].map(({ kind, overrides }) => ({
           name: `a linked row value that differs from its 2026 row, ${kind}`,
@@ -1927,7 +1927,7 @@ describe('#summaryLogUploadProgressController', () => {
           },
           {
             kind: 'without the year',
-            overrides: { expected: undefined }
+            overrides: { previousYear: undefined }
           },
           {
             kind: 'with a previous year row ID that is not a row ID',
@@ -1950,7 +1950,7 @@ describe('#summaryLogUploadProgressController', () => {
           failure: {
             errorCode: 'PREVIOUS_YEAR_ROW_NOT_FOUND',
             actual: 1888,
-            expected: undefined,
+            previousYear: undefined,
             header: 'PREVIOUS_YEAR_ROW_ID'
           },
           expected: ['Previous year Row ID', '1888', 'Check this value']
@@ -1977,7 +1977,7 @@ describe('#summaryLogUploadProgressController', () => {
                 failures: [
                   {
                     code: 'PREVIOUS_YEAR_LINK',
-                    expected: 2026,
+                    previousYear: 2026,
                     ...failure,
                     location: {
                       sheet: 'Exported (sections 1, 2 and 3)',

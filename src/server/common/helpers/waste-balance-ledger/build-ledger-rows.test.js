@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * @import { Localise, TableCell } from './build-ledger-rows.js'
- * @import { PrnEvent, SummaryLogEvent } from './fetch-ledger-events.js'
+ * @import { PrnEvent, SummaryLogEvent, WasteBalanceTransferEvent } from './fetch-ledger-events.js'
  */
 
 import { buildLedgerRows } from './build-ledger-rows.js'
@@ -101,6 +101,29 @@ const buildSummaryLogEvent = (overrides = {}) => ({
   balance: {
     opening: { total: 60, available: 47.5 },
     closing: { total: 100, available: 87.5 }
+  },
+  createdBy: { id: 'user-1', name: 'Ada Lovelace', email: 'ada@example.com' },
+  ...overrides
+})
+
+/**
+ * Transferring the December part-tonne moves it between the two waste
+ * balances, so neither the total nor the available amount moves.
+ * @param {Partial<WasteBalanceTransferEvent>} [overrides]
+ * @returns {WasteBalanceTransferEvent}
+ */
+const buildTransferEvent = (overrides = {}) => ({
+  kind: 'waste-balance-transferred',
+  createdAt: '2026-12-24T13:00:00.000Z',
+  transfer: {
+    kind: 'decemberPartTonne',
+    tonnage: 0.25,
+    from: 'december',
+    to: 'nonDecember'
+  },
+  balance: {
+    opening: { total: 20.21, available: 20.21 },
+    closing: { total: 20.21, available: 20.21 }
   },
   createdBy: { id: 'user-1', name: 'Ada Lovelace', email: 'ada@example.com' },
   ...overrides
@@ -222,6 +245,32 @@ describe(buildLedgerRows, () => {
     expect(cellsOf(row).at(1)).toBe(
       'waste-balance-ledger:events.prn-issued({"noteType":"PRN"})'
     )
+  })
+
+  it('names a transfer and states the tonnage it moved between the waste balances', () => {
+    const [row] = buildRows({ events: [buildTransferEvent()] })
+
+    expect(cellsOf(row).at(1)).toBe(
+      'waste-balance-ledger:events.waste-balance-transferred({&quot;noteType&quot;:&quot;PRN&quot;})<br>\n' +
+        'waste-balance-ledger:transferMoved({&quot;tonnage&quot;:&quot;0.25&quot;,' +
+        '&quot;from&quot;:&quot;waste-balance-ledger:wasteBalances.december&quot;,' +
+        '&quot;to&quot;:&quot;waste-balance-ledger:wasteBalances.nonDecember&quot;})'
+    )
+  })
+
+  it('says a transfer moved the available balance by nothing', () => {
+    const [row] = buildRows({ events: [buildTransferEvent()] })
+
+    expect(cellsOf(row).slice(2, 4)).toStrictEqual([
+      'waste-balance-ledger:table.noMovement',
+      '20.21'
+    ])
+  })
+
+  it('offers nothing to open on a transfer', () => {
+    const [row] = buildRows({ events: [buildTransferEvent()] })
+
+    expect(cellsOf(row).at(5)).toBe('')
   })
 
   it('offers a way into the note the event happened to', () => {
