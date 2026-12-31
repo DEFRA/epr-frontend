@@ -38,6 +38,7 @@ import { buildValidationFailuresViewModel } from './validation-failures-view-mod
  * @import { ProcessingType } from '#domain/summary-logs/meta-fields.js'
  * @import {
  *   AffectedLaterYearRows,
+ *   PreviousYearCorrectionsAfterDeadline,
  *   LedgerAccreditation,
  *   LoadsByReportingPeriod,
  *   StoredSummaryLog,
@@ -56,6 +57,7 @@ import { buildValidationFailuresViewModel } from './validation-failures-view-mod
  *   validation?: ValidationResponse,
  *   accreditationNumber?: AccreditationNumber,
  *   affectedLaterYearRows?: AffectedLaterYearRows,
+ *   previousYearCorrectionsAfterDeadline?: PreviousYearCorrectionsAfterDeadline,
  *   ledgerAccreditation?: LedgerAccreditation,
  *   loadsByReportingPeriod?: LoadsByReportingPeriod,
  *   processingType?: ProcessingType,
@@ -157,6 +159,7 @@ const getStatusData = async (request, keys, summaryLogId, backendToken) => {
   const {
     accreditationNumber,
     affectedLaterYearRows,
+    previousYearCorrectionsAfterDeadline,
     ledgerAccreditation,
     loadsByReportingPeriod,
     processingType,
@@ -168,6 +171,7 @@ const getStatusData = async (request, keys, summaryLogId, backendToken) => {
   return {
     accreditationNumber,
     affectedLaterYearRows,
+    previousYearCorrectionsAfterDeadline,
     ledgerAccreditation,
     loadsByReportingPeriod,
     processingType,
@@ -462,6 +466,7 @@ export const summaryLogUploadProgressController = {
     const {
       accreditationNumber,
       affectedLaterYearRows,
+      previousYearCorrectionsAfterDeadline,
       ledgerAccreditation,
       loadsByReportingPeriod,
       processingType,
@@ -480,6 +485,7 @@ export const summaryLogUploadProgressController = {
       validation,
       accreditationNumber,
       affectedLaterYearRows,
+      previousYearCorrectionsAfterDeadline,
       ledgerAccreditation,
       loadsByReportingPeriod,
       processingType,
