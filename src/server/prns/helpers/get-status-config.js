@@ -2,6 +2,7 @@ import { prnStatuses } from '#server/common/constants/statuses.js'
 
 /**
  * @import { PrnStatus } from '#server/common/constants/statuses.js'
+ * @import { Localise } from '#server/common/hapi-types.js'
  */
 
 const TAG_CLASS_YELLOW = 'govuk-tag--yellow epr-tag--no-max-width'
@@ -44,4 +45,24 @@ function getStatusConfig(status, localise) {
   return statusMap[status] ?? { text: status, class: TAG_CLASS_DEFAULT }
 }
 
-export { getStatusConfig }
+const STATUS_MEANING_KEYS = Object.freeze({
+  [prnStatuses.awaitingAcceptance]:
+    'prns:view:statusMeaning:awaitingAcceptance',
+  [prnStatuses.accepted]: 'prns:view:statusMeaning:accepted',
+  [prnStatuses.cancelled]: 'prns:view:statusMeaning:cancelled'
+})
+
+/**
+ * What the status means for the producer or compliance scheme, or null for a
+ * status the story gives no meaning.
+ * @param {PrnStatus} status
+ * @param {'PRN' | 'PERN'} noteType
+ * @param {Localise} localise
+ * @returns {string | null}
+ */
+const statusMeaningOf = (status, noteType, localise) =>
+  status in STATUS_MEANING_KEYS
+    ? localise(STATUS_MEANING_KEYS[status], { noteType })
+    : null
+
+export { getStatusConfig, statusMeaningOf }
