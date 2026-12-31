@@ -110,6 +110,26 @@ const affectedLaterYearRowsSchema = Joi.object({
     .required()
 })
 
+const previousYearCorrectionsAfterDeadlineSchema = Joi.object({
+  previousYear: Joi.number().integer().required(),
+  count: nonNegativeInteger,
+  rows: Joi.array()
+    .items(
+      Joi.object({
+        wasteRecordType: Joi.string()
+          .valid(...Object.values(WASTE_RECORD_TYPE))
+          .required(),
+        rowId: Joi.string().required(),
+        previousYearRowId: Joi.string().required(),
+        fields: Joi.array()
+          .items(Joi.object({ field: Joi.string().required() }))
+          .min(1)
+          .required()
+      })
+    )
+    .required()
+})
+
 const storedSummaryLogSchema = Joi.object({
   status: Joi.string()
     .valid(
@@ -138,6 +158,8 @@ const storedSummaryLogSchema = Joi.object({
   loads: loadsSchema.optional(),
   loadsByReportingPeriod: loadsByReportingPeriodSchema.optional(),
   affectedLaterYearRows: affectedLaterYearRowsSchema.optional(),
+  previousYearCorrectionsAfterDeadline:
+    previousYearCorrectionsAfterDeadlineSchema.optional(),
   processingType: Joi.string().optional(),
   material: Joi.string().optional(),
   accreditationNumber: Joi.string().optional(),
